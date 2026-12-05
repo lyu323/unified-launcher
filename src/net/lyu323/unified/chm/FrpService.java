@@ -365,6 +365,26 @@ public class FrpService extends Service {
             starting = false;   // 真正拉起后才放开去重
             startedAt = System.currentTimeMillis();
             append(this, "[启动器] 进程已拉起 · 参数 " + safeCmd(cmd));
+            // v4.0.3：后台定时对节点测 TCP 握手延迟，写缓存供通知栏显示
+            try {
+                String[] sv = Config.server(readConfigText(this));
+                if (sv[0].length() > 0) {
+                    int pt = 7000;
+                    try { pt = Integer.parseInt(sv[1]); } catch (Exception ignored) {}
+                    net.lyu323.unified.LatencyWorker.start(this, "chmlfrp", sv[0], pt,
+                            new Runnable() {
+                                @Override public void run() {
+                                    try {
+                                        NotificationManager nm = (NotificationManager)
+                                                getSystemService(Context.NOTIFICATION_SERVICE);
+                                        nm.notify(1, buildNotification());
+                                    } catch (Throwable ignored) {}
+                                }
+                            });
+                }
+            } catch (Throwable t) {
+                net.lyu323.unified.CrashLog.record(this, "chm.latency.start", t);
+            }
 
             BufferedReader br = new BufferedReader(
                     new InputStreamReader(proc.getInputStream(), "UTF-8"));
@@ -454,6 +474,7 @@ public class FrpService extends Service {
     }
 
     private void stopTunnel() {
+        try { net.lyu323.unified.LatencyWorker.stop(); } catch (Throwable ignored) {}
         Process p = proc;
         if (p != null) {
             p.destroy();
@@ -792,7 +813,8 @@ public class FrpService extends Service {
             big.append("节点  ").append(node.length() > 0 ? node : "—")
                .append(" · ").append(type.length() > 0 ? type : "—").append('\n');
             big.append("地址  ").append(host.length() > 0 ? host : "—").append('\n');
-            big.append("实时  ↑ ").append(up).append("   ↓ ").append(down);
+            big.append("实时  ↑ ").append(up).append("   ↓ ").append(down).append('\n');
+            big.append(net.lyu323.unified.NetProbe.cached(this, "chmlfrp"));
             if (proxyCount > 1) {
                 String[] pn = Config.proxyNames(cfg);
                 int show = Math.min(3, pn.length);
@@ -830,6 +852,10 @@ public class FrpService extends Service {
             if (f && NotifyFields.has(fields, "total"))
                 big.append("累计  ↑ ").append(Units.bytes(tot[1], binary))
                    .append("   ↓ ").append(Units.bytes(tot[0], binary)).append('\n');
+            // v4.0.3：连接延迟（读缓存，不联网）
+            if (NotifyFields.has(fields, "latency"))
+                big.append(net.lyu323.unified.NetProbe
+                        .cached(this, "chmlfrp")).append('\n');
         }
         if (!Traffic.available) big.append("\n设备不支持 UID 流量统计");
         big.append("\n\n点此返回启动器 · 下方按钮可直接启停 / 复制 / 看日志");
@@ -954,5 +980,19 @@ public class FrpService extends Service {
                     getSystemService(Context.NOTIFICATION_SERVICE);
             nm.notify(ActionReceiver.IDLE_NOTIFY_ID, b.build());
         } catch (Exception ignored) {}
+    }
+
+    /** v4.0.3：读 current.conf 文本用于解析节点地址；失败返回空串。 */
+    private static String readConfigText(Context c) {
+        try {
+            java.io.File f = Config.current(c);
+            if (f == null || !f.exists()) return "";
+            java.io.FileInputStream is = new java.io.FileInputStream(f);
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[4096]; int n;
+            while ((n = is.read(b)) > 0) bos.write(b, 0, n);
+            is.close();
+            return new String(bos.toByteArray(), "UTF-8");
+        } catch (Throwable t) { return ""; }
     }
 }

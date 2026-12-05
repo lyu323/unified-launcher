@@ -1,0 +1,114 @@
+# 统一隧道启动器 · 可执行任务清单（v4.0.3）
+
+> 把两轮需求（7 条原始 + 4 条本轮）拆成可验收的任务。
+> 状态：✅ 已完成并交付 / ⚠️ 部分完成（有客观限制，见备注） / 📌 需你操作。
+> 所有「已完成」项均可在仓库 `main` 分支与 `v4.0.3` Release 里逐项核对。
+
+## A. 原始 7 条要求
+
+| # | 任务 | 状态 | 验收标准 / 产物 |
+| --- | --- | --- | --- |
+| 1 | 加上其他功能 | ✅ | v4.0.2：通知体检 / 冲突自检 / 设备兼容报告 / 版本历史 / 脱敏配置摘要；v4.0.3：连接测试与延迟评级、令牌机制说明、Cpolar 浏览器登录辅助、内核体检 |
+| 2 | 仓库加历史 APK + 全版本源码，适配所有手机 | ⚠️ | 归档 Release 16 个历史 APK + 15 个源码 zip（脱敏，0 密钥命中）；**「适配所有手机」不能承诺**：`libcpolar.so` 只有 32 位 ARM，x86 与纯 64 位 ROM 无法执行，正解是导入对应架构内核，见 `FAQ.md` |
+| 3 | 优化其他功能和细节 | ✅ | 按钮 300ms 防连点、低端机跳过 3D、崩溃红条显示合并次数、弹窗按钮防断行、去双层遮罩、状态栏安全区、版本号单一来源 |
+| 4 | 排查 bug / 冲突代码 / 屎山代码 | ✅ | 定位并修复 `ArrayIndexOutOfBoundsException: length=0; index=0/1`（`history()` 契约被误用）；逐项核对 sp / 通知 ID / 渠道 / authority / action / 日志无串台；清理重复调用与错误峰值口径 |
+| 5 | 日志里的崩溃 | ✅ | `Traffic.latest()` / `peaks()` 永不越界；`composeBig()` 纯函数供通知与自检共用；`CrashLog` 60 秒同签名去重 |
+| 6 | 日志中心 / 崩溃红条 | ✅ | 三份日志隔离（`runtime_chm` / `runtime_cpo` / `crash`），红条显示同类合并次数 |
+| 7 | 同步 GitHub 仓库 | ✅ | `main` 推送、tag `v4.0.3`、正式 Release、归档 Release 追加资产，`releases/latest` 返回 v4.0.3 |
+
+## B. 本轮 4 条要求
+
+| # | 任务 | 状态 | 验收标准 / 产物 |
+| --- | --- | --- | --- |
+| B1 | 整理所有要求成可执行任务清单 | ✅ | 本文件 `TASKS.md` |
+| B2 | 换图标 + 确保兼容性 | ✅ | 全新图标 5 密度 ×4 张 PNG + 2 个 adaptive XML；`android:roundIcon`；`aapt2` 编译链接通过；见 `ICON_COMPATIBILITY.md` |
+| B3 | Cpolar 内核问题具体表现与优化 | ✅ | `KernelInspector` 读真实 ELF 头给结论；配置页/统一壳可看报告 + 官方下载页；见 `FAQ.md`「Cpolar 内核」 |
+| B4 | 弄好发给我 + 更新 GitHub | ✅ | APK / 源码 zip / 文档交付；GitHub `main` + `v4.0.3` Release + 归档 Release 更新 |
+
+## C. 逐项可执行子任务（含做法）
+
+### C1 图标（B2）
+
+| 子任务 | 做法 | 验收 |
+| --- | --- | --- |
+| 设计 | `make_icon.py` 重写：深空蓝渐变 + 双隧道光环 + 中心菱形 + 轨道光点，768px 超采样 | 预览图 `UnifiedLauncher-icon-v4.0.3.png` |
+| 多密度 | LANCZOS 缩到 48/72/96/144/192 px | `res/mipmap-*/` 各 4 张 PNG |
+| 圆形图标 | 单独出 `ic_launcher_round.png`，Manifest 加 `android:roundIcon` | `aapt dump badging` 可解析 |
+| 自适应 | `mipmap-anydpi-v26/ic_launcher.xml` + `_round.xml`，前景缩到 66% 安全区 | SDK 26+ 由系统按形状裁切 |
+| 回退 | 保留 `res/mipmap/ic_launcher.png` 与各密度 PNG | SDK 23–25 用静态图 |
+| 不改身份 | 包名 `net.lyu323.unified`、签名密钥、versionCode 递增 3→4 | 可直接覆盖安装，数据保留 |
+
+### C2 令牌过期（A3 / 原始截图 46）
+
+| 子任务 | 做法 | 验收 |
+| --- | --- | --- |
+| 讲清机制 | 新增 `chm/TokenCare.explain()`：服务端签 `expires_in`、短有效期的安全理由、refresh_token 才是「长期登录」 | App 内「🔐 令牌为什么会过期」 |
+| 状态可见 | 剩余时间 / 续期凭证 / 面板校验时间 / 当前状态四行 | `TokenCare.statusText()` |
+| 少打扰 | toast 只在「正常 → 失效」时弹一次（`lastTokenToastState`），续期成功重置 | 不再每次刷新都弹 |
+| 不伪造 | 不本地造「永久凭证」 | 源码无硬编码长期 token |
+
+### C3 图 3 弹窗 UI
+
+| 子任务 | 做法 | 验收 |
+| --- | --- | --- |
+| 去双层遮罩 | 打开子项前 `Sheet.dismiss()` 父弹窗 | 背景不再叠暗 |
+| 按钮防断行 | `addButton` 11sp / 最多 2 行 / 48dp；标签改「打开归档 / 本版说明 / 关闭」 | 三等分也不折成难看断句 |
+| 列表瘦身 | 只列最近 6 条 + 「查看全部 20 条」+ 归档 + HISTORY.md | 弹窗不再滚不到底 |
+| 新增整行按钮 | `addWideButton()` 供长标签使用 | 代码可复用 |
+
+### C4 图 4 头部 UI
+
+| 子任务 | 做法 | 验收 |
+| --- | --- | --- |
+| 标题不换行 | cpo 标题 19sp + `setSingleLine(true)` + `ellipsize(END)`，对齐 chm | 不再出现「Cpolar 启动 / 器」 |
+| 状态栏安全区 | 两个 `header()` 顶部 padding = `status_bar_height + 14/16dp` | Android 15+ edge-to-edge 下文字不被挖孔压住 |
+| 版本号统一 | `BuildInfo.VERSION` 单一来源，两个 `UpdateChecker` 与两个控制台都读它 | 合体包里不再同时出现 v3.3.0 / v1.3.0 / v4.0.x |
+
+### C5 Cpolar 登录与控制台差异
+
+| 子任务 | 做法 | 验收 |
+| --- | --- | --- |
+| 不伪造 OAuth | 文档说明官方无第三方授权端点/回调 scheme | `BrowserLogin.guide()` |
+| 浏览器登录辅助 | 「🌐 打开官网登录 / 验证页」+ `onResume` 识别剪贴板 authtoken 一键导入 | 兼容整行 `cpolar authtoken xxxx` |
+| 补齐快捷操作 | 连接测试 / 内核体检 / 看运行日志 / 打开官网登录 | cpo 控制台页 |
+| 差异对照 | 已补齐清单 vs 事实差异清单 | `FAQ.md`「控制台差异」 |
+
+### C6 Cpolar 内核
+
+| 子任务 | 做法 | 验收 |
+| --- | --- | --- |
+| 真实架构判定 | `KernelInspector` 读 ELF class + machine，结合 `SUPPORTED_32_BIT_ABIS` | 统一壳 / cpo 配置页显示结论 |
+| 导入校验 | 导入后本页自动显示新文件架构与是否匹配 | 不再「导入了却不知道能不能跑」 |
+| 官方入口 | 「⬇ 官方下载页」直达 cpolar 下载页 | App 不代下载、不代登录 |
+| 文案纠正 | 免责声明说明 3 个 ABI 目录都是同一份 32 位 ARM | 不再误导 |
+
+### C7 连接测试 / 延迟 / 通知栏
+
+| 子任务 | 做法 | 验收 |
+| --- | --- | --- |
+| 采样 | `NetProbe` TCP 握手 ×4 → min / avg / max / 抖动 / 评级 | 弹窗报告 |
+| 后台定时 | `LatencyWorker` daemon 线程、20s、只写 sp 缓存 | 主线程零网络 |
+| 通知字段 | 两套 `NotifyFields` 15→16 项，加「连接延迟 · 评级」 | 展开区与紧凑档都有「延迟」行 |
+| 旧配置兼容 | `read()` 把 15 位旧全量掩码自动补成 16 位 | 升级后不用重新勾 |
+| 自检覆盖 | `SelfTest` 全开掩码改 16 位，新增「峰值+延迟」组合 | 穷举组合全通过 |
+
+## D. 交付与校验清单
+
+| 子任务 | 验收 |
+| --- | --- |
+| 全量编译 | javac 649 classes → d8 → aapt2 → zipalign → v1/v2/v3 签名全过 |
+| 静态断言 | 版本 / 图标 / 通知字段 / 零网络 / 弹窗 / 头部 / 令牌 / 登录 / 内核 / 文档，全过 |
+| 源码包 | 与仓库逐文件一致，无 APK / so / jks / 密钥 |
+| GitHub | `main` 推送、`v4.0.3` tag、正式 Release 3 资产、归档 Release 追加 3 资产、`releases/latest = v4.0.3` |
+| 匿名可访问 | 仓库 public + MIT，Release 与归档 Release 匿名 200 |
+
+## E. 需要你操作 / 客观限制
+
+| # | 事项 | 说明 |
+| --- | --- | --- |
+| E1 | 📌 真机验证 | 本轮完成本地全量编译、签名、静态断言，**未做真机联网起隧道**。装上先点「🧪 通知体检」应显示「✓ 全部通过」 |
+| E2 | 📌 撤销 GitHub 令牌 | 推送用过的令牌明文出现过多次且权限较大，请去 https://github.com/settings/tokens 撤销重生成 |
+| E3 | ⚠️ x86 / 纯 64 位 ROM | Cpolar 引擎需要自行导入对应架构官方内核，App 无法绕过 |
+| E4 | ⚠️ ICMP PING | 普通 App 无 root，延迟测的是 TCP 握手往返，不是 ICMP PING |
+| E5 | ⚠️ 未备案提示 | vivo 安装页「该应用存在未备案问题」是系统对侧载 APK 的通用提示，不影响签名与功能 |
+

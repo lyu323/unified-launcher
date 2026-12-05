@@ -35,11 +35,13 @@ public final class SelfTest {
         StringBuilder log = new StringBuilder();
         long[] masks = new long[]{
                 0L,                       // 全关
-                (1L << 15) - 1L,        // 全开
+                (1L << 16) - 1L,        // 全开（v4.0.3 新增第 16 项「延迟」）
                 NotifyFields.compact(),// 紧凑预设
                 1L << 0, 1L << 9, 1L << 10, 1L << 11, 1L << 12, 1L << 13, 1L << 14,
+                1L << 15,              // v4.0.3 单独验「延迟」字段
                 (1L << 9) | (1L << 12),// 速度 + 峰值（v4.0.1 崩溃组合）
-                0b101010101010101L
+                (1L << 12) | (1L << 15),// 峰值 + 延迟（本版新增组合）
+                0b1010101010101010L
         };
         String[] folds = {"speed", "addr", "tunnel", "node"};
         int[] densities = {0, 1, 2};
@@ -108,7 +110,7 @@ public final class SelfTest {
             }
         }
 
-        log.append("通知体检 · v4.0.2\n\n");
+        log.append("通知体检 · 统一 v" + BuildInfo.VERSION + "\n\n");
         log.append("覆盖：").append(masks.length).append(" 种字段掩码 × ").append(folds.length)
            .append(" 种折叠行 × ").append(densities.length).append(" 档密度 × 2 种运行状态 × 3 种地址数量\n");
         log.append("        + chm.Traffic 数据源 8 组契约校验\n\n");

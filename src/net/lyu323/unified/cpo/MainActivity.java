@@ -85,7 +85,9 @@ public class MainActivity extends Activity {
         loadPrefs();
         switchPage(sp.getInt("page", 0));
         if (!new File(getFilesDir(), "runtime_cpo.log").exists()) {
-            CpolarService.append(this, "[提示] Cpolar 启动器 v1.3.0 · 基于官方文档与 GitHub 仓库构建");
+            CpolarService.append(this, "[提示] 统一隧道 v"
+                    + net.lyu323.unified.BuildInfo.VERSION
+                    + " · Cpolar 引擎 · 基于官方文档与 GitHub 仓库构建");
             CpolarService.append(this, "[提示] v1.3.0：更新弹窗支持 App 内本地下载 APK，不跳浏览器，安装需你确认");
             CpolarService.append(this, "[提示] v1.3.0：启动自动检查一次（可关）+ 3D 动态启动特效（可关）");
             CpolarService.append(this, "[提示] 流程：官方面板复制 authtoken → 添加隧道 → 生成配置 → 启动");
@@ -114,6 +116,32 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         refreshAll();
+        tryAutoImportToken();
+    }
+
+    /** v4.0.3：浏览器登录辅助 —— 从官网验证页复制后回来，自动识别并一键导入。 */
+    private void tryAutoImportToken() {
+        try {
+            final String tk = BrowserLogin.readTokenFromClipboard(this);
+            if (tk.length() == 0) return;
+            if (tk.equals(sp.getString("token", "").trim())) return;
+            if (tk.equals(sp.getString("lastClipToken", ""))) return;
+            sp.edit().putString("lastClipToken", tk).commit();
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("检测到 authtoken")
+                    .setMessage("剪贴板里有一个 authtoken，要导入到本机 cpolar.yml 吗？\n\n"
+                            + "只写入本机配置，不上传、不出现在日志、不进命令行参数。")
+                    .setPositiveButton("导入", new android.content.DialogInterface.OnClickListener() {
+                        @Override public void onClick(android.content.DialogInterface d, int w) {
+                            if (etToken != null) etToken.setText(tk);
+                            sp.edit().putString("token", tk)
+                                    .putString("lastClipToken", tk).commit();
+                            toast("已导入 authtoken（本机）");
+                        }
+                    })
+                    .setNegativeButton("不用", null)
+                    .show();
+        } catch (Throwable ignored) {}
     }
 
     @Override protected void onDestroy() {
@@ -160,7 +188,14 @@ public class MainActivity extends Activity {
         hd.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{Ui.HEADER_START, Ui.HEADER_END}));
         int p = Ui.dp(this, 16);
-        hd.setPadding(p, Ui.dp(this, 14), p, Ui.dp(this, 14));
+        // v4.0.3：Android 15+ 强制 edge-to-edge，原来 14dp 顶部 padding 让标题贴在状态栏上。
+        // 加状态栏高度，渐变仍延伸到状态栏，文字落在安全区。
+        int sb = 0;
+        try {
+            int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+            if (id > 0) sb = getResources().getDimensionPixelSize(id);
+        } catch (Throwable ignored) {}
+        hd.setPadding(p, sb + Ui.dp(this, 14), p, Ui.dp(this, 14));
         hd.setGravity(Gravity.CENTER_VERTICAL);
 
         LinearLayout texts = new LinearLayout(this);
@@ -170,7 +205,11 @@ public class MainActivity extends Activity {
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView t = new TextView(this);
         t.setText("Cpolar 启动器");
-        t.setTextSize(22);
+        // v4.0.3：对齐 chm 的写法。原来 22sp 且未限制单行，右侧还有「联系作者」胶囊
+        // 与状态 chip，窄屏上被挤成「Cpolar 启动 / 器」两行（图 4）。
+        t.setTextSize(19);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setTextColor(0xFFFFFFFF);
         titleRow.addView(t, new LinearLayout.LayoutParams(0,
@@ -190,7 +229,8 @@ public class MainActivity extends Activity {
         texts.addView(titleRow);
 
         TextView s = new TextView(this);
-        s.setText("本地启动 cpolar 官方客户端 · 免 Root · v1.3.0");
+        s.setText("本地启动 cpolar 官方客户端 · 免 Root · "
+                + net.lyu323.unified.BuildInfo.label("Cpolar"));
         s.setTextSize(11);
         s.setTextColor(0xFFD6E4FF);
         s.setSingleLine(true);
@@ -385,6 +425,17 @@ public class MainActivity extends Activity {
                         open("https://dashboard.cpolar.com/", "已打开官方面板");
                     }
                 })), Ui.gap(this, 6));
+        // v4.0.3：官方没有第三方 OAuth 端点，补「浏览器登录辅助」而不是伪造授权页
+        auth.addView(Ui.row(this,
+                Ui.button(this, "🌐 打开官网登录", 1, new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        BrowserLogin.open(MainActivity.this, BrowserLogin.LOGIN_URL);
+                        toast("登录后到「验证」页复制 authtoken，回来自动识别");
+                    }
+                }),
+                Ui.button(this, "❓ 为何没有 OAuth", 2, new View.OnClickListener() {
+                    @Override public void onClick(View v) { loginWhy(); }
+                })), Ui.gap(this, 6));
         TextView tk = new TextView(this);
         tk.setText("authtoken 只写入本机 cpolar.yml，不出现在命令行参数、不上传。");
         tk.setTextSize(10);
@@ -448,6 +499,23 @@ public class MainActivity extends Activity {
                 }), Ui.gap(this, 6));
         // v1.4.0：与 ChmlFrp 对齐的控制台快捷入口（预检 / 自检 / 所有隧道）
         box.addView(Extras.consoleButtons(this), Ui.gap(this, 8));
+        // v4.0.3：补齐与 chm 对齐的快捷操作 + 新增连接测试 / 内核体检 / 浏览器登录
+        box.addView(Ui.row(this,
+                Ui.button(this, "📶 连接测试 / 延迟", 1, new View.OnClickListener() {
+                    @Override public void onClick(View v) { connectionTest(); }
+                }),
+                Ui.button(this, "🔬 内核体检", 2, new View.OnClickListener() {
+                    @Override public void onClick(View v) { kernelCheck(); }
+                })), Ui.gap(this, 6));
+        box.addView(Ui.row(this,
+                Ui.button(this, "📄 看运行日志", 2, new View.OnClickListener() {
+                    @Override public void onClick(View v) { switchPage(2); }
+                }),
+                Ui.button(this, "🌐 打开官网登录", 2, new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        BrowserLogin.open(MainActivity.this, BrowserLogin.LOGIN_URL);
+                    }
+                })), Ui.gap(this, 6));
     }
 
     // =============================================================== 页 1 配置
@@ -480,8 +548,14 @@ public class MainActivity extends Activity {
         LinearLayout kc = Ui.card(this);
         kc.addView(Ui.osRow(this, "当前内核", CpolarService.binaryInfo(this), "", true), Ui.match());
         kc.addView(Ui.osRow(this, "来源", Disclaimer.BINARY_FROM, "", true), Ui.match());
+        // v4.0.3：读真实 ELF 头，不再只显示「16 MB」让人误以为一定能跑
+        kc.addView(Ui.osRow(this, "架构实测",
+                net.lyu323.unified.KernelInspector.inspect(this).detail(), "", false), Ui.match());
+        kc.addView(Ui.osRow(this, "可执行判定",
+                net.lyu323.unified.KernelInspector.inspect(this).verdict, "", false), Ui.match());
         kc.addView(Ui.osRow(this, "更新",
-                "官网下载最新 ARM / ARM64 客户端 zip，用下方按钮导入即可替换内置旧版", "", false),
+                "官网下载 Linux ARMv8 64bit（或与你设备匹配的版本）客户端 zip，"
+                + "用下方按钮导入即可替换内置旧版；导入后自动校验 ELF 架构", "", false),
                 Ui.match());
         kc.addView(Ui.button(this, "导入自定义内核（zip / 可执行文件）", 1,
                 new View.OnClickListener() {
@@ -494,6 +568,15 @@ public class MainActivity extends Activity {
                 refreshAll();
             }
         }));
+        kc.addView(Ui.row(this,
+                Ui.button(this, "🔬 内核体检报告", 1, new View.OnClickListener() {
+                    @Override public void onClick(View v) { kernelCheck(); }
+                }),
+                Ui.button(this, "⬇ 官方下载页", 2, new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        BrowserLogin.open(MainActivity.this, BrowserLogin.DOWNLOAD_URL);
+                    }
+                })), Ui.gap(this, 6));
         box.addView(kc, Ui.gap(this, 12));
 
         box.addView(Ui.section(this, "官方文档"), Ui.gap(this, 8));
@@ -558,7 +641,8 @@ public class MainActivity extends Activity {
 
     private void settingsPage(LinearLayout box) {
         cardHost = box;
-        box.addView(Ui.osTitle(this, "设置", "v1.3.0"), Ui.gap(this, 8));
+        box.addView(Ui.osTitle(this, "设置",
+                net.lyu323.unified.BuildInfo.label("Cpolar")), Ui.gap(this, 8));
 
         box.addView(Ui.section(this, "外观"), Ui.gap(this, 8));
         LinearLayout look = Ui.card(this);
@@ -1132,7 +1216,8 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(this, 4);
         box.setPadding(pad, pad, pad, pad);
-        box.addView(Ui.osTitle(this, "联系作者", "v1.3.0"), Ui.gap(this, 8));
+        box.addView(Ui.osTitle(this, "联系作者",
+                net.lyu323.unified.BuildInfo.label("Cpolar")), Ui.gap(this, 8));
         box.addView(Ui.osTip(this,
                 "已修复「装了 QQ 却跳浏览器」：现在走 QQ 官方落地页的 Android 通道"
                 + "（mqqopensdkapi://bizAgent/qm/qr）直达加好友页，落地页内置、点击无需联网。"
@@ -1912,6 +1997,59 @@ public class MainActivity extends Activity {
             persistAll();
             toast("已导入 authtoken（本机）");
         } catch (Exception e) { toast("读取剪贴板失败"); }
+    }
+
+    /** v4.0.3：为什么 Cpolar 没有浏览器 OAuth 登录。 */
+    private void loginWhy() {
+        new GlassDialog.Builder(this)
+                .setTitle("🌐 为什么没有 OAuth 登录")
+                .setSubtitle("官方认证方式与 ChmlFrp 不同")
+                .setMessage(BrowserLogin.guide())
+                .setScrollable(true).setAutoShrink(true)
+                .setTip("不代管账号、不碰密码、不伪造授权端点", 2)
+                .setPositiveButton("知道了", null).show();
+    }
+
+    /** v4.0.3：连接测试，子线程 TCP 握手，写缓存后刷新通知栏。 */
+    private void connectionTest() {
+        toast("正在测延迟（TCP 握手 ×4）…");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final net.lyu323.unified.NetProbe.Result r =
+                        net.lyu323.unified.LatencyWorker.once(
+                                MainActivity.this, "cpolar", "dashboard.cpolar.com", 443);
+                CpolarService.append(MainActivity.this, "[连通] " + r.shortText());
+                try { CpolarService.refresh(MainActivity.this); } catch (Throwable ignored) {}
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        new GlassDialog.Builder(MainActivity.this)
+                                .setTitle("📶 连接测试")
+                                .setSubtitle("TCP 握手 × 4 · 非 ICMP PING")
+                                .setMessage(r.report())
+                                .setScrollable(true).setAutoShrink(true)
+                                .setTip("结果已写入通知栏「延迟」字段", 0)
+                                .setPositiveButton("知道了", null).show();
+                    }
+                });
+            }
+        }, "cpo-conn-test").start();
+    }
+
+    /** v4.0.3：内核体检报告。 */
+    private void kernelCheck() {
+        final String text = net.lyu323.unified.KernelInspector.report(this);
+        new GlassDialog.Builder(this)
+                .setTitle("🔬 客户端内核体检")
+                .setSubtitle(net.lyu323.unified.KernelInspector.inspect(this).verdict)
+                .setMessage(text)
+                .setScrollable(true).setAutoShrink(true)
+                .setTip("本 App 不内置未经核验的第三方二进制", 2)
+                .setPositiveButton("打开官方下载页", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        BrowserLogin.open(MainActivity.this, BrowserLogin.DOWNLOAD_URL);
+                    }
+                })
+                .setNegativeButton("关闭", null).show();
     }
 
     private void open(String url, String tip) {

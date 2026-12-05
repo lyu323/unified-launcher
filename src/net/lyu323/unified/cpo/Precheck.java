@@ -26,7 +26,8 @@ public final class Precheck {
         int bad = 0;
 
         String abi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "未知";
-        b.append("预检 · Cpolar 启动器 v1.4.0\n\n");
+        b.append("预检 · 统一 v" + net.lyu323.unified.BuildInfo.VERSION
+                + " · Cpolar 引擎\n\n");
         b.append("① CPU / ABI     ").append(abi).append('\n');
         b.append("② 内核          ").append(CpolarService.binaryInfo(c)).append('\n');
         b.append("   类型         ").append(CpolarKernel.typeLabel()).append('\n');

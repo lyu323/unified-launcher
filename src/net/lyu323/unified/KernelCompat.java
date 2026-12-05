@@ -80,7 +80,7 @@ public final class KernelCompat {
                 + "  · 前台服务类型：SDK 34+ 需 specialUse（已声明 + 已授权）\n"
                 + "  · minSdk 23 / targetSdk 35，覆盖 Android 6.0 及以上";
 
-        StringBuilder b = new StringBuilder("设备兼容报告 · v4.0.2\n\n");
+        StringBuilder b = new StringBuilder("设备兼容报告 · 统一 v" + BuildInfo.VERSION + "\n\n");
         b.append("当前 ABI      ").append(r.abi).append('\n');
         b.append("32 位 ABI    ").append(r.abi32).append('\n');
         b.append("原生库目录   ").append(lib).append("\n\n");

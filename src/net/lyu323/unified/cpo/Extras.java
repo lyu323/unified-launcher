@@ -132,7 +132,8 @@ public final class Extras {
 
     private static void selfCheck(final Activity a) {
         final SharedPreferences p = sp(a);
-        StringBuilder b = new StringBuilder("一键自检 · Cpolar v1.4.0\n\n");
+        StringBuilder b = new StringBuilder("一键自检 · 统一 v"
+                + net.lyu323.unified.BuildInfo.VERSION + " · Cpolar 引擎\n\n");
         b.append("内核     ").append(CpolarService.binaryInfo(a)).append('\n');
         b.append("类型     ").append(CpolarKernel.typeLabel()).append('\n');
         b.append("ABI      ").append(Build.SUPPORTED_ABIS.length > 0

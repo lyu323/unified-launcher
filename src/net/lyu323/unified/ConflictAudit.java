@@ -22,7 +22,7 @@ public final class ConflictAudit {
     private ConflictAudit() {}
 
     public static String run(Context c) {
-        StringBuilder b = new StringBuilder("合体冲突自检 · v4.0.2\n\n");
+        StringBuilder b = new StringBuilder("合体冲突自检 · 统一 v" + BuildInfo.VERSION + "\n\n");
         int issues = 0;
 
         issues += row(b, "SharedPreferences", "chmlfrp", "cpolar", "unified（壳）", true,

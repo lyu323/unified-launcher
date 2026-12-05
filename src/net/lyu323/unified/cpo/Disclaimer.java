@@ -20,7 +20,9 @@ public final class Disclaimer {
 
     public static final String BINARY_FROM =
             "GitHub 仓库 cmilove92/cpolar 内附的官方 cpolar Linux ARM 客户端\n"
-          + "（ELF 32-bit ARM · 静态 Go · 2022 年构建，版本较旧）";
+          + "（ELF 32-bit ARM · 静态 Go · 2022 年构建，版本较旧）\n"
+          + "注：APK 的 arm64-v8a / armeabi-v7a / x86_64 三个 ABI 目录放的是同一份 32 位 ARM 文件，"
+          + "只是保证系统按 ABI 解压时能找到，不代表各目录架构不同、也不代表都能执行。";
 
     public static final String SHORT =
         "本应用是第三方本地启动器，不是 cpolar 官方客户端，与官方无隶属关系。\n\n"
@@ -50,14 +52,17 @@ public final class Disclaimer {
                  + "无任何隶属、授权或合作关系。\n\n");
 
         b.append("二、内含的官方闭源二进制\n")
-         .append("APK 的 lib/armeabi-v7a/libcpolar.so 是 cpolar 官方 Linux ARM 客户端。\n")
+         .append("APK 的 lib/<abi>/libcpolar.so 是 cpolar 官方 Linux ARM 客户端，"
+                 + "三个 ABI 目录为同一份 ELF32 / ARM 文件（见下方来源）。\n")
          .append("来源：").append(BINARY_FROM).append("。\n")
          .append("该二进制为闭源软件，版权与商标归 cpolar 官方所有；"
                  + "本启动器不提供其源码、不做逆向、不做修改，仅按官方命令行参数调用"
                  + "（start-all / -config / -log=stdout 等）。"
                  + "重新分发请遵守 cpolar 官方服务条款与下载页面的许可说明。\n")
-         .append("由于该包构建于 2022 年，可能与当前官方服务端不兼容；"
-                 + "设置页提供「导入自定义内核」，可把官网下载的最新 ARM/ARM64 客户端替换进来。\n\n");
+         .append("由于该包构建于 2022 年，可能与当前官方服务端不兼容；且它是 32 位 ARM 程序，"
+                 + "纯 64 位 ROM 与 x86 / x86_64 设备无法执行。设置页提供「导入自定义内核」，"
+                 + "可把官网下载的最新 ARMv8 64bit（或匹配设备的版本）客户端替换进来；"
+                 + "App 内置「内核体检」会读真实 ELF 头判定架构是否匹配。\n\n");
 
         b.append("三、本启动器只负责本地运行\n")
          .append("· 不提供、不部署、不托管、不租用任何服务器或节点，不自行中转流量；\n")

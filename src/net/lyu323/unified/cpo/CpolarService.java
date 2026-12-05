@@ -1,5 +1,8 @@
 package net.lyu323.unified.cpo;
 
+import net.lyu323.unified.LatencyWorker;
+import net.lyu323.unified.NetProbe;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -475,6 +478,15 @@ public class CpolarService extends Service {
 
     private void startPolling() {
         polling = true;
+        // v4.0.3：后台定时测延迟（独立 daemon 线程，只写缓存，不碰主线程）
+        String hp = CpolarApi.TEST_TARGETS[0];
+        int ci = hp.lastIndexOf(':');
+        String lh = ci > 0 ? hp.substring(0, ci) : hp;
+        int lp = 443;
+        if (ci > 0) try { lp = Integer.parseInt(hp.substring(ci + 1)); }
+                catch (Exception ignored) {}
+        LatencyWorker.start(this, "cpolar", lh, lp,
+                new Runnable() { @Override public void run() { refreshNotify(); } });
         pollThread = new Thread(new Runnable() {
             @Override public void run() {
                 while (polling && running) {
@@ -494,8 +506,9 @@ public class CpolarService extends Service {
                             refreshNotify();
                         }
                     }
-                    try { Thread.sleep(6000); } catch (Exception e) { return; }
+                    try { Thread.sleep(6000); } catch (Exception e) { break; }
                 }
+                LatencyWorker.stop();
             }
         }, "cpolar-poll");
         pollThread.setDaemon(true);
@@ -593,6 +606,7 @@ public class CpolarService extends Service {
             big.append("隧道  ").append(tunnels).append(" 条 · 地址 ").append(urls.size()).append(" 个\n");
             if (!urls.isEmpty()) big.append(Privacy.url(c, urls.get(0).url)).append('\n');
             big.append("↑↓  ").append(Units.fmt(c, Traffic.latest()[0])).append("/s\n");
+            big.append(NetProbe.cached(c, "cpolar")).append('\n');
             big.append("守护  ").append(guardLabel(c));
         } else {
             if (NotifyFields.has(fields, 0)) big.append("状态  ").append(state).append('\n');
@@ -624,6 +638,8 @@ public class CpolarService extends Service {
                     .append(sp2.getString("panelCache", "隧道未启动 · 本地接口不可用")).append('\n');
             if (NotifyFields.has(fields, 14)) big.append("口径  ")
                     .append(Units.modeLabel(c)).append('\n');
+            // v4.0.3：延迟只读缓存，绝不在通知构建里发网络请求
+            if (NotifyFields.has(fields, 15)) big.append(NetProbe.cached(c, "cpolar")).append('\n');
             if (density == 2 && urls.size() > 1) {
                 big.append("── 全部地址 ──\n");
                 for (CpolarUrls.U u : urls)

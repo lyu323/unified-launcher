@@ -215,7 +215,8 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(this, 4);
         box.setPadding(pad, pad, pad, pad);
-        box.addView(Ui.osTitle(this, "联系作者", "v3.3.0"), Ui.gap(this, 8));
+        box.addView(Ui.osTitle(this, "联系作者",
+                net.lyu323.unified.BuildInfo.label("ChmlFrp")), Ui.gap(this, 8));
         box.addView(Ui.osTip(this,
                 "已修复「只跳到 QQ 主界面」：现在走 QQ 官方落地页的 Android 通道"
                 + "（mqqopensdkapi://bizAgent/qm/qr）直达加好友页，短链解析一次就本机缓存。"
@@ -489,7 +490,13 @@ public class MainActivity extends Activity {
                 new int[]{Ui.HEADER_START, Ui.HEADER_END});
         hd.setBackground(g);
         int p = Ui.dp(this, 16);
-        hd.setPadding(p, Ui.dp(this, 16), p, Ui.dp(this, 16));
+        // v4.0.3：状态栏安全区，避免标题被挖孔/状态栏压住
+        int sb = 0;
+        try {
+            int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+            if (id > 0) sb = getResources().getDimensionPixelSize(id);
+        } catch (Throwable ignored) {}
+        hd.setPadding(p, sb + Ui.dp(this, 16), p, Ui.dp(this, 16));
         hd.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
         LinearLayout texts = new LinearLayout(this);
@@ -523,7 +530,8 @@ public class MainActivity extends Activity {
         texts.addView(titleRow);
 
         TextView sub = new TextView(this);
-        sub.setText("安卓端 frpc · v2 API · 免 Root · v3.3.0");
+        sub.setText("安卓端 frpc · v2 API · 免 Root · "
+                + net.lyu323.unified.BuildInfo.label("ChmlFrp"));
         sub.setTextSize(11);
         sub.setTextColor(0xFFD6E4FF);
         sub.setPadding(0, Ui.dp(this, 3), 0, 0);
@@ -1133,6 +1141,14 @@ public class MainActivity extends Activity {
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { officialStartDialog(); }
                 }));
+        // v4.0.3：连接测试 + 令牌机制说明（图 46 那句 toast 的完整答案）
+        c.addView(Ui.row(this,
+                Ui.button(this, "📶 连接测试 / 延迟", 1, new View.OnClickListener() {
+                    @Override public void onClick(View v) { connectionTest(); }
+                }),
+                Ui.button(this, "🔐 令牌状态 / 为何过期", 2, new View.OnClickListener() {
+                    @Override public void onClick(View v) { tokenWhyDialog(); }
+                })), Ui.gap(this, 6));
         c.addView(Ui.row(this,
                 Ui.button(this, "🔎 一键自检", 1, new View.OnClickListener() {
                     @Override public void onClick(View v) { fullSelfCheck(); }
@@ -3631,7 +3647,8 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
 
-        box.addView(Ui.osTitle(this, "使用帮助", "v3.3.0"), Ui.gap(this, 8));
+        box.addView(Ui.osTitle(this, "使用帮助",
+                net.lyu323.unified.BuildInfo.label("ChmlFrp")), Ui.gap(this, 8));
         box.addView(Ui.osTip(this,
                 "本 App 是第三方本地启动器：只负责在你手机本地运行 frpc 内核，"
                 + "不提供任何服务器；唯一外部连接是官方 API 与官方节点。", 2), Ui.gap(this, 12));
@@ -3834,8 +3851,12 @@ public class MainActivity extends Activity {
                                         + "但拉取配置 / 隧道列表需要重新 OAuth 登录");
                                 sp.edit().putString("tokenVerify", "stale").commit();
                                 updateLoginBadge();
-                                // 图22：运行中还弹长句「登录态已过期…」既误导又盖住底部导航
-                                toast("令牌过期 · 隧道不受影响");
+                                // v4.0.3：只在「正常 → 失效」这一次提示，不再每次刷新都弹；
+                                // 想知道原因去「🔐 令牌状态 / 为何过期」，那里讲完整机制。
+                                if (!"stale".equals(sp.getString("lastTokenToastState", ""))) {
+                                    sp.edit().putString("lastTokenToastState", "stale").commit();
+                                    toast("令牌过期 · 隧道不受影响（可看令牌状态）");
+                                }
                             } else {
                                 logOnce("[错误] " + e);
                                 toast("失败：" + e.getMessage());
@@ -4094,6 +4115,7 @@ public class MainActivity extends Activity {
                         etToken.setText(at);
                         savePrefs();
                         updateLoginBadge();
+                        sp.edit().putString("lastTokenToastState", "").commit();
                         log("[登录] 已静默续期，无需重新授权");
                         toast("已自动保持登录");
                     } catch (Exception e) {
@@ -4196,6 +4218,13 @@ public class MainActivity extends Activity {
                 + "而拉取配置 / 隧道列表走 v2 API，令牌过期时后者先失败。"
                 + "重新 OAuth 登录一次即可全部恢复。", 2);
         box.addView(note, Ui.gap(this, 10));
+        TextView why = new TextView(this);
+        why.setText("🔎 想看「为什么会过期 / 为什么不能永久」：控制台快捷操作 → "
+                + "「🔐 令牌状态 / 为何过期」。");
+        why.setTextSize(11);
+        why.setTextColor(Ui.MUTED);
+        why.setPadding(0, Ui.dp(this, 8), 0, 0);
+        box.addView(why);
         new GlassDialog.Builder(this)
                 .setTitle("🔐 令牌状态")
                 .setTip("四行分别说清：本机令牌、续期令牌、面板校验、到期时间", 0)
@@ -5106,6 +5135,58 @@ public class MainActivity extends Activity {
                 .setNegativeButton("取消", null).show();
     }
 
+    /** v4.0.3：连接测试，子线程 TCP 握手，写缓存后刷新通知栏。 */
+    private void connectionTest() {
+        toast("正在测延迟（TCP 握手 ×4）…");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final net.lyu323.unified.NetProbe.Result r =
+                        net.lyu323.unified.LatencyWorker.once(
+                                MainActivity.this, "chmlfrp", "www.chmlfrp.net", 443);
+                log("[连通] " + r.shortText());
+                try {
+                    startService(new Intent(MainActivity.this, FrpService.class)
+                            .setAction(FrpService.ACTION_REFRESH));
+                } catch (Throwable ignored) {}
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        new GlassDialog.Builder(MainActivity.this)
+                                .setTitle("📶 连接测试")
+                                .setSubtitle("TCP 握手 × 4 · 非 ICMP PING")
+                                .setMessage(r.report())
+                                .setScrollable(true).setAutoShrink(true)
+                                .setTip("结果已写入通知栏「延迟」字段", 0)
+                                .setPositiveButton("知道了", null).show();
+                    }
+                });
+            }
+        }, "chm-conn-test").start();
+    }
+
+    /** v4.0.3：令牌为什么过期、为什么不能永久。 */
+    private void tokenWhyDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        TextView tv = new TextView(this);
+        tv.setText(TokenCare.statusText(this));
+        tv.setTextSize(11);
+        tv.setTextColor(Ui.TEXT);
+        tv.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+        box.addView(tv);
+        new GlassDialog.Builder(this)
+                .setTitle("🔐 令牌为什么会过期")
+                .setSubtitle(TokenCare.state(this))
+                .setView(box)
+                .setScrollable(true).setAutoShrink(true)
+                .setTip("有效期由授权服务器决定，App 无权延长", 2)
+                .setPositiveButton("复制说明", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        copy(TokenCare.explain());
+                    }
+                })
+                .setNegativeButton("关闭", null).show();
+    }
+
     private void toast(String s) {
         String t = s == null ? "" : s;
         if (t.length() > 42) t = t.substring(0, 42) + "…";
@@ -5125,7 +5206,8 @@ public class MainActivity extends Activity {
         Kernel.Info k = Kernel.cached();
         String cfg = Config.readCurrent(this);
         String verify = sp.getString("tokenVerify", "");
-        StringBuilder b = new StringBuilder("一键自检 · v3.3.0\n\n");
+        StringBuilder b = new StringBuilder("一键自检 · 统一 v"
+                + net.lyu323.unified.BuildInfo.VERSION + " · ChmlFrp 引擎\n\n");
         b.append("设备   ").append(i.brand).append(' ').append(i.model)
          .append(" · Android ").append(i.android).append('\n')
          .append("ABI   ").append(i.primaryAbi)

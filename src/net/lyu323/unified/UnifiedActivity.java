@@ -63,7 +63,7 @@ public class UnifiedActivity extends Activity {
 
     public static final String REPO = "lyu323/unified-launcher";
     public static final String REPO_URL = "https://github.com/" + REPO;
-    public static final String VERSION = "4.0.2";
+    public static final String VERSION = BuildInfo.VERSION;
     private static final String CHM_REPO = "https://github.com/lyu323/chmlfrp-launcher";
     private static final String CPO_REPO = "https://github.com/lyu323/cpolar-launcher";
 
@@ -192,6 +192,18 @@ public class UnifiedActivity extends Activity {
         q.addView(btn("💾  复制脱敏配置摘要", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { copy("统一隧道 配置摘要", configDigest()); }
         }));
+        q.addView(btn("📶  连接测试 · 延迟 / 抖动评级", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { connectionTest(); }
+        }));
+        q.addView(btn("🔐  令牌为什么会过期 · 状态", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { tokenExplain(); }
+        }));
+        q.addView(btn("🌐  Cpolar 浏览器登录辅助", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { browserLogin(); }
+        }));
+        q.addView(btn("🔬  Cpolar 内核体检 / 架构", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { kernelCheck(); }
+        }));
         q.addView(btn("🔄  检查更新 · GitHub", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { checkUpdate(); }
         }));
@@ -236,7 +248,7 @@ public class UnifiedActivity extends Activity {
         TextView n = text(chm ? "ChmlFrp 引擎" : "Cpolar 引擎", 18, Color.WHITE, true);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, WRAP, 1);
         nlp.leftMargin = dp(10); top.addView(n, nlp);
-        top.addView(chip(chm ? "v3.3.0" : "v1.4.0",
+        top.addView(chip(chm ? BuildInfo.label("ChmlFrp") : BuildInfo.label("Cpolar"),
                 chm ? 0xFF173B63 : 0xFF174A36,
                 chm ? 0xFF9CCBFF : 0xFF9BE8B8));
         inner.addView(top);
@@ -298,6 +310,7 @@ public class UnifiedActivity extends Activity {
         c.addView(kv("32 位兼容层", kr.abi32));
         c.addView(kv("ChmlFrp 内核", (kr.chm.ok ? "✓ " : "⚠ ") + kr.chm.detail));
         c.addView(kv("Cpolar 内核", (kr.cpo.ok ? "✓ " : "✗ ") + kr.cpo.detail));
+        c.addView(kv("内核实测", KernelInspector.inspect(this).verdict));
         c.addView(kv("前台服务类型", "specialUse（SDK 34+ 已声明并授权）"));
         c.addView(kv("通知权限", notifyOk() ? "✓ 已授予" : "⚠ 未授予（SDK 33+）"));
         return c;
@@ -538,32 +551,48 @@ public class UnifiedActivity extends Activity {
         } catch (Throwable t) { CrashLog.record(this, "compatReport", t); toast("生成失败"); }
     }
 
+    /**
+     * v4.0.3：修图 3 的两个问题。
+     *  ① 子弹窗叠在列表弹窗之上 → 两层 dimAmount 叠加，背景黑成一片；
+     *     现在打开子项前先 dismiss 父弹窗。
+     *  ② 19 个版本全做成按钮，列表长到滚不到底；改为「最近 6 条 + 查看全部」。
+     */
     private void versionHistory() {
+        final Sheet[] holder = new Sheet[1];
+        final int recent = 6;
         SheetItems it = new SheetItems() {
             @Override public String[] items() {
-                String[] out = new String[VersionHistory.ENTRIES.length + 2];
-                for (int i = 0; i < VersionHistory.ENTRIES.length; i++) {
-                    String[] p = VersionHistory.ENTRIES[i].split("\\|", 4);
-                    out[i] = p[0] + "  ·  " + p[1];
+                int n = VersionHistory.ENTRIES.length;
+                int show = Math.min(recent, n);
+                String[] out = new String[show + 3];
+                for (int i = 0; i < show; i++) {
+                    String[] q = VersionHistory.ENTRIES[n - 1 - i].split("\\|", 4);
+                    out[i] = q[0] + "  ·  " + q[1];
                 }
-                out[VersionHistory.ENTRIES.length] = "⬇ 打开归档 Release（历史 APK + 全部源码）";
-                out[VersionHistory.ENTRIES.length + 1] = "📄 查看仓库 HISTORY.md";
+                out[show] = "📜 查看全部 " + n + " 条版本时间线";
+                out[show + 1] = "⬇ 打开归档 Release（历史 APK + 全部源码）";
+                out[show + 2] = "📄 查看仓库 HISTORY.md";
                 return out;
             }
             @Override public void onClick(int i) {
-                if (i == VersionHistory.ENTRIES.length) open(VersionHistory.ARCHIVE);
-                else if (i == VersionHistory.ENTRIES.length + 1)
-                    open(VersionHistory.UNI_REPO + "/blob/main/HISTORY.md");
-                else showVersion(i);
+                if (holder[0] != null) holder[0].dismiss();   // 关键：先关父弹窗
+                int n = VersionHistory.ENTRIES.length;
+                int show = Math.min(recent, n);
+                if (i == show) allVersions();
+                else if (i == show + 1) open(VersionHistory.ARCHIVE);
+                else if (i == show + 2) open(VersionHistory.UNI_REPO + "/blob/main/HISTORY.md");
+                else showVersion(n - 1 - i);
             }
         };
-        Sheet sh = sheet("🕘 版本历史", VersionHistory.ENTRIES.length + " 个版本 · 三个仓库");
+        Sheet sh = sheet("🕘 版本历史", VersionHistory.ENTRIES.length + " 个版本 · 最近 " + recent + " 条");
+        holder[0] = sh;
         ScrollView scr = new ScrollView(this);
         scr.addView(mono(VersionHistory.text(), 10, 0xFF9AB4CC));
-        sh.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(210)));
-        for (int i = 0; i < it.items().length; i++) {
+        sh.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(150)));
+        String[] items = it.items();
+        for (int i = 0; i < items.length; i++) {
             final int idx = i;
-            sh.box.addView(btn(it.items()[i], 1, new View.OnClickListener() {
+            sh.box.addView(btn(items[i], 1, new View.OnClickListener() {
                 @Override public void onClick(View v) { it.onClick(idx); }
             }));
         }
@@ -571,18 +600,145 @@ public class UnifiedActivity extends Activity {
         sh.show();
     }
 
+    private void allVersions() {
+        Sheet s = sheet("📜 全部版本时间线", VersionHistory.ENTRIES.length + " 条 · 三个仓库");
+        ScrollView scr = new ScrollView(this);
+        scr.addView(mono(VersionHistory.text(), 10, 0xFFC6D6E8));
+        s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(330)));
+        s.addButton("复制", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) { copy("统一隧道 版本历史", VersionHistory.text()); }
+        });
+        s.addButton("关闭", 2, null);
+        s.show();
+    }
+
     private void showVersion(int i) {
-        String[] p = VersionHistory.ENTRIES[i].split("\\|", 4);
-        Sheet s = sheet(p[0], p[1]);
-        s.box.addView(mono(p[2] + "\n\n归档条目  " + p[3], 12, 0xFFC6D6E8), lp(0, 4));
-        s.addButton("打开归档 Release", 0, new View.OnClickListener() {
+        String[] q = VersionHistory.ENTRIES[i].split("\\|", 4);
+        Sheet s = sheet(q[0], q[1]);
+        s.box.addView(mono(q[2] + "\n\n归档条目  " + q[3], 12, 0xFFC6D6E8), lp(0, 4));
+        // 标签缩短，三等分也不会断句
+        s.addButton("打开归档", 0, new View.OnClickListener() {
             @Override public void onClick(View v) { open(VersionHistory.ARCHIVE); }
         });
-        s.addButton("看本版说明", 1, new View.OnClickListener() {
+        s.addButton("本版说明", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { open(VersionHistory.urlFor(i)); }
         });
         s.addButton("关闭", 2, null);
         s.show();
+    }
+
+    // ============================================================ v4.0.3 新增
+
+    /** 连接测试：两个目标各测 4 次 TCP 握手，写缓存并刷新两侧通知栏。 */
+    private void connectionTest() {
+        toast("正在测延迟（TCP 握手 ×4）…");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    final NetProbe.Result a = LatencyWorker.once(
+                            UnifiedActivity.this, "chmlfrp", "www.chmlfrp.net", 443);
+                    final NetProbe.Result b = LatencyWorker.once(
+                            UnifiedActivity.this, "cpolar", "dashboard.cpolar.com", 443);
+                    final String report =
+                            "连接测试 · 两个引擎各自的目标\n"
+                          + "说明：普通 App 无 root，不能发 ICMP；这里是 TCP connect 往返，非 ICMP PING\n\n"
+                          + "── ChmlFrp 目标 ──\n" + a.report()
+                          + "\n\n── Cpolar 目标 ──\n" + b.report()
+                          + "\n\n结果已写入缓存，通知栏展开区新增「延迟」字段可常驻显示。";
+                    // 缓存写完后重建通知（只发 Intent，不碰隧道进程）
+                    try {
+                        startService(new Intent(UnifiedActivity.this,
+                                net.lyu323.unified.chm.FrpService.class)
+                                .setAction(net.lyu323.unified.chm.FrpService.ACTION_REFRESH));
+                    } catch (Throwable ignored) {}
+                    try { net.lyu323.unified.cpo.CpolarService.refresh(UnifiedActivity.this); }
+                    catch (Throwable ignored) {}
+                    h.post(new Runnable() {
+                        @Override public void run() {
+                            Sheet s = sheet("📶 连接测试", "TCP 握手延迟 · 4 次采样");
+                            ScrollView scr = new ScrollView(UnifiedActivity.this);
+                            scr.addView(mono(report, 11, 0xFFC6D6E8));
+                            s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(320)));
+                            s.addButton("复制报告", 0, new View.OnClickListener() {
+                                @Override public void onClick(View v) {
+                                    copy("统一隧道 连接测试", report);
+                                }
+                            });
+                            s.addButton("关闭", 2, null);
+                            s.show();
+                        }
+                    });
+                } catch (final Throwable t) {
+                    CrashLog.record(UnifiedActivity.this, "connectionTest", t);
+                    h.post(new Runnable() {
+                        @Override public void run() { toast("测试失败：" + t.getMessage()); }
+                    });
+                }
+            }
+        }, "union-conn-test").start();
+    }
+
+    /** 令牌为什么会过期：状态 + 完整机制说明。 */
+    private void tokenExplain() {
+        try {
+            final String text = net.lyu323.unified.chm.TokenCare.statusText(this);
+            Sheet s = sheet("🔐 令牌为什么会过期", net.lyu323.unified.chm.TokenCare.state(this));
+            ScrollView scr = new ScrollView(this);
+            scr.addView(mono(text, 11, 0xFFC6D6E8));
+            s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(330)));
+            s.addButton("复制说明", 0, new View.OnClickListener() {
+                @Override public void onClick(View v) { copy("统一隧道 令牌说明", text); }
+            });
+            s.addButton("关闭", 2, null);
+            s.show();
+        } catch (Throwable t) { CrashLog.record(this, "tokenExplain", t); toast("打开失败"); }
+    }
+
+    /** Cpolar 为什么没有 OAuth 登录 + 浏览器登录辅助怎么用。 */
+    private void browserLogin() {
+        try {
+            final String text = net.lyu323.unified.cpo.BrowserLogin.guide();
+            Sheet s = sheet("🌐 Cpolar 登录方式", "官方没有第三方 OAuth 端点");
+            ScrollView scr = new ScrollView(this);
+            scr.addView(mono(text, 11, 0xFFC6D6E8));
+            s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(300)));
+            s.addButton("打开官网登录", 0, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    net.lyu323.unified.cpo.BrowserLogin.open(
+                            UnifiedActivity.this, net.lyu323.unified.cpo.BrowserLogin.LOGIN_URL);
+                }
+            });
+            s.addButton("打开验证页", 1, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    net.lyu323.unified.cpo.BrowserLogin.open(
+                            UnifiedActivity.this, net.lyu323.unified.cpo.BrowserLogin.VERIFY_URL);
+                }
+            });
+            s.addButton("关闭", 2, null);
+            s.show();
+        } catch (Throwable t) { CrashLog.record(this, "browserLogin", t); toast("打开失败"); }
+    }
+
+    /** 内核体检：读真实 ELF 头，给出可执行 / 需导入的结论。 */
+    private void kernelCheck() {
+        try {
+            final String text = KernelInspector.report(this);
+            KernelInspector.Info i = KernelInspector.inspect(this);
+            Sheet s = sheet("🔬 客户端内核体检", i.verdict);
+            ScrollView scr = new ScrollView(this);
+            scr.addView(mono(text, 11, 0xFFC6D6E8));
+            s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(320)));
+            s.addButton("官方下载页", 0, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    open(net.lyu323.unified.cpo.BrowserLogin.DOWNLOAD_URL);
+                }
+            });
+            s.addButton("复制报告", 1, new View.OnClickListener() {
+                @Override public void onClick(View v) { copy("统一隧道 内核体检", text); }
+            });
+            s.addButton("关闭", 2, null);
+            s.show();
+        } catch (Throwable t) { CrashLog.record(this, "kernelCheck", t); toast("体检失败"); }
     }
 
     private String configDigest() {
@@ -1040,11 +1196,32 @@ public class UnifiedActivity extends Activity {
             View b = btn(label, style, new View.OnClickListener() {
                 @Override public void onClick(View v) { real.onClick(v); d.dismiss(); }
             });
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(42), 1);
+            // v4.0.3：三个按钮平分宽度时「打开归档 Release」会被挤成两行难看的断句。
+            // 统一缩小字号、允许两行并给足高度，文字垂直居中。
+            if (b instanceof android.widget.Button) {
+                android.widget.Button bb = (android.widget.Button) b;
+                bb.setSingleLine(false);
+                bb.setMaxLines(2);
+                bb.setTextSize(11);
+                bb.setLineSpacing(0, 0.92f);
+            }
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1);
             p.leftMargin = dp(3); p.rightMargin = dp(3);
             b.setLayoutParams(p);
             buttons.addView(b);
         }
+        /** 整行一个按钮：标签长时不再被三等分挤压。 */
+        void addWideButton(String label, int style, View.OnClickListener l) {
+            final View.OnClickListener real = l != null ? l : new View.OnClickListener() {
+                @Override public void onClick(View v) { d.dismiss(); }
+            };
+            View b = btn(label, style, new View.OnClickListener() {
+                @Override public void onClick(View v) { real.onClick(v); d.dismiss(); }
+            });
+            b.setLayoutParams(new LinearLayout.LayoutParams(MATCH, dp(44)));
+            buttons.addView(b);
+        }
+        void dismiss() { try { d.dismiss(); } catch (Throwable ignored) {} }
         Dialog show() { d.show(); return d; }
     }
 

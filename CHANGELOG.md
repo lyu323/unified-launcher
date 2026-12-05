@@ -1,5 +1,97 @@
 # 更新日志
 
+## v4.0.3 · 全新图标 + 令牌机制讲清 + Cpolar 登录/内核优化 + 连接测试
+
+### ① 换了图标（含兼容性处理）
+
+`make_icon.py` 重写：深空蓝渐变底 + 两条交错的发光隧道光环（青→蓝）+ 中心双层菱形节点
++ 轨道光点 + 淡网格，超采样 768px 后 LANCZOS 缩到 5 个密度。
+
+兼容性按四层保证（详见 [ICON_COMPATIBILITY.md](ICON_COMPATIBILITY.md)）：
+
+| 层 | 处理 |
+| --- | --- |
+| 密度 | `mipmap-mdpi/hdpi/xhdpi/xxhdpi/xxxhdpi` 各 48/72/96/144/192 px 四张图 |
+| 形状 | `ic_launcher.png`（圆角方）+ `ic_launcher_round.png`（圆形），Manifest 加 `android:roundIcon` |
+| 自适应 | `mipmap-anydpi-v26/ic_launcher.xml` + `ic_launcher_round.xml`，前景缩到 66% 安全区，背景独立 |
+| 回退 | SDK < 26 走各密度 PNG；`res/mipmap/ic_launcher.png` 仍存在，旧引用不会断 |
+
+`aapt2 compile/link` 全部通过，`aapt dump badging` 能解析 icon / roundIcon；
+不改包名、不改签名、versionCode 3→4，可直接覆盖安装。
+
+### ② 令牌为什么会过期（图 46 的 toast）
+
+新增 `chm/TokenCare`，App 内「🔐 令牌为什么会过期」把机制讲透：
+access_token 由 ChmlFrp 授权服务器签发，`expires_in` 是服务端给的，App 无权延长；
+短有效期是 OAuth2 的安全设计（bearer 凭证泄露窗口要小）；所谓「半永久登录」其实是
+refresh_token 静默续期，本 App 一直在做；改密码 / 别处退出 / 服务端轮换 / 风控 /
+refresh_token 自身到期都会让续期失败并回 `invalid_grant`。
+
+另外把「令牌过期 · 隧道不受影响」的 toast 改成**状态变化时才提示一次**（记
+`lastTokenState`，不再每次刷新都弹），并补上剩余时间、续期凭证状态、面板校验时间。
+
+### ③ 图 3 / 图 4 的 UI 问题
+
+**图 3 版本历史弹窗**
+- 子弹窗叠在列表弹窗之上 → 两层 `dimAmount` 叠加导致背景发黑：打开子项前先 `dismiss()` 父弹窗
+- 「打开归档 Release」在三等分按钮里断成两行：标签缩短为「打开归档 / 本版说明 / 关闭」，
+  同时 `Sheet.addButton` 统一 11sp + 最多两行 + 48dp 高度、垂直居中
+- 19 个版本全做成按钮、列表滚不到底：改为「最近 6 条 + 查看全部 20 条时间线 + 归档 + HISTORY.md」
+
+**图 4 cpo 头部**（`cpo/MainActivity`）
+- `Cpolar 启动器` 22sp 且没 `setSingleLine`，右侧还有「联系作者」胶囊和状态 chip，
+  宽度不够就断成「Cpolar 启动 / 器」→ 对齐 chm：19sp + `setSingleLine(true)` + `ellipsize(END)`
+- 标题顶到状态栏/挖孔：两个控制台的 `header()` 顶部 padding 改为
+  `status_bar_height + 14dp`，渐变仍延伸到状态栏，文字落在安全区
+- 写死的 `v3.3.0` / `v1.3.0` 统一为 `BuildInfo.label(...)`，合体包里不再出现三个版本号
+
+### ④ Cpolar 为什么没有浏览器授权登录 / 控制台差异
+
+新增 `cpo/BrowserLogin`，如实说明：Cpolar 官方没有开放第三方移动端 OAuth 授权页与回调
+scheme，它的认证是「官网登录 → 后台验证页复制 authtoken → 粘贴到 cpolar.yml」。
+App 不能凭空造授权端点，也不该代管账号密码。能补的官方流程是：
+
+- 「🌐 打开官网登录 / 验证页」一键拉起浏览器
+- 从浏览器回来时 `onResume` 自动识别剪贴板（兼容整行 `cpolar authtoken xxxx`），弹一键导入
+- 「❓ 为什么没有 OAuth 登录」把差异讲清楚，不假装对齐
+
+控制台差异分成两类，写进 [FAQ.md](FAQ.md)：
+**已补齐** 连接测试 / 内核体检 / 看运行日志 / 打开公网地址 / 一键自检 / 启动预检 /
+所有隧道多选 / 账号档案 / 每日提醒 / 通知字段 / 守护重连 / 主题 / 玻璃弹窗 / 隐藏后台。
+**事实差异，不伪造** OAuth 授权登录、签到积分（ChmlFrp 面板有 `/sign`，Cpolar 没有公开端点）、
+多节点自选（Cpolar 节点由服务端分配）、`-u/-p` 官方参数启动（是 ChmlFrp 魔改 frpc 特有）、
+`v2 API 拉取配置`（Cpolar 用本机 YAML + 4040/9200）。
+
+### ⑤ Cpolar 内核问题（图 6）
+
+新增 `KernelInspector`：读真实 ELF 头的 class / machine，结合 `SUPPORTED_ABIS` 与
+`SUPPORTED_32_BIT_ABIS` 给出「可执行 / 需导入」结论，在统一壳、cpo 配置页、兼容报告里都能看。
+
+具体表现与优化见 [FAQ.md](FAQ.md)「Cpolar 内核」一节：内置是 2022 年官方 Linux ARM 客户端
+（ELF32 / 静态 Go），被复制进 3 个 ABI 目录只保证能解压到文件，不等于能执行；
+x86 与纯 64 位 ROM 无法运行；旧版可能与当前服务端 TLS/协议不兼容。
+优化 = 导入官方 ARMv8 64bit 客户端 + 导入后自动校验架构 + 打开官方下载页入口
++ 免责声明改为准确描述。App 不内置未经核验的第三方二进制、不代下载、不代登录。
+
+### ⑥ 连接测试 / 延迟 / 通知栏
+
+新增 `NetProbe`（TCP 握手 ×4，min/avg/max/抖动/评级）与 `LatencyWorker`（20 秒一次后台定时、
+daemon 线程、只写 sp 缓存）。通知字段从 15 项扩到 **16 项「连接延迟 · 评级」**：
+
+- 两个引擎的通知展开区都新增「延迟」行，紧凑档也带
+- `NotifyFields.read()` 兼容旧版 15 位全量掩码，升级后自动补第 16 位
+- 通知构建**只读缓存**，主线程零网络（延续 v4.0.1/v4.0.2 的架构约束）
+- 统一壳「📶 连接测试」一次测两个目标并刷新两侧通知；`SelfTest` 增加「峰值+延迟」组合
+
+如实说明：普通 App 无 root 不能发原始 ICMP，这里测的是 TCP connect 往返，不是 ICMP PING；
+延迟只反映链路快慢，不代表服务端一定接受隧道。
+
+### 其它
+
+- 版本 `4.0.3` / versionCode 4；`BuildInfo` 成为版本号单一来源
+- 权限仍 7 项无新增；`foregroundServiceType="specialUse"` 两服务都声明
+- 未做真机联网起隧道验证
+
 ## v4.0.2 · 修通知正文越界 + 自检三件套 + 历史归档
 
 ### 用户日志里的崩溃（已定位并修复）

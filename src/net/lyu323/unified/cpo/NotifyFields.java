@@ -22,6 +22,7 @@ public final class NotifyFields {
             "peak",       // 峰值速度
             "conn",       // 连接数 / 面板状态
             "units",      // 单位进制 / 统计口径
+            "latency",    // v4.0.3：连接延迟 · 评级（TCP 握手，非 ICMP）
     };
 
     public static final String[] LABELS = {
@@ -40,6 +41,7 @@ public final class NotifyFields {
             "峰值速度",
             "连接数 · 面板状态",
             "单位进制 · 统计说明",
+            "连接延迟 · 评级（TCP 握手）",
     };
 
     public static int count() { return KEYS.length; }
@@ -67,7 +69,12 @@ public final class NotifyFields {
     /** 读到全 0 视为「未设置」回退全量，避免用户全勾掉后通知栏空白。 */
     public static long read(SharedPreferences sp) {
         long m = sp.getLong("notifyFields", all());
-        return m == 0 ? all() : m;
+        if (m == 0) return all();
+        // v4.0.3：v4.0.2 及更早存的是 15 位全量掩码，升级后补上新字段，
+        // 否则用户勾了「全量」也永远看不到延迟。
+        long legacyAll = (1L << 15) - 1L;
+        if (m == legacyAll) return all();
+        return m;
     }
 
     public static long from(boolean[] checked) {

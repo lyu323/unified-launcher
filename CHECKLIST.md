@@ -1,4 +1,4 @@
-# v4.0.2 自检清单
+# v4.0.3 自检清单
 
 本文件记录交付前逐项核对的口径，便于复现与二次验证。全部为本机静态校验，
 **不代表真机联网起隧道已验证**。
@@ -80,3 +80,23 @@
 - `ConflictAudit` / `KernelCompat` / `configDigest()` 只做本机文件与 sp 读取，主线程安全
 - 通知构建（`composeBig`）仍在主线程，但已无任何网络 / 越界下标
 - 网络请求仍只在：轮询、节点连通测试子线程、更新检查、下载器、QQ 解析
+
+
+## v4.0.3 追加核对
+
+| 项 | 期望 |
+| --- | --- |
+| 图标资源 | 5 个 `mipmap-*` × 4 张 PNG + 2 个 `mipmap-anydpi-v26` XML，共 22 个资源 |
+| Manifest | `android:icon` + `android:roundIcon` 都存在，`versionCode=4` / `versionName=4.0.3` |
+| aapt2 | `compile --dir res` / `link` 全过，`aapt dump badging` 可解析 icon 与 roundIcon |
+| 版本单一来源 | `BuildInfo.VERSION` 被 `UnifiedActivity` / 两个 `UpdateChecker` 引用，源码里无写死 4.0.2 |
+| 通知字段 | 两套 `NotifyFields.KEYS` 长度 16，含 `latency`；`read()` 兼容 15 位旧掩码 |
+| 通知零网络 | `composeBig()` / chm `buildNotification()` 只调 `NetProbe.cached()`，无 `Socket` / `HttpURLConnection` |
+| 后台测速 | `LatencyWorker` daemon 线程、20s 间隔、stop() 可停，两个服务启动/停止都接上 |
+| 弹窗 UI | `Sheet.addButton` 11sp/两行/48dp；`versionHistory` 打开子项先 `dismiss()`；列表只列最近 6 条 |
+| 头部 UI | 两个 `header()` 顶部 padding = status_bar_height + 14dp；cpo 标题 19sp + singleLine + ellipsize |
+| 令牌 | `TokenCare.explain()` 完整；toast 只在状态变化时提示一次 |
+| Cpolar 登录 | `BrowserLogin` 提供官网/验证页入口 + 剪贴板识别；onResume 自动导入；不伪造 OAuth 端点 |
+| 内核 | `KernelInspector` 读 ELF class+machine；cpo 配置页与统一壳都能看结论与官方下载页 |
+| SelfTest | 全开掩码改为 16 位，新增「峰值+延迟」与单「延迟」组合 |
+| 归档 | archive Release 追加 v4.0.3 APK / source / notes，`releases/latest` 仍返回 v4.0.3 |
