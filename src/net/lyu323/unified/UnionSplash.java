@@ -16,14 +16,15 @@ import android.view.View;
  * 设置里可关闭（关掉启动更快、更省电）。
  */
 public final class UnionSplash extends View {
-    private static final long DURATION = 2300L;
+    private static final long DURATION = 1800L;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final long t0 = System.currentTimeMillis();
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            if (System.currentTimeMillis() - t0 < DURATION) { invalidate(); h.postDelayed(this, 16); }
-            else finish();
+            if (System.currentTimeMillis() - t0 < DURATION && getAlpha() > 0.1f) {
+                invalidate(); h.postDelayed(this, 16);
+            } else finish();
         }
     };
 
@@ -40,7 +41,16 @@ public final class UnionSplash extends View {
         {7,10},{7,8},{8,9},{8,10},{9,11},{10,11},
     };
 
-    public UnionSplash(Context c) { super(c); setBackgroundColor(0xFF0A1220); h.post(tick); }
+    public UnionSplash(Context c) {
+        super(c);
+        setBackgroundColor(0xFF0A1220);
+        // v4.0.1：点一下就跳过，不再强制等 2.3 秒
+        setClickable(true);
+        setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) { finish(); }
+        });
+        h.post(tick);
+    }
 
     private float[] project(float x, float y, float z, float a, float b, float scale, float cx, float cy) {
         double ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);

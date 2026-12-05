@@ -82,8 +82,10 @@ public class ActionReceiver extends BroadcastReceiver {
         try {
             Intent r = new Intent(c, FrpService.class)
                     .setAction(FrpService.ACTION_REFRESH);
-            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(r);
-            else c.startService(r);
+            try {
+                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(r);
+                else c.startService(r);
+            } catch (Throwable t) { net.lyu323.unified.CrashLog.record(c, "chm.startFGS", t); }
         } catch (Exception ignored) {}
     }
 
@@ -113,8 +115,10 @@ public class ActionReceiver extends BroadcastReceiver {
                 .putExtra(FrpService.EXTRA_MODE, "config");
         if (restart) s.putExtra(FrpService.EXTRA_FORCE_RESTART, true);
         try {
-            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
-            else c.startService(s);
+            try {
+                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
+                else c.startService(s);
+            } catch (Throwable t) { net.lyu323.unified.CrashLog.record(c, "chm.startFGS", t); }
             Toast.makeText(c, restart ? "正在重启隧道…" : "正在启动隧道…",
                     Toast.LENGTH_SHORT).show();
         } catch (Exception e) {

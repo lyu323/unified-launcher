@@ -30,8 +30,12 @@ public class ActionReceiver extends BroadcastReceiver {
         else if (A_START.equals(a)) s.setAction(CpolarService.ACTION_START);
         else if (A_RESTART.equals(a)) s.setAction(CpolarService.ACTION_RESTART);
         else return;
-        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
-        else c.startService(s);
+        try {
+            try {
+                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
+                else c.startService(s);
+            } catch (Throwable t) { net.lyu323.unified.CrashLog.record(c, "cpo.startFGS", t); }
+        } catch (Throwable t) { net.lyu323.unified.CrashLog.record(c, "cpo.ActionReceiver.java.startFGS", t); }
     }
 
     private void openPage(Context c, int page, boolean urls) {

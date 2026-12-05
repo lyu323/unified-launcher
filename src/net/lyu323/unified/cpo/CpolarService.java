@@ -119,9 +119,15 @@ public class CpolarService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
-        Ui.apply(Theme.resolve(this, sp().getInt("themeId", 0)));
-        createChannels();
-        startForeground(NOTIFY_ID, buildNotification());
+        net.lyu323.unified.CrashLog.install(this);
+        try { Ui.apply(Theme.resolve(this, sp().getInt("themeId", 0))); }
+        catch (Throwable ignored) {}
+        try { createChannels(); } catch (Throwable ignored) {}
+        try { startForeground(NOTIFY_ID, buildNotification()); }
+        catch (Throwable t) {
+            net.lyu323.unified.CrashLog.record(this, "cpo.onCreate.startForeground", t);
+            try { startForeground(NOTIFY_ID, minimalNotification()); } catch (Throwable ignored) {}
+        }
         netReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {
                 if (!ConnectivityManager.CONNECTIVITY_ACTION.equals(i.getAction())) return;
@@ -140,8 +146,13 @@ public class CpolarService extends Service {
                 postEvent("网络已恢复", "正在重新连接 Cpolar 节点…");
                 Intent s = new Intent(c, CpolarService.class).setAction(ACTION_START);
                 try {
-                    if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
-                    else c.startService(s);
+                    try {
+                        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
+                        else c.startService(s);
+                    } catch (Throwable t) {
+                        net.lyu323.unified.CrashLog.record(c, "cpo.network.startFGS", t);
+                        append(c, "[守护] 系统未允许后台启动前台服务，请打开 App 手动启动");
+                    }
                 } catch (Exception e) { append(c, "[守护] 重连失败：" + e); }
             }
         };
@@ -468,6 +479,13 @@ public class CpolarService extends Service {
             @Override public void run() {
                 while (polling && running) {
                     String json = get(CpolarUrls.API_4040);
+                    // v4.0.1：面板摘要只在这里（子线程）算好写缓存，
+                    // 通知构建一律读缓存，杜绝主线程 NetworkOnMainThreadException
+                    sp().edit()
+                            .putString("panelCache", json.length() > 0
+                                    ? CpolarUrls.parseApi(json).size() + " 条在线 · 本机 4040（非服务端统计）"
+                                    : "隧道未启动 · 本地接口不可用")
+                            .putString("panelRawCache", json).commit();
                     if (json.length() > 0) {
                         List<CpolarUrls.U> api = CpolarUrls.parseApi(json);
                         if (!api.isEmpty()) {
@@ -528,7 +546,33 @@ public class CpolarService extends Service {
         nm.createNotificationChannel(e);
     }
 
+    /** v4.0.1：通知构建永不抛异常，任何失败都降级成极简通知，
+     *  否则 startForeground() 里的异常会直接把进程带崩（原闪退主因）。 */
     private Notification buildNotification() {
+        try { return buildNotificationInner(); }
+        catch (Throwable t) {
+            net.lyu323.unified.CrashLog.record(this, "cpo.buildNotification", t);
+            return minimalNotification();
+        }
+    }
+
+    private Notification minimalNotification() {
+        try {
+            createChannels();
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(this, CH_MAIN) : new Notification.Builder(this);
+            return b.setSmallIcon(android.R.drawable.stat_sys_upload)
+                    .setContentTitle("Cpolar · 隧道服务")
+                    .setContentText("正在启动…").setOngoing(true)
+                    .setOnlyAlertOnce(true).build();
+        } catch (Throwable t) {
+            return new Notification.Builder(this)
+                    .setSmallIcon(android.R.drawable.stat_sys_upload)
+                    .setContentTitle("Cpolar").setContentText("隧道服务").build();
+        }
+    }
+
+    private Notification buildNotificationInner() {
         Ui.apply(Theme.resolve(this, sp().getInt("themeId", 0)));
         List<CpolarUrls.U> urls = CpolarUrls.deserialize(sp().getString("urls", ""));
         int tunnels = CpolarConfig.count(CpolarConfig.read(this));
@@ -598,7 +642,7 @@ public class CpolarService extends Service {
             if (NotifyFields.has(fields, 11)) big.append("累计  ").append(Units.fmt(this, Traffic.grandTotal()[1])).append('\n');
             if (NotifyFields.has(fields, 12)) big.append("峰值  ").append(Units.fmt(this, Traffic.history().length > 0
                     ? Traffic.history()[Traffic.history().length - 1][1] : 0)).append("/s\n");
-            if (NotifyFields.has(fields, 13)) big.append("面板  ").append(CpolarApi.panelSummary(this)).append('\n');
+            if (NotifyFields.has(fields, 13)) big.append("面板  ").append(sp().getString("panelCache", "隧道未启动 · 本地接口不可用")).append('\n');
             if (NotifyFields.has(fields, 14)) big.append("口径  ").append(Units.modeLabel(this)).append('\n');
             if (density == 2 && urls.size() > 1) {
                 big.append("── 全部地址 ──\n");
@@ -675,8 +719,13 @@ public class CpolarService extends Service {
     public static void refresh(Context c) {
         try {
             Intent i = new Intent(c, CpolarService.class).setAction(ACTION_REFRESH);
-            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
-            else c.startService(i);
+            try {
+                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
+                else c.startService(i);
+            } catch (Throwable t) {
+                net.lyu323.unified.CrashLog.record(c, "cpo.refresh.startFGS", t);
+                try { c.startService(i); } catch (Throwable ignored) {}
+            }
         } catch (Exception ignored) {}
     }
 
@@ -732,7 +781,7 @@ public class CpolarService extends Service {
 
     private static void writeLine(Context c, String s) {
         try {
-            File f = new File(c.getFilesDir(), "runtime.log");
+            File f = new File(c.getFilesDir(), "runtime_cpo.log");
             FileOutputStream os = new FileOutputStream(f, true);
             os.write((new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.CHINA)
                     .format(new java.util.Date()) + "  " + s + "\n").getBytes("UTF-8"));
@@ -746,7 +795,7 @@ public class CpolarService extends Service {
             lastLogCount = 0;
             lastLogLine = "";
         }
-        File f = new File(c.getFilesDir(), "runtime.log");
+        File f = new File(c.getFilesDir(), "runtime_cpo.log");
         if (!f.exists()) return "";
         try {
             FileInputStream is = new FileInputStream(f);

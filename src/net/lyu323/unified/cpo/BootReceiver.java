@@ -16,7 +16,11 @@ public class BootReceiver extends BroadcastReceiver {
         if (token.length() == 0) return;
         if (CpolarConfig.validate(CpolarConfig.read(c)).length() > 0) return;
         Intent s = new Intent(c, CpolarService.class).setAction(CpolarService.ACTION_START);
-        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
-        else c.startService(s);
+        try {
+            try {
+                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
+                else c.startService(s);
+            } catch (Throwable t) { net.lyu323.unified.CrashLog.record(c, "cpo.startFGS", t); }
+        } catch (Throwable t) { net.lyu323.unified.CrashLog.record(c, "cpo.BootReceiver.java.startFGS", t); }
     }
 }

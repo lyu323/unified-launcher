@@ -648,8 +648,10 @@ public final class Extras {
         b.append("本机 4040 接口  ").append(json.length() > 0 ? "✓ 有响应" : "— 隧道未启动（正常）").append('\n');
         b.append("解析出地址      ").append(names.size()).append(" 条\n");
         for (String n : names) b.append("  · ").append(n).append('\n');
-        b.append("\n口径说明：这里读的是 cpolar 客户端自带的 127.0.0.1:4040/api/tunnels，"
-                + "不是服务端统计；官方面板的连接数 / 近七日流量以网页为准，App 不伪造。");
+        b.append("\n口径说明：这里读的是 cpolar 客户端自带的 127.0.0.1:4040/api/tunnels 缓存，"
+                + "由后台轮询每 6 秒刷新一次（v4.0.1 起主线程不再发网络请求，"
+                + "避免 NetworkOnMainThreadException 导致闪退）；"
+                + "不是服务端统计，官方面板的连接数 / 近七日流量以网页为准，App 不伪造。");
         new GlassDialog.Builder(a).setTitle("📊 面板状态（本机口径）")
                 .setMessage(b.toString()).setScrollable(true).setAutoShrink(true)
                 .setNeutralButton("打开官方面板", new DialogInterface.OnClickListener() {
@@ -664,7 +666,7 @@ public final class Extras {
 
     private static String diag(Context c) {
         StringBuilder b = new StringBuilder("Cpolar 启动器 运行诊断（已脱敏）\n");
-        b.append("版本      v1.4.0 (versionCode 5)\n");
+        b.append("版本      v4.0.1 (统一壳 · versionCode 2)\n");
         b.append("包名      ").append(c.getPackageName()).append('\n');
         b.append("设备      ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
          .append(" · Android ").append(Build.VERSION.RELEASE).append('\n');

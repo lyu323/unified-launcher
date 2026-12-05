@@ -68,6 +68,7 @@ public class FrpService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        net.lyu323.unified.CrashLog.install(this);
         netReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {
                 if (!ConnectivityManager.CONNECTIVITY_ACTION.equals(i.getAction())) return;
@@ -90,8 +91,13 @@ public class FrpService extends Service {
                 postEvent("网络已恢复", "正在重新连接 frp 节点…");
                 Intent s = new Intent(c, FrpService.class).setAction(ACTION_START);
                 try {
-                    if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
-                    else c.startService(s);
+                    try {
+                        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
+                        else c.startService(s);
+                    } catch (Throwable t) {
+                        net.lyu323.unified.CrashLog.record(c, "chm.network.startFGS", t);
+                        append(c, "[守护] 系统未允许后台启动前台服务，请打开 App 手动启动");
+                    }
                 } catch (Exception e) { append(c, "[守护] 重连失败：" + e); }
             }
         };
@@ -132,9 +138,13 @@ public class FrpService extends Service {
         if (ACTION_REFRESH.equals(action)) {
             try {
                 if (!(running || waiting)) {
-                    // 满足 startForegroundService 的前台要求后立即收掉，避免残留通知
-                    startForeground(1, buildNotification());
-                    stopForeground(true);
+                    // v4.0.1：只用极简通知满足 startForegroundService 的 5 秒要求，
+                    // 不再构建完整通知（后台路径上任何异常都会导致进程崩溃）
+                    try { startForeground(1, minimalNotification()); }
+                    catch (Throwable t) {
+                        net.lyu323.unified.CrashLog.record(this, "chm.refresh.startFG", t);
+                    }
+                    try { stopForeground(true); } catch (Throwable ignored) {}
                     stopSelf();
                     return START_NOT_STICKY;
                 }
@@ -172,7 +182,11 @@ public class FrpService extends Service {
                     .commit();
         }
         Traffic.begin(this);
-        startForeground(1, buildNotification());
+        try { startForeground(1, buildNotification()); }
+        catch (Throwable t) {
+            net.lyu323.unified.CrashLog.record(this, "chm.startForeground", t);
+            try { startForeground(1, minimalNotification()); } catch (Throwable ignored) {}
+        }
 
         // 进程正在跑 / 正在启动时忽略重复请求，避免把正常隧道杀掉重启
         if (running || starting) {
@@ -577,7 +591,7 @@ public class FrpService extends Service {
     static void append(Context c, String s) {
         try {
             FileOutputStream fos = new FileOutputStream(
-                    new File(c.getFilesDir(), "runtime.log"), true);
+                    new File(c.getFilesDir(), "runtime_chm.log"), true);
             fos.write((s + "\n").getBytes("UTF-8"));
             fos.close();
         } catch (Exception ignored) {}
@@ -596,7 +610,38 @@ public class FrpService extends Service {
         } catch (Exception e) { return "未知"; }
     }
 
+    /** v4.0.1：通知构建永不抛异常；失败降级为极简通知。 */
     private Notification buildNotification() {
+        try { return buildNotificationInner(); }
+        catch (Throwable t) {
+            net.lyu323.unified.CrashLog.record(this, "chm.buildNotification", t);
+            return minimalNotification();
+        }
+    }
+
+    private Notification minimalNotification() {
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationManager nm = (NotificationManager)
+                        getSystemService(Context.NOTIFICATION_SERVICE);
+                NotificationChannel ch = new NotificationChannel("frp", "隧道服务",
+                        NotificationManager.IMPORTANCE_LOW);
+                nm.createNotificationChannel(ch);
+            }
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(this, "frp") : new Notification.Builder(this);
+            return b.setSmallIcon(android.R.drawable.stat_sys_upload)
+                    .setContentTitle("ChmlFrp · 隧道服务")
+                    .setContentText("正在启动…").setOngoing(true)
+                    .setOnlyAlertOnce(true).build();
+        } catch (Throwable t) {
+            return new Notification.Builder(this)
+                    .setSmallIcon(android.R.drawable.stat_sys_upload)
+                    .setContentTitle("ChmlFrp").setContentText("隧道服务").build();
+        }
+    }
+
+    private Notification buildNotificationInner() {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm =
                     (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);

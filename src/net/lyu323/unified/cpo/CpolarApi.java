@@ -19,6 +19,8 @@ import java.util.List;
  */
 public final class CpolarApi {
     private CpolarApi() {}
+    /** 子线程检测结果缓存，主线程只读，不做任何网络 IO。 */
+    private static volatile String sTestCache = "";
 
     public static final String[] TEST_TARGETS = {
         "dashboard.cpolar.com:443",
@@ -35,6 +37,13 @@ public final class CpolarApi {
 
     /** 纯 TCP 连通测试，返回「可达 · N ms · 评级」或失败原因。 */
     public static String test(String hostPort) {
+        // v4.0.1：主线程绝不做 TCP connect（NetworkOnMainThreadException）。
+        // 真检测由 Extras.netTest() 放到子线程做，结果写进静态缓存。
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            return sTestCache.length() > 0
+                    ? sTestCache + "（上次后台检测）"
+                    : "⏳ 未检测 · 点「节点连通测试」在后台测";
+        }
         String host = hostPort;
         int port = 443;
         int k = hostPort.lastIndexOf(':');
@@ -49,17 +58,27 @@ public final class CpolarApi {
             s = new Socket();
             s.connect(new InetSocketAddress(host, port), 3000);
             long ms = System.currentTimeMillis() - t0;
-            return "可达 · " + ms + " ms · " + grade(ms);
+            String ok = "可达 · " + ms + " ms · " + grade(ms);
+            sTestCache = hostPort + "  " + ok;
+            return ok;
         } catch (Exception e) {
-            return "不可达 · " + e.getClass().getSimpleName()
+            String bad = "不可达 · " + e.getClass().getSimpleName()
                     + (e.getMessage() == null ? "" : "：" + e.getMessage());
+            sTestCache = hostPort + "  " + bad;
+            return bad;
         } finally {
             if (s != null) try { s.close(); } catch (Exception ignored) {}
         }
     }
 
-    /** 读本机 4040 API；隧道没启动时返回空串，不判为错误。 */
+    /** 读本机 4040 API；隧道没启动时返回空串，不判为错误。
+     *  v4.0.1：主线程只读缓存，绝不发网络请求（原 Cpolar 控制台的
+     *  一键自检 / 面板状态 / 预检 / 登录校验点一下就崩，根因都在这里）。 */
     public static String fetchLocal(Context c) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            return cached(c, "panelRawCache");
+        }
+        String result = "";
         HttpURLConnection conn = null;
         try {
             URL u = new URL(CpolarUrls.API_4040);
@@ -67,7 +86,11 @@ public final class CpolarApi {
             conn.setConnectTimeout(1200);
             conn.setReadTimeout(1200);
             conn.setRequestMethod("GET");
-            if (conn.getResponseCode() != 200) return "";
+            if (conn.getResponseCode() != 200) {
+                // v4.0.1：不要直接 return，否则「面板 Raw 缓存」不会刷新成空，
+                // 隧道已停时主线程还会拿上一次的旧 JSON 当在线。
+                result = "";
+            } else {
             InputStream is = conn.getInputStream();
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             byte[] b = new byte[4096];
@@ -78,10 +101,22 @@ public final class CpolarApi {
                 if (total > 65536) break;
             }
             is.close();
-            return new String(bos.toByteArray(), "UTF-8");
-        } catch (Exception e) { return ""; }
+            result = new String(bos.toByteArray(), "UTF-8");
+            }
+        } catch (Exception e) { result = ""; }
         finally { if (conn != null) conn.disconnect(); }
+        try {
+            c.getSharedPreferences("cpolar", 0).edit()
+                    .putString("panelRawCache", result).commit();
+        } catch (Throwable ignored) {}
+        return result;
     }
+
+    private static String cached(Context c, String key) {
+        try { return c.getSharedPreferences("cpolar", 0).getString(key, ""); }
+        catch (Throwable t) { return ""; }
+    }
+
 
     public static List<String> tunnelNames(Context c) {
         List<String> out = new ArrayList<String>();

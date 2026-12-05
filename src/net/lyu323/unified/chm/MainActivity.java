@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
         refreshKernelInfo();
         switchPage(sp.getInt("page", 0));
         h.post(ticker);
-        if (!new File(getFilesDir(), "runtime.log").exists()) {
+        if (!new File(getFilesDir(), "runtime_chm.log").exists()) {
             log("[提示] v3.3.0：新增「本地下载」，更新弹窗里直接下载 APK 不跳浏览器，安装需你确认");
             log("[提示] v3.3.0：启动后自动检查一次（有新版本才弹窗，设置里可关）+ 3D 动态启动特效（可关）");
             log("[提示] v3.3.0：新增「检查更新」，连接本项目 GitHub Releases，手动点击才联网");
@@ -1759,7 +1759,7 @@ public class MainActivity extends Activity {
 
     private final View.OnClickListener clearClick = new View.OnClickListener() {
         @Override public void onClick(View v) {
-            new File(getFilesDir(), "runtime.log").delete();
+            new File(getFilesDir(), "runtime_chm.log").delete();
             logPos = 0;
             tvLog.setText("");
             toast("日志已清空");
@@ -3804,7 +3804,7 @@ public class MainActivity extends Activity {
     }
 
     private String readLog() {
-        File f = new File(getFilesDir(), "runtime.log");
+        File f = new File(getFilesDir(), "runtime_chm.log");
         if (!f.exists()) return "";
         try {
             FileInputStream is = new FileInputStream(f);
@@ -4007,12 +4007,12 @@ public class MainActivity extends Activity {
         tvLog.setText("");
         logPos = 0;
         appendColored(foldRepeats(readLog()));
-        File f = new File(getFilesDir(), "runtime.log");
+        File f = new File(getFilesDir(), "runtime_chm.log");
         logPos = f.exists() ? f.length() : 0;
     }
 
     private void refreshLog() {
-        File f = new File(getFilesDir(), "runtime.log");
+        File f = new File(getFilesDir(), "runtime_chm.log");
         if (f.exists()) {
             long len = f.length();
             if (len < logPos) { logPos = 0; tvLog.setText(""); }

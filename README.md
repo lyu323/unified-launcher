@@ -9,17 +9,32 @@
 > 非官方项目，与 ChmlFrp、Cpolar 官方无隶属关系。采用 [MIT](LICENSE) 许可。
 > 仓库只收录本 App 自己写的 Java 代码与资源；**第三方内核二进制与签名密钥不随源码分发**。
 
-**当前版本 v4.0.0** · 包名 `net.lyu323.unified` · public / MIT
+**当前版本 v4.0.1** · 包名 `net.lyu323.unified` · public / MIT
 
 ## 下载
 
-[Releases](https://github.com/lyu323/unified-launcher/releases) · 当前版本 **v4.0.0**
+[Releases](https://github.com/lyu323/unified-launcher/releases) · 当前版本 **v4.0.1**
 
 | 文件 | 说明 |
 | --- | --- |
-| `UnifiedLauncher-v4.0.0.apk` | 合体版安装 APK（含两套内核） |
-| `UnifiedLauncher-v4.0.0-source.zip` | 与本仓库一致的源码快照 |
-| `UnifiedLauncher-v4.0.0-notes.md` | 交付说明与已知限制 |
+| `UnifiedLauncher-v4.0.1.apk` | 合体版安装 APK（含两套内核） |
+| `UnifiedLauncher-v4.0.1-source.zip` | 与本仓库一致的源码快照 |
+| `UnifiedLauncher-v4.0.1-notes.md` | 交付说明与已知限制 |
+
+
+## v4.0.1 · 修复启动闪退（当前版本）
+
+**这一版修掉了「一点启动隧道就闪退」**：根因是 Cpolar 通知构建在主线程同步请求
+`127.0.0.1:4040` 触发 `NetworkOnMainThreadException`。现在面板摘要走轮询缓存，
+两个 Service 的通知与前台启动全部有兜底，并新增：
+
+- **CrashLog**：异常写 `crash.log`（脱敏），下次启动显示红色提示条；另修掉 Cpolar 控制台
+  一键自检 / 面板状态 / 预检里的主线程网络请求（同类闪退点）
+- **EnginePrecheck**：启动前读真实 ELF 头、检查内核 / 令牌 / 权限，给原因而不是黑屏
+- **日志隔离**：`runtime_chm.log` / `runtime_cpo.log` / `crash.log` 互不覆盖，旧日志自动归档
+- **日志中心 / 安全模式 / 全新玻璃 UI / 3D 启动页可点击跳过**
+
+详见 [CHANGELOG.md](CHANGELOG.md)。v4.0.0 用户装上新包后，App 内检查更新会提示本版。
 
 ## 怎么进两个控制台
 
@@ -80,7 +95,7 @@ ABI 目录，所以在每个目录都放一份，保证 64 位设备也能读到
 
 | 项目 | 地址 | 最后版本 |
 | --- | --- | --- |
-| 统一隧道（本仓库） | https://github.com/lyu323/unified-launcher | v4.0.0 |
+| 统一隧道（本仓库） | https://github.com/lyu323/unified-launcher | v4.0.1 |
 | ChmlFrp 启动器 | https://github.com/lyu323/chmlfrp-launcher | v3.3.0 |
 | Cpolar 启动器 | https://github.com/lyu323/cpolar-launcher | v1.4.0 |
 

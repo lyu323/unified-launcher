@@ -1,15 +1,17 @@
 package net.lyu323.unified;
 
+import android.animation.ObjectAnimator;
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
@@ -21,6 +23,7 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -36,232 +39,608 @@ import net.lyu323.unified.chm.QqHelper;
 import net.lyu323.unified.chm.UpdateChecker;
 import net.lyu323.unified.cpo.CpolarService;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
 /**
- * 统一隧道启动器 · v4.0.0 唯一 LAUNCHER。
+ * 统一隧道启动器 v4.0.1 · 唯一 LAUNCHER。
  *
- * 不是把两套 UI 揉成一个「简化版」，而是**两个原 Activity 一行不改地保留**：
- *  · 点「进入 ChmlFrp 控制台」→ 原 v3.3.0 四页 UI，全部功能都在
- *  · 点「进入 Cpolar 控制台」  → 原 v1.4.0 四页 UI，全部功能都在
- * 两个引擎共用本壳，但服务 / 通知渠道 / 通知 ID / SharedPreferences / 配置
- * 全部隔离，可以同时运行、互不覆盖。
+ * v4.0.1 重点：
+ *  · 修「启动隧道就闪退」：根因是 CpolarService 在通知构建（主线程）里
+ *    同步 GET 127.0.0.1:4040 → NetworkOnMainThreadException。已改为读轮询缓存，
+ *    两个 Service 的通知 / 前台启动全部加兜底，并接入 CrashLog 全局异常记录。
+ *  · 启动前先跑 EnginePrecheck，不通过给原因，不再「一点就黑屏」。
+ *  · UI 重做：状态灯、引擎卡、本机环境、崩溃条、日志中心、安全模式、可跳过的 3D。
+ *  · 两个引擎的日志拆成 runtime_chm.log / runtime_cpo.log，不再互相覆盖。
  *
- * 壳自己只加：双引擎状态总览、3D 启动特效（可关）、统一检查更新与本地下载、
- * 统一免责声明（一次同意覆盖两个引擎）、三仓库入口、脱敏运行诊断。
+ * 两套原控制台（chm 37 类 / cpo 40 类）依旧原样保留，进哪个就是哪个 App 的完整 UI。
  */
 public class UnifiedActivity extends Activity {
 
     public static final String REPO = "lyu323/unified-launcher";
     public static final String REPO_URL = "https://github.com/" + REPO;
-    public static final String VERSION = "4.0.0";
+    public static final String VERSION = "4.0.1";
     private static final String CHM_REPO = "https://github.com/lyu323/chmlfrp-launcher";
     private static final String CPO_REPO = "https://github.com/lyu323/cpolar-launcher";
 
     private SharedPreferences sp;
     private final Handler h = new Handler(Looper.getMainLooper());
-    private TextView chmState, cpoState;
-    private LinearLayout root;
+    private TextView chmState, cpoState, chmDetail, cpoDetail, crashBar;
+    private View chmDot, cpoDot, headDot;
+    private LinearLayout root, crashHolder;
     private final Runnable refresher = new Runnable() {
         @Override public void run() { refreshStates(); h.postDelayed(this, 2000); }
     };
 
-    private SharedPreferences prefs() {
-        return getSharedPreferences("unified", Context.MODE_PRIVATE);
-    }
+    private SharedPreferences prefs() { return getSharedPreferences("unified", Context.MODE_PRIVATE); }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        CrashLog.install(this);            // 必须第一行：捕获后续所有异常
         sp = prefs();
-        FrameLayout frame = new FrameLayout(this);
-        frame.setBackgroundColor(0xFF0A1220);
+        migrateLegacyLog();
 
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(0xFF080F1B);
         ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(18);
-        root.setPadding(pad, dp(28), pad, dp(32));
-        sv.addView(root, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        frame.addView(sv, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.setPadding(dp(16), dp(26), dp(16), dp(34));
+        sv.addView(root, new FrameLayout.LayoutParams(MATCH, MATCH));
+        frame.addView(sv, new FrameLayout.LayoutParams(MATCH, MATCH));
         setContentView(frame);
 
         buildUi();
         if (sp.getBoolean("fx3d", true)) {
             UnionSplash s = new UnionSplash(this);
-            frame.addView(s, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            frame.addView(s, new FrameLayout.LayoutParams(MATCH, MATCH));
         }
         if (!sp.getBoolean("disclaimerAgreed", false)) showDisclaimer();
         h.post(refresher);
-        h.postDelayed(new Runnable() {
-            @Override public void run() { autoCheck(); }
-        }, 3500);
-    }
-
-    @Override protected void onResume() {
-        super.onResume();
+        h.postDelayed(new Runnable() { @Override public void run() { autoCheck(); } }, 3200);
         refreshStates();
     }
 
-    @Override protected void onDestroy() {
-        h.removeCallbacks(refresher);
-        super.onDestroy();
-    }
+    @Override protected void onResume() { super.onResume(); refreshStates(); refreshCrashBar(); }
+    @Override protected void onDestroy() { h.removeCallbacks(refresher); super.onDestroy(); }
 
-    // ------------------------------------------------------------ UI
+    private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+    private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+
+    // ============================================================ UI
 
     private void buildUi() {
-        TextView title = text("统一隧道", 30, Color.WHITE, true);
-        root.addView(title);
-        root.addView(text("ChmlFrp v3.3.0  ×  Cpolar v1.4.0  ·  双引擎合体版", 13, 0xFF9AB4CC, false),
-                lp(0, 6));
-        root.addView(badge("v" + VERSION + "   ·   net.lyu323.unified   ·   public / MIT"),
-                lp(0, 12));
+        // ---- Header ----
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        headDot = dot(0xFF4ADE80, dp(9));
+        head.addView(headDot, new LinearLayout.LayoutParams(dp(9), dp(9)));
+        TextView t = text("统一隧道", 28, Color.WHITE, true);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(WRAP, WRAP);
+        tlp.leftMargin = dp(10); head.addView(t, tlp);
+        root.addView(head);
+        pulse(headDot);
 
+        LinearLayout sub = new LinearLayout(this);
+        sub.setOrientation(LinearLayout.HORIZONTAL);
+        sub.addView(chip("v" + VERSION, 0xFF1E6FD9, 0xFFBBD9FF));
+        sub.addView(chip("双引擎", 0xFF123B5E, 0xFF8FD0FF));
+        sub.addView(chip("MIT", 0xFF1B3A2A, 0xFF9BE8B8));
+        root.addView(sub, lp(0, 12));
+        root.addView(text("ChmlFrp v3.3.0  ×  Cpolar v1.4.0  ·  两套完整控制台，一个 APK",
+                13, 0xFF8FA6BE, false), lp(0, 12));
+
+        // ---- 崩溃条（仅上次异常时出现） ----
+        crashHolder = new LinearLayout(this);
+        crashHolder.setOrientation(LinearLayout.VERTICAL);
+        root.addView(crashHolder, lp(0, 14));
+        refreshCrashBar();
+
+        // ---- 引擎总览 ----
         root.addView(section("引擎总览"), lp(0, 22));
         root.addView(engineCard(true), lp(0, 10));
         root.addView(engineCard(false), lp(0, 12));
-        root.addView(tip("两个引擎可同时运行：服务、通知渠道、通知 ID、配置与令牌各自隔离，互不覆盖。"
-                + "本壳只做入口与状态总览，不改动两套控制台里的任何功能。", 0), lp(0, 6));
 
-        root.addView(section("统一功能"), lp(0, 22));
-        LinearLayout card = card();
-        card.addView(btn("🔄  检查更新（GitHub 新仓库）", 0, new View.OnClickListener() {
-            @Override public void onClick(View v) { checkUpdate(false); }
+        LinearLayout both = new LinearLayout(this);
+        both.setOrientation(LinearLayout.HORIZONTAL);
+        both.addView(btn("▶  全部启动", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) { precheckThenStart(-1); }
+        }), new LinearLayout.LayoutParams(0, dp(44), 1));
+        both.addView(btn("■  全部停止", 2, new View.OnClickListener() {
+            @Override public void onClick(View v) { stopAll(); }
+        }), new LinearLayout.LayoutParams(0, dp(44), 1));
+        root.addView(both, lp(0, 10));
+
+        root.addView(tip("两个引擎可同时运行：服务、通知渠道、通知 ID、配置与令牌各自隔离。"
+                + "启动前会先做本机预检；预检不通过也会给原因，不再直接闪退。", 0), lp(0, 8));
+
+        // ---- 本机环境 ----
+        root.addView(section("本机环境"), lp(0, 22));
+        root.addView(envCard(), lp(0, 10));
+
+        // ---- 快捷操作 ----
+        root.addView(section("快捷操作"), lp(0, 22));
+        LinearLayout q = card();
+        q.addView(btn("🔍  启动前预检（两个引擎）", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { showBothPrecheck(); }
         }));
-        card.addView(btn("✨  3D 动态启动特效（可关闭）", 1, new View.OnClickListener() {
+        q.addView(btn("📄  日志中心（运行日志 + 崩溃日志）", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { logCenter(); }
+        }));
+        q.addView(btn("🛡  安全模式（关 3D / 关面板字段 / 关守护）", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { safeMode(); }
+        }));
+        q.addView(btn("🔄  检查更新 · GitHub", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { checkUpdate(); }
+        }));
+        q.addView(btn("✨  3D 启动特效（点一下可跳过）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { toggleFx(); }
         }));
-        card.addView(btn("📜  更新日志 / 关于", 1, new View.OnClickListener() {
-            @Override public void onClick(View v) { about(); }
-        }));
-        card.addView(btn("🛡  统一免责声明 / 域名清单", 1, new View.OnClickListener() {
+        q.addView(btn("🛡  免责声明 / 域名清单", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { showDisclaimer(); }
         }));
-        card.addView(btn("🔗  三个开源仓库", 1, new View.OnClickListener() {
+        q.addView(btn("🔗  三个开源仓库", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { repos(); }
         }));
-        card.addView(btn("✉  联系作者 / 加 QQ 好友", 1, new View.OnClickListener() {
+        q.addView(btn("✉  联系作者 / 加 QQ 好友", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { openQq(); }
         }));
-        card.addView(btn("📄  复制脱敏运行诊断", 1, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                copy("统一隧道 运行诊断", diagnostics());
-            }
+        q.addView(btn("📋  复制脱敏运行诊断", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { copy("统一隧道 运行诊断", diagnostics()); }
         }));
-        card.addView(btn("🔋  电池优化 / 权限引导", 1, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                try {
-                    startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                            .setData(Uri.parse("package:" + getPackageName())));
-                } catch (Exception e) {
-                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                            .setData(Uri.parse("package:" + getPackageName())));
-                }
-            }
+        q.addView(btn("🔋  电池优化 / 权限引导", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { battery(); }
         }));
-        root.addView(card, lp(0, 6));
-        root.addView(tip("进入任一控制台后，里面原有的 21 套主题、液态玻璃弹窗、通知栏 15 字段、"
-                + "3D 特效开关、启动预检、一键自检、本地下载、多账号、签到 / 每日提醒、"
-                + "架构说明、模板与守护重连等功能全部照常可用。", 1), lp(0, 10));
+        root.addView(q, lp(0, 10));
+
+        root.addView(text("v4.0.1 · net.lyu323.unified · 非官方第三方启动器 · 不提供任何服务器",
+                11, 0xFF5D7188, false), lp(0, 20));
     }
 
     private LinearLayout engineCard(final boolean chm) {
         LinearLayout c = card();
-        TextView name = text(chm ? "🟦  ChmlFrp 引擎" : "🟩  Cpolar 引擎", 19, Color.WHITE, true);
-        c.addView(name);
-        c.addView(text(chm
-                ? "v3.3.0 · OAuth2+PKCE / 多账号 / 签到中心 / 节点连通 / 多隧道 / INI 内核"
-                : "v1.4.0 · authtoken / 守护重连 / 预检 / 隧道诊断卡 / YAML 内核",
-                12, 0xFF9AB4CC, false), lp(0, 6));
-        TextView st = text("读取中…", 13, chm ? 0xFF88CCFF : 0xFF88FFCC, false);
-        if (chm) chmState = st; else cpoState = st;
-        c.addView(st, lp(0, 10));
+        c.setPadding(0, 0, 0, 0);
+
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setPadding(dp(14), dp(14), dp(14), dp(14));
+
+        // 标题行：色点 + 名称 + 版本 chip
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        View d = dot(chm ? 0xFF66AFFF : 0xFF4ADE80, dp(11));
+        top.addView(d, new LinearLayout.LayoutParams(dp(11), dp(11)));
+        TextView n = text(chm ? "ChmlFrp 引擎" : "Cpolar 引擎", 18, Color.WHITE, true);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, WRAP, 1);
+        nlp.leftMargin = dp(10); top.addView(n, nlp);
+        top.addView(chip(chm ? "v3.3.0" : "v1.4.0",
+                chm ? 0xFF173B63 : 0xFF174A36,
+                chm ? 0xFF9CCBFF : 0xFF9BE8B8));
+        inner.addView(top);
+        if (chm) chmDot = d; else cpoDot = d;
+
+        TextView st = text("读取中…", 13, chm ? 0xFF8FC7FF : 0xFF8FE8B8, false);
+        inner.addView(st, lp(0, 10));
+        TextView det = text("", 11, 0xFF8FA6BE, false);
+        inner.addView(det, lp(0, 5));
+        if (chm) { chmState = st; chmDetail = det; } else { cpoState = st; cpoDetail = det; }
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, dp(44), 1.5f);
         row.addView(btn(chm ? "进入 ChmlFrp 控制台" : "进入 Cpolar 控制台", 0,
                 new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        Intent i = new Intent(UnifiedActivity.this,
-                                chm ? net.lyu323.unified.chm.MainActivity.class
-                                    : net.lyu323.unified.cpo.MainActivity.class);
-                        startActivity(i);
-                    }
-                }), new LinearLayout.LayoutParams(0, dp(46), 1));
-        row.addView(btn("▶ / ■", 1, new View.OnClickListener() {
-            @Override public void onClick(View v) { toggleEngine(chm); }
-        }), new LinearLayout.LayoutParams(dp(78), dp(46)));
-        c.addView(row, lp(0, 12));
+                    @Override public void onClick(View v) { enterConsole(chm); }
+                }), a);
+        LinearLayout.LayoutParams bb = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        View b1 = btn("▶ 启动", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { precheckThenStart(chm ? 1 : 0); }
+        });
+        b1.setLayoutParams(bb); row.addView(b1);
+        LinearLayout.LayoutParams cc = new LinearLayout.LayoutParams(dp(56), dp(44));
+        View b2 = btn("⋯", 2, new View.OnClickListener() {
+            @Override public void onClick(View v) { engineMore(chm); }
+        });
+        b2.setLayoutParams(cc); row.addView(b2);
+        inner.addView(row, lp(0, 12));
+
+        // 左侧色条
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.HORIZONTAL);
+        View bar = new View(this);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(chm ? 0xFF2E7BD6 : 0xFF23A56B);
+        bg.setCornerRadii(new float[]{dp(14), dp(14), 0, 0, 0, 0, dp(14), dp(14)});
+        bar.setBackground(bg);
+        wrap.addView(bar, new LinearLayout.LayoutParams(dp(4), MATCH));
+        wrap.addView(inner, new LinearLayout.LayoutParams(0, WRAP, 1));
+        c.addView(wrap, new LinearLayout.LayoutParams(MATCH, WRAP));
         return c;
     }
 
+    private LinearLayout envCard() {
+        LinearLayout c = card();
+        String abi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "未知";
+        c.addView(kv("CPU / ABI", abi));
+        c.addView(kv("系统", Build.MANUFACTURER + " " + Build.MODEL
+                + " · Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")"));
+        String libDir = getApplicationInfo().nativeLibraryDir;
+        c.addView(kv("原生库目录", libDir));
+        c.addView(kv("libfrpc.so", soInfo(new File(libDir, "libfrpc.so"))));
+        c.addView(kv("libcpolar.so", soInfo(new File(libDir, "libcpolar.so"))));
+        c.addView(kv("通知权限", notifyOk() ? "✓ 已授予" : "⚠ 未授予"));
+        c.addView(kv("电池优化", batteryOk() ? "✓ 已加白名单" : "⚠ 未加白名单"));
+        c.addView(kv("日志文件", "runtime_chm.log / runtime_cpo.log / crash.log（互不覆盖）"));
+        return c;
+    }
+
+    private String soInfo(File f) {
+        if (!f.exists()) return "✗ 缺失（请重装或导入自定义内核）";
+        try {
+            FileInputStream is = new FileInputStream(f);
+            byte[] hd = new byte[20]; int n = is.read(hd); is.close();
+            if (n >= 6 && hd[0] == 0x7f && hd[1] == 'E' && hd[2] == 'L' && hd[3] == 'F') {
+                int cls = hd[4] & 0xff, m = (hd[18] & 0xff) | ((hd[19] & 0xff) << 8);
+                String arch = m == 0x28 ? "ARM" : m == 0xb7 ? "AArch64" : m == 0x3e ? "x86_64" : "?";
+                return "✓ " + (cls == 2 ? "ELF64" : "ELF32") + " · " + arch
+                        + " · " + (f.length() / 1024 / 1024) + " MB";
+            }
+            return "⚠ 文件存在但不是标准 ELF";
+        } catch (Exception e) { return "⚠ 读取失败：" + e.getMessage(); }
+    }
+
+    private void refreshCrashBar() {
+        if (crashHolder == null) return;
+        crashHolder.removeAllViews();
+        if (!CrashLog.hasCrash(this)) return;
+        final LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0xFF3A1C22); g.setCornerRadius(dp(12)); g.setStroke(dp(1), 0xFF8B3A46);
+        bar.setBackground(g); bar.setPadding(dp(12), dp(11), dp(12), dp(11));
+        TextView tv = text("⚠ 上次出现异常 · " + timeAgo(CrashLog.lastAt(this))
+                + "（已记录，点开看原因）", 12, 0xFFFFB4B4, false);
+        bar.addView(tv, new LinearLayout.LayoutParams(0, WRAP, 1));
+        bar.addView(chip("查看", 0xFF6B2731, 0xFFFFC9C9));
+        bar.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { crashDialog(); }
+        });
+        crashHolder.addView(bar, new LinearLayout.LayoutParams(MATCH, WRAP));
+    }
+
     private void refreshStates() {
-        String a = "状态  " + (FrpService.isRunning() ? "● 运行中" : "○ 未运行")
-                + "   ·   内核 " + abiLabel() + " / libfrpc.so";
-        String b = "状态  " + (CpolarService.isRunning() ? "● 运行中" : "○ 未运行")
-                + "   ·   内核 " + abiLabel() + " / libcpolar.so";
-        if (chmState != null) chmState.setText(a);
-        if (cpoState != null) cpoState.setText(b);
-    }
-
-    private void toggleEngine(boolean chm) {
-        Intent i;
-        if (chm) {
-            i = new Intent(this, FrpService.class).setAction(
-                    FrpService.isRunning() ? FrpService.ACTION_STOP : FrpService.ACTION_START);
-        } else {
-            i = new Intent(this, CpolarService.class).setAction(
-                    CpolarService.isRunning() ? CpolarService.ACTION_STOP : CpolarService.ACTION_START);
+        boolean a = FrpService.isRunning(), b = CpolarService.isRunning();
+        if (chmState != null) {
+            chmState.setText(a ? "● 运行中" : "○ 未运行");
+            chmState.setTextColor(a ? 0xFF8FE8B8 : 0xFF8FC7FF);
         }
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-        toast((chm ? "ChmlFrp" : "Cpolar") + " 已请求"
-                + (FrpService.isRunning() || CpolarService.isRunning() ? "操作" : "启动"));
-        h.postDelayed(new Runnable() { @Override public void run() { refreshStates(); } }, 900);
+        if (cpoState != null) {
+            cpoState.setText(b ? "● 运行中" : "○ 未运行");
+            cpoState.setTextColor(b ? 0xFF8FE8B8 : 0xFF8FE8B8);
+        }
+        if (chmDetail != null) chmDetail.setText("frpc · INI/TOML 按 ABI 自动判定 · 通知 ID 1/2/3");
+        if (cpoDetail != null) cpoDetail.setText("cpolar · cpolar.yml · 通知 ID 11/12");
+        if (chmDot != null) chmDot.setAlpha(a ? 1f : 0.45f);
+        if (cpoDot != null) cpoDot.setAlpha(b ? 1f : 0.45f);
+        if (headDot != null) headDot.setAlpha((a || b) ? 1f : 0.5f);
     }
 
-    private String abiLabel() {
-        return Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "未知";
+    // ============================================================ 引擎操作
+
+    private void enterConsole(boolean chm) {
+        try {
+            startActivity(new Intent(this, chm
+                    ? net.lyu323.unified.chm.MainActivity.class
+                    : net.lyu323.unified.cpo.MainActivity.class));
+        } catch (Throwable t) {
+            CrashLog.record(this, "enterConsole", t);
+            toast("打开控制台失败：" + t.getMessage());
+        }
     }
 
-    // ------------------------------------------------------------ 检查更新 / 本地下载
+    private void engineMore(final boolean chm) {
+        final String[] items = {"启动前预检", "查看本引擎日志", "重启本引擎", "打开控制台设置页"};
+        sheet("引擎操作 · " + (chm ? "ChmlFrp" : "Cpolar"), "不改动另一套引擎",
+                new SheetItems() {
+                    @Override public String[] items() { return items; }
+                    @Override public void onClick(int i) {
+                        if (i == 0) showPrecheck(chm);
+                        else if (i == 1) logCenter(chm ? 1 : 2);
+                        else if (i == 2) { stopEngine(chm); h.postDelayed(new Runnable() {
+                            @Override public void run() { doStart(chm); }
+                        }, 900); }
+                        else enterConsole(chm);
+                    }
+                });
+    }
+
+    /** mode: -1 全部 / 1 ChmlFrp / 0 Cpolar */
+    private void precheckThenStart(final int mode) {
+        if (mode == -1) {
+            showBothPrecheckWithStart();
+            return;
+        }
+        final boolean chm = mode == 1;
+        final EnginePrecheck.Result r = EnginePrecheck.run(this, chm);
+        if (r.ok && r.warn == 0) { doStart(chm); toast((chm ? "ChmlFrp" : "Cpolar") + " 已请求启动"); return; }
+        Sheet s = sheet((chm ? "ChmlFrp" : "Cpolar") + " · 启动预检",
+                r.ok ? "有 " + r.warn + " 项提醒" : "有阻断项，建议先处理");
+        s.box.addView(mono(r.text, 12, 0xFFC6D6E8), lp(0, 4));
+        s.addButton("仍然启动", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) { doStart(chm); }
+        });
+        s.addButton("先去控制台", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { enterConsole(chm); }
+        });
+        s.addButton("取消", 2, null);
+        s.show();
+    }
+
+    private void showBothPrecheck() {
+        Sheet s = sheet("双引擎启动预检", "全部在本机完成，不联网、不上传令牌");
+        s.box.addView(mono("──── ChmlFrp ────\n" + EnginePrecheck.run(this, true).text
+                + "\n\n──── Cpolar ────\n" + EnginePrecheck.run(this, false).text,
+                11, 0xFFC6D6E8), lp(0, 4));
+        s.addButton("知道了", 0, null);
+        s.show();
+    }
+
+    private void showBothPrecheckWithStart() {
+        final EnginePrecheck.Result a = EnginePrecheck.run(this, true);
+        final EnginePrecheck.Result b = EnginePrecheck.run(this, false);
+        Sheet s = sheet("全部启动 · 预检", (a.ok && b.ok) ? "两个引擎本机条件都满足" : "存在待处理项");
+        s.box.addView(mono("ChmlFrp: " + (a.ok ? "通过" : "有阻断") + " · " + a.warn + " 项提醒"
+                + "\nCpolar:   " + (b.ok ? "通过" : "有阻断") + " · " + b.warn + " 项提醒"
+                + "\n\n" + a.text + "\n\n" + b.text, 11, 0xFFC6D6E8), lp(0, 4));
+        s.addButton("仍然全部启动", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) { doStart(true); doStart(false); toast("已请求启动两个引擎"); }
+        });
+        s.addButton("取消", 2, null);
+        s.show();
+    }
+
+    private void showPrecheck(boolean chm) {
+        Sheet s = sheet((chm ? "ChmlFrp" : "Cpolar") + " · 启动预检", "本机检查");
+        s.box.addView(mono(EnginePrecheck.run(this, chm).text, 12, 0xFFC6D6E8), lp(0, 4));
+        s.addButton("知道了", 0, null);
+        s.show();
+    }
+
+    private void doStart(boolean chm) {
+        Intent i = new Intent(this, chm ? FrpService.class : CpolarService.class);
+        i.setAction(chm ? FrpService.ACTION_START : CpolarService.ACTION_START);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+        } catch (Throwable t) {
+            CrashLog.record(this, chm ? "start.chm" : "start.cpo", t);
+            try { startService(i); } catch (Throwable t2) {
+                CrashLog.record(this, "start.fallback", t2);
+                toast("系统未允许启动前台服务：" + t.getMessage());
+            }
+        }
+        h.postDelayed(refresher, 800);
+    }
+
+    private void stopEngine(boolean chm) {
+        Intent i = new Intent(this, chm ? FrpService.class : CpolarService.class);
+        i.setAction(chm ? FrpService.ACTION_STOP : CpolarService.ACTION_STOP);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+        } catch (Throwable t) {
+            CrashLog.record(this, "stopEngine", t);
+            try { startService(i); } catch (Throwable ignored) {}
+        }
+    }
+
+    private void stopAll() {
+        stopEngine(true); stopEngine(false);
+        toast("已请求停止两个引擎");
+        h.postDelayed(refresher, 800);
+    }
+
+    // ============================================================ 日志中心
+
+    /** which: 0 全部 / 1 ChmlFrp / 2 Cpolar / 3 崩溃日志 */
+    private void logCenter() { logCenter(0); }
+
+    private void logCenter(final int which) {
+        final StringBuilder body = new StringBuilder();
+        if (which == 0 || which == 1) {
+            body.append("════ ChmlFrp 运行日志 ════\n")
+                .append(tailFile("runtime_chm.log", 24000)).append('\n');
+        }
+        if (which == 0 || which == 2) {
+            body.append("════ Cpolar 运行日志 ════\n")
+                .append(tailFile("runtime_cpo.log", 24000)).append('\n');
+        }
+        if (which == 0 || which == 3) {
+            body.append("════ 崩溃 / 异常日志 ════\n")
+                .append(CrashLog.read(this)).append('\n');
+        }
+        final String s = CrashLog.redact(body.toString());
+        Sheet sh = sheet("日志中心 · 已脱敏", "两个引擎日志已分开存储，互不覆盖");
+        TextView tv = mono(s.length() > 26000 ? s.substring(s.length() - 26000) : s,
+                11, 0xFFC6D6E8);
+        ScrollView scr = new ScrollView(this);
+        scr.addView(tv);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(MATCH, dp(340));
+        sh.box.addView(scr, lp2);
+        sh.addButton("复制全部", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) { copy("统一隧道 日志", s); }
+        });
+        sh.addButton("清空日志", 2, new View.OnClickListener() {
+            @Override public void onClick(View v) { clearLogs(); }
+        });
+        sh.addButton("关闭", 1, null);
+        sh.show();
+    }
+
+    private String tailFile(String name, int max) {
+        try {
+            File f = new File(getFilesDir(), name);
+            if (!f.exists()) return "（暂无记录）";
+            FileInputStream is = new FileInputStream(f);
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096]; int n;
+            while ((n = is.read(buf)) > 0) bos.write(buf, 0, n);
+            is.close();
+            String s = new String(bos.toByteArray(), "UTF-8");
+            return s.length() > max ? "…（前略）\n" + s.substring(s.length() - max) : s;
+        } catch (Exception e) { return "读取失败：" + e.getMessage(); }
+    }
+
+    private void clearLogs() {
+        for (String n : new String[]{"runtime_chm.log", "runtime_cpo.log", "runtime.log"})
+            try { new File(getFilesDir(), n).delete(); } catch (Throwable ignored) {}
+        CrashLog.clear(this);
+        refreshCrashBar();
+        toast("日志已清空");
+    }
+
+    private void crashDialog() {
+        Sheet s = sheet("上次异常", "异常已完整记录，可复制排障");
+        s.box.addView(mono(CrashLog.read(this), 11, 0xFFFFC9C9), lp(0, 4));
+        s.addButton("复制", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) { copy("统一隧道 崩溃日志", CrashLog.read(UnifiedActivity.this)); }
+        });
+        s.addButton("清空并关闭红条", 2, new View.OnClickListener() {
+            @Override public void onClick(View v) { CrashLog.clear(UnifiedActivity.this); refreshCrashBar(); }
+        });
+        s.addButton("关闭", 1, null);
+        s.show();
+    }
+
+    /** v4.0.0 两个引擎共用 runtime.log，升级时保留一份归档并各复制一份。 */
+    private void migrateLegacyLog() {
+        try {
+            File old = new File(getFilesDir(), "runtime.log");
+            if (!old.exists() || sp.getBoolean("logMigrated", false)) return;
+            for (String n : new String[]{"runtime_chm.log", "runtime_cpo.log"}) {
+                File dst = new File(getFilesDir(), n);
+                if (dst.exists()) continue;
+                FileInputStream in = new FileInputStream(old);
+                FileOutputStream out = new FileOutputStream(dst);
+                byte[] buf = new byte[4096]; int k;
+                while ((k = in.read(buf)) > 0) out.write(buf, 0, k);
+                in.close(); out.close();
+            }
+            sp.edit().putBoolean("logMigrated", true).commit();
+        } catch (Throwable t) { CrashLog.record(this, "migrateLegacyLog", t); }
+    }
+
+    // ============================================================ 安全模式 / 开关
+
+    private void safeMode() {
+        Sheet s = sheet("安全模式", "低端机 / 疑似闪退时一键降负载");
+        s.box.addView(mono("会同时做这几件事（可随时在各控制台设置页改回来）：\n"
+                + "  · 关闭 3D 启动特效\n"
+                + "  · 关闭通知栏「面板状态」字段（避免任何网络读取）\n"
+                + "  · 两个引擎守护上限设为 0（不自动重连，避免反复拉起）\n"
+                + "  · 通知密度设为紧凑 5 行\n"
+                + "  · 关闭通知栏 3 秒速度刷新\n\n"
+                + "内核、令牌、隧道配置一律不动。", 12, 0xFFC6D6E8), lp(0, 4));
+        s.addButton("开启安全模式", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                sp.edit().putBoolean("fx3d", false).commit();
+                SharedPreferences a = getSharedPreferences("chmlfrp", Context.MODE_PRIVATE);
+                SharedPreferences b = getSharedPreferences("cpolar", Context.MODE_PRIVATE);
+                a.edit().putInt("maxRestart", 0).putBoolean("watchdog", false)
+                        .putInt("notifyDensity", 0).putBoolean("notifyFull", false)
+                        .putBoolean("notifySpeed", false).commit();
+                b.edit().putInt("maxRestart", 0).putBoolean("watchdog", false)
+                        .putInt("notifyDensity", 0).putBoolean("notifySpeed", false)
+                        .putLong("notifyFields", 0L).commit();
+                toast("已开启安全模式，重启两个引擎后生效");
+            }
+        });
+        s.addButton("恢复默认", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                sp.edit().putBoolean("fx3d", true).commit();
+                getSharedPreferences("chmlfrp", Context.MODE_PRIVATE).edit()
+                        .putInt("maxRestart", 5).putBoolean("watchdog", true)
+                        .putInt("notifyDensity", 1).putBoolean("notifyFull", true)
+                        .putBoolean("notifySpeed", true).commit();
+                getSharedPreferences("cpolar", Context.MODE_PRIVATE).edit()
+                        .putInt("maxRestart", 5).putBoolean("watchdog", true)
+                        .putInt("notifyDensity", 1).putBoolean("notifySpeed", true)
+                        .putLong("notifyFields", (1L << 15) - 1L).commit();
+                toast("已恢复默认");
+            }
+        });
+        s.addButton("取消", 2, null);
+        s.show();
+    }
+
+    private void toggleFx() {
+        final boolean on = sp.getBoolean("fx3d", true);
+        Sheet s = sheet("3D 动态启动特效", "当前：" + (on ? "开启" : "关闭"));
+        s.box.addView(mono("纯 Canvas 手写的双线框多面体 + 双光环 + 60 粒子 + 扫描光，零第三方依赖。\n"
+                + "v4.0.1 起启动页点一下即可跳过；关闭后启动更快、更省电。\n"
+                + "两套控制台各自的 3D 开关仍在各自设置页。", 12, 0xFFC6D6E8), lp(0, 4));
+        s.addButton(on ? "关闭" : "开启", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                sp.edit().putBoolean("fx3d", !on).commit();
+                toast("已" + (on ? "关闭" : "开启") + "，下次启动生效");
+            }
+        });
+        s.addButton("取消", 2, null);
+        s.show();
+    }
+
+    private void battery() {
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(Uri.parse("package:" + getPackageName())));
+        } catch (Throwable t) {
+            try {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(Uri.parse("package:" + getPackageName())));
+            } catch (Throwable t2) { toast("无法打开系统设置"); }
+        }
+    }
+
+    // ============================================================ 更新 / 弹窗
 
     private void autoCheck() {
         if (!sp.getBoolean("autoCheck", true)) return;
-        long last = sp.getLong("lastAutoCheck", 0L);
-        if (System.currentTimeMillis() - last < 6 * 3600_000L) return;
+        if (System.currentTimeMillis() - sp.getLong("lastAutoCheck", 0L) < 6 * 3600_000L) return;
         sp.edit().putLong("lastAutoCheck", System.currentTimeMillis()).commit();
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
                     final UpdateChecker.Info info = UpdateChecker.parse(UpdateChecker.fetch());
                     h.post(new Runnable() {
-                        @Override public void run() {
-                            // 有新版才弹窗，没有完全静默
-                            if (info.ok && info.newer) showUpdate(info);
-                        }
+                        @Override public void run() { if (info.ok && info.newer) showUpdate(info); }
                     });
-                } catch (Exception ignored) {}
+                } catch (Throwable t) { CrashLog.record(UnifiedActivity.this, "autoCheck", t); }
             }
         }, "union-autocheck").start();
     }
 
-    private void checkUpdate(final boolean force) {
+    private void checkUpdate() {
         toast("正在检查更新…");
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    String json = UpdateChecker.fetch();
-                    final UpdateChecker.Info info = UpdateChecker.parse(json);
+                    final UpdateChecker.Info info = UpdateChecker.parse(UpdateChecker.fetch());
                     h.post(new Runnable() {
                         @Override public void run() {
                             sp.edit().putLong("lastManualCheck", System.currentTimeMillis()).commit();
                             showUpdate(info);
                         }
                     });
-                } catch (final Exception e) {
+                } catch (final Throwable t) {
+                    CrashLog.record(UnifiedActivity.this, "checkUpdate", t);
                     h.post(new Runnable() {
-                        @Override public void run() { toast("检查失败：" + e.getMessage()); }
+                        @Override public void run() { toast("检查失败：" + t.getMessage()); }
                     });
                 }
             }
@@ -269,157 +648,106 @@ public class UnifiedActivity extends Activity {
     }
 
     private void showUpdate(final UpdateChecker.Info info) {
-        if (!info.ok) {
-            new AlertDialog.Builder(this).setTitle("检查更新")
-                    .setMessage(info.status() + "\n\n数据源：" + UpdateChecker.API_LATEST)
-                    .setPositiveButton("打开 Releases", new DialogInterface.OnClickListener() {
-                        @Override public void onClick(DialogInterface d, int w) { open(REPO_URL + "/releases"); }
-                    }).setNegativeButton("关闭", null).show();
-            return;
-        }
+        Sheet s = sheet("检查更新", info.ok ? info.status() : "请求失败");
         String body = UpdateChecker.plain(info.body);
-        String msg = info.status() + "\n\n" + (info.name.length() > 0 ? info.name + "\n\n" : "")
+        s.box.addView(mono((info.ok ? info.status() + "\n\n" : info.status() + "\n\n")
+                + (info.name.length() > 0 ? info.name + "\n\n" : "")
                 + (body.length() > 0 ? body : "（本次没有更新说明）")
                 + "\n\n数据源：" + UpdateChecker.API_LATEST
-                + "\n不上传任何令牌 / 设备 / 日志；不自动下载安装。";
-        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("检查更新")
-                .setMessage(msg)
-                .setNeutralButton("查看更新日志", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        open(REPO_URL + "/blob/main/CHANGELOG.md");
-                    }
-                })
-                .setNegativeButton("关闭", null);
+                + "\n不上传任何令牌 / 设备 / 日志；不自动下载安装。", 12, 0xFFC6D6E8), lp(0, 4));
+        s.addButton("查看更新日志", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { open(REPO_URL + "/blob/main/CHANGELOG.md"); }
+        });
         if (info.newer && info.apkUrl.length() > 0) {
-            b.setPositiveButton("⬇ 本地下载", new DialogInterface.OnClickListener() {
-                @Override public void onClick(DialogInterface d, int w) { localDownload(info.apkUrl); }
+            s.addButton("⬇ 本地下载", 0, new View.OnClickListener() {
+                @Override public void onClick(View v) { localDownload(info.apkUrl); }
             });
         }
-        b.show();
+        s.addButton("关闭", 2, null);
+        s.show();
     }
 
     private void localDownload(String url) {
         final ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         pb.setMax(100);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20), dp(16), dp(20), dp(8));
-        box.addView(text("正在从 GitHub Release 下载 APK…", 13, 0xFFCCCCCC, false));
-        box.addView(pb, lp(0, 12));
-        final AlertDialog dlg = new AlertDialog.Builder(this).setTitle("⬇ 本地下载")
-                .setView(box).setNegativeButton("取消", null).show();
+        Sheet s = sheet("⬇ 本地下载", "从 GitHub Release 资产下载 APK");
+        s.box.addView(mono("只接受 github.com 与 GitHub 资产 CDN；下载完由你在系统界面确认安装。",
+                11, 0xFF9AB4CC), lp(0, 2));
+        s.box.addView(pb, lp(0, 12));
+        final Dialog dlg = s.show();
         ApkDownloader.start(this, url, new ApkDownloader.Callback() {
             @Override public void progress(long done, long total) {
                 pb.setProgress(total > 0 ? (int) (done * 100 / total) : 0);
             }
-            @Override public void done(java.io.File f) {
-                try { dlg.dismiss(); } catch (Exception ignored) {}
+            @Override public void done(File f) {
+                try { dlg.dismiss(); } catch (Throwable ignored) {}
                 try {
                     Intent i = new Intent(Intent.ACTION_VIEW);
-                    i.setDataAndType(ApkProvider.uri(UnifiedActivity.this, f.getName()),
-                            ApkProvider.MIME);
-                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    i.setDataAndType(ApkProvider.uri(UnifiedActivity.this, f.getName()), ApkProvider.MIME);
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(i);
-                    toast("下载完成，是否安装由你在系统界面确认");
-                } catch (Exception e) { toast("调起安装界面失败：" + e.getMessage()); }
+                    toast("下载完成，是否安装由你确认");
+                } catch (Throwable t) {
+                    CrashLog.record(UnifiedActivity.this, "installIntent", t);
+                    toast("调起安装界面失败：" + t.getMessage());
+                }
             }
             @Override public void error(String m) {
-                try { dlg.dismiss(); } catch (Exception ignored) {}
+                try { dlg.dismiss(); } catch (Throwable ignored) {}
                 toast("下载失败：" + m);
             }
         });
     }
 
-    // ------------------------------------------------------------ 弹窗
-
-    private void toggleFx() {
-        final boolean on = sp.getBoolean("fx3d", true);
-        new AlertDialog.Builder(this).setTitle("3D 动态启动特效")
-                .setMessage("当前：" + (on ? "开启" : "关闭")
-                        + "\n\n纯 Canvas 手写的双线框多面体 + 双光环 + 60 粒子 + 扫描光，零第三方依赖。\n"
-                        + "关闭后启动更快、更省电；两套控制台各自的 3D 开关仍在各自设置页。")
-                .setPositiveButton(on ? "关闭" : "开启", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        sp.edit().putBoolean("fx3d", !on).commit();
-                        toast("已" + (on ? "关闭" : "开启") + "，下次启动生效");
-                    }
-                }).setNegativeButton("取消", null).show();
-    }
-
-    private void about() {
-        new AlertDialog.Builder(this).setTitle("统一隧道启动器 v4.0.0")
-                .setMessage("由 ChmlFrp v3.3.0（arm64 + 全架构两个版本）与 Cpolar v1.4.0 合并而来。\n\n"
-                        + "一个 APK 内同时包含：\n"
-                        + "  · 3 个 ABI 的 libfrpc.so（arm64 / armeabi-v7a / x86_64）\n"
-                        + "  · libcpolar.so（官方 32 位 ARM 客户端，各 ABI 目录均放一份）\n"
-                        + "  · 两套完整控制台 UI 与全部功能（未经删减）\n"
-                        + "  · 统一入口、状态总览、检查更新与本地下载\n\n"
-                        + "新包名 net.lyu323.unified：与旧版不是同一个应用，"
-                        + "旧 App 的令牌 / 配置 / 隧道缓存不会自动迁移，请重新登录。\n"
-                        + "两个引擎可同时安装运行，也可只用一个。\n\n"
-                        + "未做真机验证；内核二进制为第三方闭源客户端，不随源码分发。")
-                .setPositiveButton("看更新日志", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        open(REPO_URL + "/blob/main/CHANGELOG.md");
-                    }
-                }).setNegativeButton("关闭", null).show();
-    }
-
     private void showDisclaimer() {
         String msg = "统一隧道启动器 · 免责声明与域名清单（一次同意覆盖两个引擎）\n\n"
-                + "① 本 App 只是本地启动器，不提供任何服务器、节点或穿透服务；"
-                + "账号、令牌、节点、套餐与可用性由 ChmlFrp / Cpolar 官方决定。\n\n"
-                + "② 会联网的地址（全部为只读 GET 或用户主动触发）：\n"
-                + "  · ChmlFrp 官网 / 面板 / API / OAuth 授权页（登录、拉取配置、签到）\n"
-                + "  · ChmlFrp 节点 uk.frp.one:7000 等（隧道数据）\n"
-                + "  · Cpolar 官方面板 dashboard.cpolar.com（用户主动打开）\n"
-                + "  · 本机 127.0.0.1:4040 / 9200（客户端自带接口，不上传）\n"
-                + "  · api.github.com + github.com + GitHub 资产 CDN（检查更新 / 本地下载）\n"
-                + "  · qm.qq.com（用户主动点「联系作者」，官方公开短链）\n\n"
-                + "③ 令牌 / authtoken / 配置 / 日志 / 隧道缓存 / 账号档案只存本机，卸载即清除；"
-                + "检查更新不上传设备、账号、令牌或日志；不自动下载安装，是否安装由你确认。\n\n"
-                + "④ 内置内核是第三方闭源二进制：ChmlFrp 魔改 frpc 与 fatedier frp 0.61.1、"
-                + "Cpolar 2022 年 32 位 ARM 客户端；权利归各自原作者，不随本仓库源码分发。\n\n"
-                + "⑤ 前台服务、通知、开机自启、电池优化白名单仅用于维持隧道；"
-                + "不申请定位 / 通讯录 / 电话 / 存储 / 相机 / 短信等隐私权限，"
-                + "不读 IMEI / MAC / 位置 / 账号 / 应用列表。\n\n"
-                + "⑥ 刷机 / root / 改内核不在本 App 范围；请自行评估网络与合规风险。";
-        new AlertDialog.Builder(this).setTitle("免责声明").setMessage(msg)
-                .setCancelable(false)
-                .setPositiveButton("我已阅读并同意", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        sp.edit().putBoolean("disclaimerAgreed", true).commit();
-                        try { Disclaimer.agree(UnifiedActivity.this); } catch (Exception ignored) {}
-                        try { net.lyu323.unified.cpo.Disclaimer.agree(UnifiedActivity.this); }
-                        catch (Exception ignored) {}
-                        toast("已同意；两个引擎的声明不再重复弹出");
-                    }
-                })
-                .setNegativeButton("查看域名清单", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) { hosts(); }
-                }).show();
+                + "① 本 App 只是本地启动器，不提供任何服务器、节点或穿透服务；账号、令牌、节点、套餐与可用性由 ChmlFrp / Cpolar 官方决定。\n\n"
+                + "② 会联网的地址（只读 GET 或用户主动触发）：ChmlFrp 官网 / 面板 / API / OAuth 授权页、ChmlFrp 节点、"
+                + "Cpolar 官方面板、本机 127.0.0.1:4040 / 9200、api.github.com + github.com + GitHub 资产 CDN、qm.qq.com。\n\n"
+                + "③ 令牌 / authtoken / 配置 / 日志 / 隧道缓存只存本机，卸载即清除；检查更新不上传设备、账号、令牌或日志；"
+                + "不自动下载安装，是否安装由你确认。\n\n"
+                + "④ 内置内核是第三方闭源二进制：ChmlFrp 魔改 frpc、fatedier frp 0.61.1、Cpolar 2022 年 32 位 ARM 客户端；"
+                + "权利归各自原作者，不随本仓库源码分发。\n\n"
+                + "⑤ 前台服务、通知、开机自启、电池优化白名单仅用于维持隧道；不申请定位 / 通讯录 / 电话 / 存储 / 相机 / 短信等隐私权限。\n\n"
+                + "⑥ v4.0.1 会记录本机崩溃 / 异常日志（crash.log，已脱敏）用于排障，只存本机、不上传，可在日志中心清空。";
+        Sheet s = sheet("免责声明", "v4.0.1 · 一次同意覆盖两个引擎");
+        ScrollView scr = new ScrollView(this);
+        scr.addView(mono(msg, 12, 0xFFC6D6E8));
+        s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(320)));
+        s.addButton("我已阅读并同意", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                sp.edit().putBoolean("disclaimerAgreed", true).commit();
+                try { Disclaimer.agree(UnifiedActivity.this); } catch (Throwable ignored) {}
+                try { net.lyu323.unified.cpo.Disclaimer.agree(UnifiedActivity.this); } catch (Throwable ignored) {}
+                toast("已同意；两个引擎的声明不再重复弹出");
+            }
+        });
+        s.addButton("查看域名清单", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { hosts(); }
+        });
+        s.show();
     }
 
     private void hosts() {
-        new AlertDialog.Builder(this).setTitle("域名清单（只读）")
-                .setMessage("ChmlFrp: www.chmlfrp.net / panel.chmlfrp.net / panel.chmlfrp.com / "
-                        + "api.chmlfrp.com / api.chmlfrp.net / docs.chmlfrp.net / uk.frp.one\n"
-                        + "Cpolar: dashboard.cpolar.com / www.cpolar.com / 本机 4040、9200\n"
-                        + "GitHub: api.github.com / github.com / *.githubusercontent.com\n"
-                        + "QQ: qm.qq.com（官方公开短链）\n\n"
-                        + "完整清单在两套控制台各自的「网络与隐私 · 域名清单」里。")
-                .setPositiveButton("知道了", null).show();
+        Sheet s = sheet("域名清单（只读）", "完整清单在两套控制台各自的设置页");
+        s.box.addView(mono(
+                "ChmlFrp: www.chmlfrp.net / panel.chmlfrp.net / panel.chmlfrp.com /\n"
+                + "  api.chmlfrp.com / api.chmlfrp.net / docs.chmlfrp.net / uk.frp.one\n"
+                + "Cpolar:  dashboard.cpolar.com / www.cpolar.com / 本机 4040、9200\n"
+                + "GitHub:  api.github.com / github.com / *.githubusercontent.com\n"
+                + "QQ:      qm.qq.com（官方公开短链）", 12, 0xFFC6D6E8), lp(0, 4));
+        s.addButton("知道了", 0, null);
+        s.show();
     }
 
     private void repos() {
-        final String[] items = {"统一隧道（本仓库 · v4.0.0）", "ChmlFrp 启动器（v3.3.0）",
+        final String[] items = {"统一隧道（本仓库 · v4.0.1）", "ChmlFrp 启动器（v3.3.0）",
                 "Cpolar 启动器（v1.4.0）"};
         final String[] urls = {REPO_URL, CHM_REPO, CPO_REPO};
-        new AlertDialog.Builder(this).setTitle("三个开源仓库 · public / MIT")
-                .setItems(items, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) { open(urls[w]); }
-                }).setNegativeButton("关闭", null).show();
+        sheet("三个开源仓库 · public / MIT", "点条目打开", new SheetItems() {
+            @Override public String[] items() { return items; }
+            @Override public void onClick(int i) { open(urls[i]); }
+        });
     }
 
     private void openQq() {
@@ -427,122 +755,236 @@ public class UnifiedActivity extends Activity {
             QqHelper.Result r = QqHelper.launch(this, QqHelper.QQ_LANDING_DEFAULT,
                     QqHelper.QQ_RAWUIN_DEFAULT, QqHelper.QQ_CARDTYPE_DEFAULT, "");
             toast(r.qqInstalled ? "已打开 QQ 加好友页" : "未检测到 QQ，已用浏览器打开官方短链");
-        } catch (Exception e) {
+        } catch (Throwable t) {
+            CrashLog.record(this, "openQq", t);
             open(QqHelper.QQ_URL);
         }
     }
 
     private String diagnostics() {
         StringBuilder b = new StringBuilder("统一隧道启动器 运行诊断（已脱敏）\n");
-        b.append("版本      ").append(VERSION).append(" (versionCode ").append("1").append(")\n");
+        b.append("版本      ").append(VERSION).append(" (versionCode 2)\n");
         b.append("包名      ").append(getPackageName()).append('\n');
-        b.append("设备      ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
+        b.append("设备      ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
          .append(" · Android ").append(Build.VERSION.RELEASE).append('\n');
-        b.append("ABI       ").append(abiLabel()).append('\n');
-        b.append("ChmlFrp   ").append(FrpService.isRunning() ? "运行中" : "未运行")
-         .append(" · CLI v3.3.0\n");
-        b.append("Cpolar    ").append(CpolarService.isRunning() ? "运行中" : "未运行")
-         .append(" · CLI v1.4.0\n");
-        b.append("内置内核  libfrpc.so × 3 ABI + libcpolar.so（各 ABI 目录）\n");
-        b.append("主题      两套各 21 套（各自独立）\n");
-        b.append("声明      ").append(sp.getBoolean("disclaimerAgreed", false) ? "已同意" : "未同意")
-         .append('\n');
+        b.append("ABI       ").append(Build.SUPPORTED_ABIS.length > 0
+                ? Build.SUPPORTED_ABIS[0] : "未知").append('\n');
+        b.append("ChmlFrp   ").append(FrpService.isRunning() ? "运行中" : "未运行").append('\n');
+        b.append("Cpolar    ").append(CpolarService.isRunning() ? "运行中" : "未运行").append('\n');
+        String lib = getApplicationInfo().nativeLibraryDir;
+        b.append("frpc      ").append(soInfo(new File(lib, "libfrpc.so"))).append('\n');
+        b.append("cpolar    ").append(soInfo(new File(lib, "libcpolar.so"))).append('\n');
+        b.append("通知权限  ").append(notifyOk() ? "已授予" : "未授予").append('\n');
+        b.append("电池优化  ").append(batteryOk() ? "已加白名单" : "未加白名单").append('\n');
         b.append("3D 特效   ").append(sp.getBoolean("fx3d", true) ? "开启" : "关闭").append('\n');
-        b.append("\n不含：令牌 / authtoken / 公网域名 / 日志正文 / 账号 / 设备标识 / 应用列表。");
+        b.append("崩溃记录  ").append(CrashLog.hasCrash(this) ? "有（见日志中心）" : "无").append('\n');
+        b.append("\n不含：令牌 / authtoken / 公网域名 / 日志正文 / 账号 / 设备标识。");
         return b.toString();
     }
 
-    // ------------------------------------------------------------ 小工具
+    private boolean notifyOk() {
+        return Build.VERSION.SDK_INT < 33 || checkSelfPermission(
+                "android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
+    }
+    private boolean batteryOk() {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager)
+                    getSystemService(Context.POWER_SERVICE);
+            return pm.isIgnoringBatteryOptimizations(getPackageName());
+        } catch (Throwable t) { return false; }
+    }
+
+    // ============================================================ 自绘 UI 工具
+
+    private interface SheetItems {
+        String[] items();
+        void onClick(int i);
+    }
+
+    private void sheet(String title, String sub, final SheetItems it) {
+        Sheet s = sheet(title, sub);
+        for (int i = 0; i < it.items().length; i++) {
+            final int idx = i;
+            s.box.addView(btn(it.items()[i], 1, new View.OnClickListener() {
+                @Override public void onClick(View v) { it.onClick(idx); }
+            }));
+        }
+        s.addButton("关闭", 2, null);
+        s.show();
+    }
+
+    /** 深色玻璃风底部面板，替代系统白底 AlertDialog。 */
+    private final class Sheet {
+        Dialog d;
+        LinearLayout box, buttons;
+        Sheet(String title, String sub) {
+            d = new Dialog(UnifiedActivity.this);
+            d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            LinearLayout outer = new LinearLayout(UnifiedActivity.this);
+            outer.setOrientation(LinearLayout.VERTICAL);
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(0xFF142338); g.setCornerRadius(dp(18));
+            g.setStroke(dp(1), 0xFF2C4664);
+            outer.setBackground(g);
+            outer.setPadding(dp(18), dp(18), dp(18), dp(16));
+
+            TextView t = text(title, 19, Color.WHITE, true);
+            outer.addView(t);
+            if (sub != null && sub.length() > 0)
+                outer.addView(text(sub, 12, 0xFF8FA6BE, false), lp(0, 5));
+            View line = new View(UnifiedActivity.this);
+            line.setBackgroundColor(0xFF2A405C);
+            outer.addView(line, new LinearLayout.LayoutParams(MATCH, dp(1)));
+            LinearLayout.LayoutParams llp = (LinearLayout.LayoutParams) line.getLayoutParams();
+            llp.topMargin = dp(12); llp.bottomMargin = dp(10); line.setLayoutParams(llp);
+
+            box = new LinearLayout(UnifiedActivity.this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            outer.addView(box, new LinearLayout.LayoutParams(MATCH, WRAP));
+            buttons = new LinearLayout(UnifiedActivity.this);
+            buttons.setOrientation(LinearLayout.HORIZONTAL);
+            outer.addView(buttons, lp(0, 12));
+
+            ScrollView sv2 = new ScrollView(UnifiedActivity.this);
+            sv2.addView(outer);
+            d.setContentView(sv2);
+            Window w = d.getWindow();
+            if (w != null) {
+                w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+                w.setLayout(MATCH, WRAP);
+                w.setDimAmount(0.72f);
+            }
+            d.setCancelable(true);
+        }
+        void addButton(String label, int style, View.OnClickListener l) {
+            final View.OnClickListener real = l != null ? l : new View.OnClickListener() {
+                @Override public void onClick(View v) { d.dismiss(); }
+            };
+            View b = btn(label, style, new View.OnClickListener() {
+                @Override public void onClick(View v) { real.onClick(v); d.dismiss(); }
+            });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(42), 1);
+            p.leftMargin = dp(3); p.rightMargin = dp(3);
+            b.setLayoutParams(p);
+            buttons.addView(b);
+        }
+        Dialog show() { d.show(); return d; }
+    }
+
+    private Sheet sheet(String t, String s) { return new Sheet(t, s); }
 
     private int dp(float v) {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
-
     private LinearLayout.LayoutParams lp(int top, int extra) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MATCH, WRAP);
         p.topMargin = dp(top) + dp(extra);
         return p;
     }
-
     private TextView text(String s, int size, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s); t.setTextSize(size); t.setTextColor(color);
-        t.setTypeface(null, bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        t.setTypeface(null, bold ? Typeface.BOLD : Typeface.NORMAL);
         return t;
     }
-
-    private TextView section(String s) {
-        TextView t = text(s, 15, 0xFF66CCFF, true);
-        return t;
-    }
-
-    private TextView badge(String s) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(0xFF153048); g.setCornerRadius(dp(10));
-        g.setStroke(dp(1), 0xFF2E5C88);
-        TextView t = text(s, 11, 0xFFA8D4FF, false);
-        t.setBackground(g); t.setPadding(dp(10), dp(7), dp(10), dp(7));
-        return t;
-    }
-
-    private TextView tip(String s, int kind) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(kind == 0 ? 0xFF12283A : 0xFF1A2430);
-        g.setCornerRadius(dp(10));
-        TextView t = text(s, 12, 0xFF9AB4CC, false);
-        t.setBackground(g); t.setPadding(dp(12), dp(10), dp(12), dp(10));
+    private TextView mono(String s, int size, int color) {
+        TextView t = new TextView(this);
+        t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        t.setTypeface(Typeface.MONOSPACE);
         t.setLineSpacing(dp(3), 1f);
+        t.setTextIsSelectable(true);
         return t;
     }
+    private TextView section(String s) { return text(s, 15, 0xFF6CC4FF, true); }
 
+    private TextView chip(String s, int fill, int fg) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(fill); g.setCornerRadius(dp(20));
+        TextView t = text(s, 10, fg, true);
+        t.setBackground(g); t.setPadding(dp(9), dp(4), dp(9), dp(4));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(WRAP, WRAP);
+        p.rightMargin = dp(6); t.setLayoutParams(p);
+        return t;
+    }
+    private View dot(int color, int size) {
+        View v = new View(this);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color); g.setCornerRadius(size / 2f);
+        v.setBackground(g);
+        return v;
+    }
+    private void pulse(View v) {
+        try {
+            ObjectAnimator a = ObjectAnimator.ofFloat(v, "alpha", 1f, 0.35f, 1f);
+            a.setDuration(2200); a.setRepeatCount(ObjectAnimator.INFINITE); a.start();
+        } catch (Throwable ignored) {}
+    }
     private LinearLayout card() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0xFF142032); g.setCornerRadius(dp(14));
-        g.setStroke(dp(1), 0xFF263B54);
-        c.setBackground(g);
-        c.setPadding(dp(14), dp(14), dp(14), dp(14));
+        g.setColor(0xFF111E30); g.setCornerRadius(dp(15));
+        g.setStroke(dp(1), 0xFF233A55);
+        c.setBackground(g); c.setPadding(dp(14), dp(14), dp(14), dp(14));
         return c;
     }
-
-    private android.widget.Button btn(String s, int style, View.OnClickListener l) {
-        final int fill = style == 0 ? 0xFF1E6FD9 : 0xFF21364C;
-        final int press = style == 0 ? 0xFF1557B0 : 0xFF2C4A68;
-        GradientDrawable n = new GradientDrawable();
-        n.setColor(fill); n.setCornerRadius(dp(10));
-        GradientDrawable p = new GradientDrawable();
-        p.setColor(press); p.setCornerRadius(dp(10));
+    private TextView tip(String s, int kind) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(kind == 0 ? 0xFF10283C : 0xFF1A2430);
+        g.setCornerRadius(dp(11));
+        TextView t = text(s, 11, 0xFF9AB4CC, false);
+        t.setBackground(g); t.setPadding(dp(12), dp(10), dp(12), dp(10));
+        t.setLineSpacing(dp(3), 1f);
+        return t;
+    }
+    private LinearLayout kv(String k, String v) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        TextView a = text(k, 11, 0xFF7E94AC, false);
+        row.addView(a, new LinearLayout.LayoutParams(dp(94), WRAP));
+        TextView b = text(v, 11, 0xFFD3E3F2, false);
+        row.addView(b, new LinearLayout.LayoutParams(0, WRAP, 1));
+        row.setPadding(0, dp(3), 0, dp(3));
+        return row;
+    }
+    private View btn(String s, int style, View.OnClickListener l) {
+        final int fill = style == 0 ? 0xFF1E6FD9 : style == 2 ? 0xFF3A2230 : 0xFF1C3049;
+        final int press = style == 0 ? 0xFF1557B0 : style == 2 ? 0xFF552C3A : 0xFF2A4260;
+        GradientDrawable n = new GradientDrawable(); n.setColor(fill); n.setCornerRadius(dp(10));
+        GradientDrawable p = new GradientDrawable(); p.setColor(press); p.setCornerRadius(dp(10));
         StateListDrawable sd = new StateListDrawable();
         sd.addState(new int[]{android.R.attr.state_pressed}, p);
         sd.addState(new int[]{}, n);
         android.widget.Button b = new android.widget.Button(this);
-        b.setText(s); b.setTextSize(13); b.setTextColor(Color.WHITE);
-        b.setAllCaps(false); b.setBackground(sd); b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        b.setPadding(dp(12), 0, dp(12), 0);
+        b.setText(s); b.setTextSize(12); b.setTextColor(Color.WHITE);
+        b.setAllCaps(false); b.setBackground(sd);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(6), 0, dp(6), 0);
+        b.setMinWidth(0); b.setMinimumWidth(0);
         b.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
-        lp.topMargin = dp(7);
-        b.setLayoutParams(lp);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(MATCH, dp(42));
+        lp2.topMargin = dp(6);
+        b.setLayoutParams(lp2);
         return b;
     }
-
     private void open(String url) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
-        catch (Exception e) { toast("无法打开链接"); }
+        catch (Throwable t) { toast("无法打开链接"); }
     }
-
     private void copy(String label, String s) {
         try {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             cm.setPrimaryClip(ClipData.newPlainText(label, s));
             toast("已复制（已脱敏）");
-        } catch (Exception e) { toast("复制失败"); }
+        } catch (Throwable t) { toast("复制失败"); }
     }
-
-    private void toast(String s) {
-        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+    private String timeAgo(long t) {
+        long d = (System.currentTimeMillis() - t) / 1000;
+        if (d < 60) return "刚刚";
+        if (d < 3600) return (d / 60) + " 分钟前";
+        if (d < 86400) return (d / 3600) + " 小时前";
+        return new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(t));
     }
 }

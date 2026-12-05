@@ -18,7 +18,11 @@ public class BootReceiver extends BroadcastReceiver {
                 .putExtra(FrpService.EXTRA_MODE, "config")
                 .putExtra(FrpService.EXTRA_UTOKEN, "")
                 .putExtra(FrpService.EXTRA_PID, "");
-        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
-        else c.startService(s);
+        try {
+            try {
+                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
+                else c.startService(s);
+            } catch (Throwable t) { net.lyu323.unified.CrashLog.record(c, "chm.startFGS", t); }
+        } catch (Throwable t) { net.lyu323.unified.CrashLog.record(c, "chm.BootReceiver.java.startFGS", t); }
     }
 }

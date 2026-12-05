@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         buildUi();
         loadPrefs();
         switchPage(sp.getInt("page", 0));
-        if (!new File(getFilesDir(), "runtime.log").exists()) {
+        if (!new File(getFilesDir(), "runtime_cpo.log").exists()) {
             CpolarService.append(this, "[提示] Cpolar 启动器 v1.3.0 · 基于官方文档与 GitHub 仓库构建");
             CpolarService.append(this, "[提示] v1.3.0：更新弹窗支持 App 内本地下载 APK，不跳浏览器，安装需你确认");
             CpolarService.append(this, "[提示] v1.3.0：启动自动检查一次（可关）+ 3D 动态启动特效（可关）");
@@ -531,7 +531,7 @@ public class MainActivity extends Activity {
                 }),
                 Ui.button(this, "清空", 3, new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        new File(getFilesDir(), "runtime.log").delete();
+                        new File(getFilesDir(), "runtime_cpo.log").delete();
                         logPos = 0;
                         tvLog.setText("");
                         toast("日志已清空");
