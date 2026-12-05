@@ -1,4 +1,4 @@
-# v4.0.3 自检清单
+# v4.0.4 自检清单
 
 本文件记录交付前逐项核对的口径，便于复现与二次验证。全部为本机静态校验，
 **不代表真机联网起隧道已验证**。
@@ -100,3 +100,22 @@
 | 内核 | `KernelInspector` 读 ELF class+machine；cpo 配置页与统一壳都能看结论与官方下载页 |
 | SelfTest | 全开掩码改为 16 位，新增「峰值+延迟」与单「延迟」组合 |
 | 归档 | archive Release 追加 v4.0.3 APK / source / notes，`releases/latest` 仍返回 v4.0.3 |
+
+
+## v4.0.4 追加核对
+
+| 项 | 期望 |
+| --- | --- |
+| 版本号 | `BuildInfo.VERSION=4.0.4` / manifest versionCode 5 / versionName 4.0.4 |
+| APK 体积 | 约 31 MB（v4.0.3 为 94.76 MB），lib 由 stored 改 deflate |
+| lib 清单 | 5 个 so：frpc×3 + cpolar×2（x86_64/libcpolar.so 已排除） |
+| extractNativeLibs | `true`（压缩 so 由系统解压，运行时路径不变） |
+| 线程安全 | `chm.log()` 非主线程 post 到主线程；三个 `toast()` 同样保护；CrashLog 版本读 BuildInfo |
+| 3D 统一 | `SplashStage` 三模式；`UnionSplash` / 两个 `SplashView` 均为薄包装；两份 Fx3d 已删 |
+| 切换动画 | `Transition.noSystem()` + 两个 MainActivity `Transition.enter()`；卡片 press 反馈 |
+| 图标 | 1536px 超采样、极光渐变光弧、60 格刻度、26 层玻璃菱形；仍 22 个资源 |
+| 弹窗 | 两套 GlassDialog：卡片 alpha E2/F4/FC、内容区 F6 不透明底、dim 0.76/0.66 |
+| 创意功能 | `NetProbe.KEY_HISTORY` 12 点 sparkline、`HealthScore`、`ConfigSnapshot` 三个入口 |
+| 自动快照 | `Config.write` / `CpolarConfig.write` 写入前各存一份 |
+| 文档 | CHANGELOG / HISTORY / README / FAQ / TASKS / ICON_COMPATIBILITY / RELEASE_NOTES 全更新 |
+| GitHub | main 推送 + `v4.0.4` tag + 正式 Release + 归档 Release 追加（每轮必做） |

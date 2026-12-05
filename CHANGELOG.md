@@ -1,5 +1,131 @@
 # 更新日志
 
+## v4.0.4 · 瘦身 65% + 修连接测试闪退 + 统一 3D 启动 + 图标重设计
+
+### ① 安装包从 94.76 MB 降到约 31 MB（你截图里那个数字）
+
+原因很直白：APK 里 6 个内核二进制是 **stored（完全不压缩）** 塞进去的，
+光 `lib/` 就 89.75 MB。实测 Go / 静态 ELF 的 deflate 压缩率 37~40%：
+
+| 文件 | 原始 | deflate -9 |
+| --- | --- | --- |
+| `libcpolar.so` ×3（同一份 32 位 ARM） | 16.46 MB ×3 | 6.57 MB ×3 |
+| `libfrpc.so` ×3（三个不同架构） | 12.75 / 13.06 / 14.54 MB | 4.74 / 5.01 / 5.50 MB |
+| **合计** | **89.75 MB** | **34.97 MB** |
+
+v4.0.4 做两件事：
+
+1. `build.sh` 由 `zip -0` 改 **`zip -9`**。Manifest 早就声明了
+   `android:extractNativeLibs="true"`，系统安装时会把压缩的 so 正常解压到
+   `nativeLibraryDir`，运行时路径与可执行文件**完全没变**，不涉及 W^X、
+   不涉及把二进制写进 `filesDir` 这种会被 targetSdk 29+ 禁止的做法。
+2. 排除 `lib/x86_64/libcpolar.so`。它是 32 位 ARM ELF，x86_64 设备永远执行不了，
+   放进去纯占 6.57 MB。`arm64-v8a` / `armeabi-v7a` 两份必须保留——系统只解压
+   **primary ABI 那一个目录**，缺一份对应设备就找不到文件。x86_64 上现在由
+   「🔬 内核体检」明确提示「请导入对应架构客户端，或只用 ChmlFrp 引擎」。
+
+回退开关：极个别 ROM 安装器若不认压缩 lib，`UNIFIED_LIBS_STORE=1 bash build.sh`
+可恢复旧 stored 打法。构建时会打印 raw / packed / 省了多少百分比。
+
+### ② chm 连接测试闪退（你贴的日志，已修）
+
+```
+CalledFromWrongThreadException: Only the original thread that created a view
+hierarchy can touch its views. Expected: main Calling: chm-conn-test
+  at TextView.setText → MainActivity.refreshLog → MainActivity.log
+  → MainActivity$210.run(Thread.java:1603)
+```
+
+根因：v4.0.3 新加的 `connectionTest()` 在子线程里调了 `log()`，
+而 `log()` 内部直接 `refreshLog()` → `tvPill.setText()` / `tvGuard.setText()`。
+
+**从根上修**，不是只改那一处调用：`log()` 现在把 UI 刷新做线程亲和判断，
+非主线程一律 `h.post(...)`；`logOnce()` 走 `log()` 自动免疫；三个 Activity 的
+`toast()` 也全部加了同样的保护，以后任何子线程调用都不会再炸。
+`FrpService.append()` 是纯文件追加，留在子线程没问题。
+
+顺手把 `CrashLog` 头部写死的 `v4.0.1` 改成 `BuildInfo.VERSION`——以前崩溃日志
+里版本号是错的，排查时容易被误导。
+
+### ③ 3D 启动界面统一 + 切换过渡
+
+原来**三份** 3D 启动代码（统一壳 `UnionSplash` + chm/cpo 各一份 `SplashView`）
+外加**两份**一模一样的 `Fx3d` 数学副本，时长还不一样（1800 / 2300 ms）。
+
+v4.0.4 收拢成 `net.lyu323.unified.SplashStage` 一个渲染核心，三种模式：
+
+| 模式 | 画面 |
+| --- | --- |
+| `MODE_UNION` | 双引擎交叠菱形 + 双层极光光环 |
+| `MODE_CHM` | 旋转二十面体线框（三层描边辉光） |
+| `MODE_CPO` | 三层同心菱形「隧道门」 |
+
+改进：逐段插值的极光渐变光弧（不再是纯色线框）、入场淡入 + 缩放、
+时长统一 **1500ms**（旧 2.3s 太拖）、点一下立即跳过、进度条、统一文字版式；
+淡出后 `setVisibility(GONE)` + `setClickable(false)`，不再以透明 View 盖住界面
+偷偷拦截点击；低端机自动降级粒子数与描边层数。旧的三个类改成薄包装，
+MainActivity 零改动接入，两份 `Fx3d` 删除。
+
+**切换界面**：`enterConsole()` 原本直接 `startActivity` 硬切一下，和 3D 特效割裂。
+现在禁掉系统转场，目标页由 `Transition.enter()` 演 320ms「淡入 + 0.975→1 缩放
++ 上移归位」；点引擎卡片时 `Transition.press()` 先给按压缩放反馈再切，
+不再有「点了没反应」的错觉。自动检查更新的延迟同步从 2900ms 降到 1800ms。
+
+### ④ 图标重设计（你说不够细腻）
+
+`make_icon.py` 重写，1536px 超采样：
+
+- 深空蓝玻璃圆盘：对角渐变 + 中心径向微光 + 极细网格
+- **逐段插值的极光光弧**（青 → 蓝 → 紫闭环），带三层高斯光晕，不再是一圈纯色线
+- 60 格精细刻度环，颜色随角度渐变，仪表质感
+- 中心玻璃菱形：白色外描边 + 26 层内部蓝渐变 + 斜向高光 + 内阴影 + 顶点星芒
+- 轨道光点带独立光晕，整体左右对称
+
+兼容性四层（5 密度 / 方圆两套 / adaptive 66% 安全区 / SDK 23–25 回退）
+保持不变，见 `ICON_COMPATIBILITY.md`。
+
+### ⑤ UI：修图 54 弹窗「文字重影」
+
+连接测试弹窗里，「启动预检 / 一键自检 / 所有隧道 / 连接测试 / 内核体检」这些
+**背景按钮文字透过半透明卡片叠在正文上**，看起来像两层字。原因：卡片 alpha
+`0xD2`、内容区 `0x00~0x30`、dim 只有 `0.52`。
+
+修复：三档玻璃 alpha 上调到 `0xE2 / 0xF4 / 0xFC`，内容区统一给 `0xF6`
+不透明底，dim 提到 `0.76 / 0.66`。玻璃质感改由**光斑层 + 边缘描边 + 顶部高光**
+承担，不靠「透出背景」——可读性优先。`chm` / `cpo` 两套 `GlassDialog` 同步处理。
+
+### ⑥ 创意功能
+
+- **📈 延迟趋势**：`NetProbe` 现在保留最近 12 次采样，通知栏那行变成
+  `延迟 23 ms · 优 · ▂▃▅▃▂▇ · 抖动 18 ms`；统一壳可看两个引擎的迷你波形。
+  波形用 Unicode `▁▂▃▄▅▆▇█` 按相对区间归一化，零依赖、通知栏也能显示。
+- **🩺 运行健康分**：把延迟(40) / 抖动(20) / 内核(15) / ChmlFrp 登录(15) /
+  Cpolar authtoken(10) 汇总成 0~100 分 + 一句人话建议，一键复制成诊断卡。
+  纯读本机缓存，不联网、不上传。
+- **📸 配置快照 / 一键回滚**：每次在控制台保存配置或 YAML 自动留一份，
+  最多 5 份，改坏了能回到上一个能跑的状态。只存本机 SP，展示/复制时脱敏，
+  回滚用原文（否则 token 会丢）。统一壳可查看、回滚、删除、手动存一份。
+- 连接测试报告新增趋势行；`SelfTest` 仍覆盖 16 项通知字段全组合。
+
+### ⑦ 其它细节
+
+- 版本号统一 `BuildInfo.VERSION = "4.0.4"` / versionCode 5；
+  统一壳底部写死的 `v4.0.1` 修掉
+- `Config.write` / `CpolarConfig.write` 接入自动快照
+- x86_64 缺内置内核时提示改为「导入对应架构 / 或只用 ChmlFrp 引擎」
+- 删除两份无引用的 `Fx3d.java`，源码更干净
+- 权限仍 7 项无新增；`extractNativeLibs="true"` 保持不变
+- **每次都会同步 GitHub**（main 推送 + tag + 正式 Release + 归档 Release），
+  已记住，不用再提醒
+
+### 边界与风险
+
+- 压缩的 `lib/*.so` 依赖系统按 `extractNativeLibs="true"` 解压，这是标准行为；
+  仍提供 `UNIFIED_LIBS_STORE=1` 回退
+- x86_64 设备不再内置 Cpolar 内核，需自行导入对应架构客户端
+- 延迟是 TCP 握手往返，**不是 ICMP PING**（普通 App 无 raw socket 权限）
+- 未做真机验证，完成本地全量编译 / 签名 / 静态断言
+
 ## v4.0.3 · 全新图标 + 令牌机制讲清 + Cpolar 登录/内核优化 + 连接测试
 
 ### ① 换了图标（含兼容性处理）

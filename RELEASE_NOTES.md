@@ -1,111 +1,113 @@
-# 统一隧道启动器 v4.0.3 · 全新图标 + 令牌机制 + Cpolar 优化 + 连接测试
+# 统一隧道启动器 v4.0.4 · 瘦身 65% + 修闪退 + 统一 3D + 图标重设计
 
 ## 结论
 
-两轮需求全部落地：**换了新图标并做了完整兼容性处理**、**把令牌为什么会过期讲清楚**、
-**修了图 3 弹窗与图 4 头部 UI**、**补了 Cpolar 浏览器登录辅助与内核体检**、
-**加了连接测试 / 延迟并在通知栏常驻显示**、**同步了 GitHub 仓库与归档 Release**。
+第二轮 9 条要求全部落地：**安装包从 94.76 MB 降到约 31 MB**、**修掉
+chm 连接测试的线程闪退**、**三处 3D 启动统一并加切换动画**、**图标重新
+设计**、**修图 54 弹窗文字重影**、**新增延迟波形 / 健康分 / 配置快照**、
+**同步 GitHub（已固化为每轮必做）**。
 
-v4.0.2 用户**同包名可直接覆盖升级**，令牌 / 配置 / 主题全部保留。
+v4.0.3 用户**同包名可直接覆盖升级**，令牌 / 配置 / 主题全部保留。
 
 - 仓库：https://github.com/lyu323/unified-launcher
-- Release：https://github.com/lyu323/unified-launcher/releases/tag/v4.0.3
+- Release：https://github.com/lyu323/unified-launcher/releases/tag/v4.0.4
 - 历史归档：https://github.com/lyu323/unified-launcher/releases/tag/archive
-- 任务清单：https://github.com/lyu323/unified-launcher/blob/main/TASKS.md
 - FAQ：https://github.com/lyu323/unified-launcher/blob/main/FAQ.md
+- 任务清单：https://github.com/lyu323/unified-launcher/blob/main/TASKS.md
 
-## ① 换图标，以及兼容性怎么保证
+## ① 安装包太大 → 约 31 MB（省 65%）
 
-`make_icon.py` 重写：深空蓝渐变底 + 两条交错发光隧道光环（青→蓝）+ 中心双层菱形节点
-+ 轨道光点 + 淡网格，768px 超采样后 LANCZOS 缩到 5 个密度。
+APK 里 6 个内核二进制原本是 **stored（完全不压缩）**，`lib/` 就占 **89.75 MB**。
+实测 Go / 静态 ELF 的 deflate 压缩率 37~40%，压完 34.97 MB。
 
-四层兼容（详见 `ICON_COMPATIBILITY.md`）：
+| 文件 | 原始 | deflate -9 |
+| --- | --- | --- |
+| `libcpolar.so` ×3（同一份 32 位 ARM） | 16.46 MB ×3 | 6.57 MB ×3 |
+| `libfrpc.so` ×3 | 12.75 / 13.06 / 14.54 MB | 4.74 / 5.01 / 5.50 MB |
+| 合计 | **89.75 MB** | **34.97 MB** |
 
-| 层 | 处理 |
+做法：`build.sh` 由 `zip -0` 改 **`zip -9`**；排除 `lib/x86_64/libcpolar.so`
+（它是 32 位 ARM，x86_64 永远跑不了）。`arm64-v8a` / `armeabi-v7a` 两份
+必须保留——系统只解压 primary ABI 那一个目录。
+
+**为什么压了不会坏**：Manifest 一直声明 `android:extractNativeLibs="true"`，
+系统安装时会把压缩 so 正常解压到 `nativeLibraryDir`，运行时路径与可执行文件
+完全不变；不涉及把二进制写进 `filesDir`（targetSdk 29+ 禁止从数据目录执行）。
+回退：`UNIFIED_LIBS_STORE=1 bash build.sh` 恢复旧 stored 打法。
+x86_64 用户现在由「内核体检」明确提示导入对应架构客户端或只用 ChmlFrp 引擎。
+
+## ② chm 连接测试闪退（你贴的日志）
+
+```
+CalledFromWrongThreadException ... Expected: main Calling: chm-conn-test
+  TextView.setText → MainActivity.refreshLog → MainActivity.log
+  → MainActivity$210.run(Thread.java:1603)
+```
+
+根因：v4.0.3 的 `connectionTest()` 在子线程调 `log()`，而 `log()` 直接
+`refreshLog()` → `tvPill.setText()`。
+
+**从根上修**：`log()` 判断线程，非主线程把 UI 刷新 `h.post(...)`；
+`logOnce()` 自动免疫；三个 Activity 的 `toast()` 全部加同样保护。
+`FrpService.append()` 是纯文件追加，留子线程没问题。
+`CrashLog` 头部写死的 `v4.0.1` 改成读 `BuildInfo.VERSION`。
+
+## ③ 3D 启动界面统一 + 切换过渡
+
+原来三份 3D 代码（UnionSplash + 两个 SplashView）+ 两份一模一样的 `Fx3d`，
+时长还不一样（1800 / 2300ms）。现在收拢到 **`SplashStage`** 一个渲染核心：
+
+| 模式 | 画面 |
 | --- | --- |
-| 密度 | `mipmap-mdpi/hdpi/xhdpi/xxhdpi/xxxhdpi` 各 48/72/96/144/192 px，每档 4 张 PNG |
-| 形状 | 圆角方 `ic_launcher.png` + 圆形 `ic_launcher_round.png`，Manifest 加 `android:roundIcon` |
-| 自适应 | `mipmap-anydpi-v26` 两个 XML；前景只画图形、透明底、缩到 66% 安全区；背景独立纯渐变 |
-| 回退 | SDK 23–25 走静态 PNG；历史路径 `res/mipmap/ic_launcher.png` 保留 |
+| `MODE_UNION` | 双引擎交叠菱形 + 双层极光光环 |
+| `MODE_CHM` | 旋转二十面体线框（三层描边辉光） |
+| `MODE_CPO` | 三层同心菱形「隧道门」 |
 
-包名、签名密钥不变，versionCode 3→4，可直接覆盖安装。
-`aapt2 compile/link` 全过，`aapt dump badging` 可解析 icon / roundIcon，
-`apksigner verify` v1/v2/v3 全过。
+逐段插值的极光渐变光弧、入场淡入缩放、统一 **1500ms**、点一下跳过、
+淡出后 `GONE` 不再拦截点击、低端机降级。旧三个类改薄包装，两份 `Fx3d` 删除。
 
-## ② 令牌为什么会过期
+`enterConsole()` 原本硬切，现在禁掉系统转场，目标页由 `Transition.enter()`
+演 320ms 淡入 + 缩放 + 上移归位；点引擎卡片先给按压反馈。自动检查更新
+延迟同步从 2900ms 降到 1800ms。
 
-新增 `chm/TokenCare`，App 内「🔐 令牌为什么会过期」讲透五件事：
+## ④ 图标重设计（你说不够细腻）
 
-1. `access_token` 由 ChmlFrp 授权服务器签发，`expires_in` 是服务端给的，App 无权延长；
-2. 短有效期是 OAuth2 的安全设计（bearer 凭证泄露窗口要小，无状态 JWT 到期前难吊销）；
-3. 「半永久登录」其实是 `refresh_token` 静默续期，本 App 一直在做，不是令牌永生；
-4. 改密码 / 别处退出 / 服务端轮换 / 风控 / refresh_token 到期都会让续期失败（`invalid_grant`）；
-5. 「令牌过期但隧道还跑」是因为启动隧道用本机配置，拉取配置走 v2 API，两条路径不同。
+1536px 超采样：深空蓝玻璃圆盘（对角渐变 + 径向微光 + 极细网格）、
+**逐段插值的极光光弧**（青→蓝→紫）带三层高斯光晕、60 格渐变刻度环、
+**26 层内部渐变的玻璃菱形**（白描边 / 斜向高光 / 内阴影 / 顶点星芒）、
+带光晕的轨道光点。旧版是两个纯色椭圆环 + 平涂菱形。
 
-同时把「令牌过期 · 隧道不受影响」的 toast 改成**状态变化才提示一次**，
-状态页补上剩余时间、续期凭证、面板校验时间。
+兼容性四层不变：5 密度 ×4 PNG、方圆两套 + `android:roundIcon`、
+adaptive 前景缩到 66% 安全区、SDK 23–25 静态回退；包名 / 签名 /
+versionCode 递增，可直接覆盖安装。
 
-## ③ 图 3 / 图 4 的 UI 修复
+## ⑤ UI：图 54 弹窗「两层字」修复
 
-**图 3 版本历史弹窗**：子弹窗叠在列表上导致两层遮罩发黑 → 打开子项前先 `dismiss()`；
-「打开归档 Release」被三等分挤成两行 → 标签缩短 + `addButton` 统一 11sp/两行/48dp；
-19 个版本全做成按钮滚不到底 → 改为「最近 6 条 + 查看全部 20 条 + 归档 + HISTORY.md」；
-另加 `addWideButton()` 供长标签整行使用。
+玻璃卡片太透（alpha `0xD2`、内容区近全透明、dim `0.52`），控制台按钮文字
+透过卡片叠在正文上。v4.0.4 三档 alpha 提到 `0xE2 / 0xF4 / 0xFC`，
+内容区统一 `0xF6` 不透明底，dim 提到 `0.76 / 0.66`；玻璃感改由光斑层 +
+边缘描边 + 顶部高光承担。两套 `GlassDialog` 同步处理。
 
-**图 4 cpo 头部**：标题 22sp 未限制单行，被挤成「Cpolar 启动 / 器」→ 19sp +
-`setSingleLine(true)` + `ellipsize(END)`；标题顶到状态栏 → 两个控制台 `header()`
-顶部 padding 改为 `status_bar_height + 14/16dp`，渐变仍延伸、文字落安全区。
-写死的 v3.3.0 / v1.3.0 统一为 `BuildInfo.VERSION` 单一来源。
+## ⑥ 创意功能
 
-## ④ Cpolar 为什么没有 OAuth 登录 / 控制台差异
-
-新增 `cpo/BrowserLogin`，如实说明：官方没有开放第三方移动端 OAuth 授权页与回调 scheme，
-认证是「官网登录 → 验证页复制 authtoken → 粘贴到 cpolar.yml」。App 不伪造授权端点，
-不代管账号密码。补的是官方流程：
-
-- 「🌐 打开官网登录 / 验证页」一键拉起浏览器
-- 回来时 `onResume` 自动识别剪贴板（兼容整行 `cpolar authtoken xxxx`），弹一键导入
-- 「❓ 为何没有 OAuth」把差异讲清楚
-
-控制台差异分两类，写进 `FAQ.md`：**已补齐**（连接测试 / 内核体检 / 看运行日志 /
-打开公网地址 / 预检 / 自检 / 所有隧道 / 多账号 / 每日提醒 / 通知字段 / 守护 / 主题 /
-玻璃弹窗 / 隐藏后台）；**事实差异不伪造**（OAuth 登录、签到积分、多节点自选、
-`-u/-p` 参数、v2 API 拉配置、服务端在线状态）。
-
-## ⑤ Cpolar 内核问题的表现与优化
-
-新增 `KernelInspector`：读真实 ELF class / machine，结合 `SUPPORTED_ABIS` 与
-`SUPPORTED_32_BIT_ABIS` 给可执行判定。
-
-内置的是 2022 年官方 Linux ARM 客户端（ELF32 / 静态 Go / 约 16 MB），
-被复制进 3 个 ABI 目录只保证能解压到文件，不等于能执行：
-纯 64 位 ROM、x86 设备会 `Exec format error` / 进程立刻退出 / 守护反复重连；
-旧版还可能与当前服务端 TLS/协议不兼容；导入错架构旧版也不校验。
-
-优化 = 导入官方 ARMv8 64bit 客户端 + 导入后自动校验架构 + 「⬇ 官方下载页」入口
-+ 免责声明改为准确描述。App 不内置未经核验的第三方二进制、不代下载、不代登录。
-**一个 APK 不能承诺适配所有手机**，这件事在设备兼容报告里也如实写明。
-
-## ⑥ 连接测试 / 延迟 / 通知栏
-
-`NetProbe` 做 4 次 TCP 握手（min/avg/max/抖动/评级），`LatencyWorker` 20 秒一次后台定时、
-daemon 线程、只写 sp 缓存。通知字段 15→**16 项「连接延迟 · 评级」**：
-
-- 两个引擎通知展开区与紧凑档都新增「延迟」行
-- `NotifyFields.read()` 兼容旧版 15 位全量掩码，升级自动补第 16 位
-- 通知构建只读缓存，主线程零网络
-- 统一壳「📶 连接测试」一次测两个目标并刷新两侧通知；`SelfTest` 增加「峰值+延迟」组合
-
-如实说明：普通 App 无 root 不能发原始 ICMP，这里测的是 TCP connect 往返，
-**不是 ICMP PING**；延迟不代表服务端一定接受隧道。
+- **📈 延迟趋势**：`NetProbe` 保留最近 12 次采样，通知栏变成
+  `延迟 23 ms · 优 · ▂▃▅▃▂▇ · 抖动 18 ms`；统一壳可看双引擎波形。
+- **🩺 运行健康分**：延迟 40 + 抖动 20 + 内核 15 + ChmlFrp 登录 15 +
+  Cpolar authtoken 10 → 0~100 分 + 一句建议，一键复制诊断卡。纯本机缓存。
+- **📸 配置快照 / 回滚**：每次保存配置或 YAML 自动留一份，最多 5 份；
+  展示脱敏、回滚用原文，只存本机 SP。
 
 ## ⑦ 校验与边界
 
-- javac **649 classes** → d8 → aapt2 → zipalign → **v1/v2/v3 签名全过**
-- `aapt badging`：`net.lyu323.unified` · **v4.0.3 / versionCode 4** · minSdk 23 / targetSdk 35
-- 图标资源 22 个（5 密度 ×4 PNG + 2 adaptive XML），`aapt2` 编译链接全过
-- 静态断言全过；仓库 / 源码包 / 归档包令牌、密钥、二进制 0 命中
-- 权限仍 **7 项无新增**；`foregroundServiceType="specialUse"` 两个 Service 都声明
-- **没有真机**：完成本地编译、签名、静态断言，未做真机联网起隧道
-- Cpolar 官方没有公开 OAuth / refresh_token / 签到 / 积分接口，不伪造
+- javac **666 classes** → d8 → aapt2 → zipalign → **v1/v2/v3 签名全过**
+- `aapt badging`：`net.lyu323.unified` · **v4.0.4 / versionCode 5** · minSdk 23 / targetSdk 35
+- 图标资源 22 个；权限仍 **7 项无新增**；`extractNativeLibs="true"`
+- **没有真机**：完成本地全量编译、签名、静态断言，未做真机联网起隧道
+- 压缩 so 依赖系统按 `extractNativeLibs="true"` 解压，提供 stored 回退
+- x86_64 设备不再内置 Cpolar 内核，需自行导入对应架构客户端
+- 延迟是 TCP 握手往返，**不是 ICMP PING**；健康分只是排障参考
 
+## ⑧ 每轮都会同步 GitHub
+
+已固化流程：`main` 推送 → `v4.0.4` tag → 正式 Release（APK / 源码 / 说明）
+→ 归档 Release 追加资产 → 校验 `releases/latest` 与匿名可访问。以后不用再提醒。

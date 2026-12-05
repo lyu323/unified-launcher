@@ -37,7 +37,15 @@ public final class KernelInspector {
         i.custom = f == custom;
         i.path = f.getAbsolutePath();
         i.exists = f.exists();
-        if (!i.exists) { i.verdict = "内核缺失：请重装 APK 或导入自定义内核"; return i; }
+        if (!i.exists) {
+            String abi0 = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "未知";
+            // v4.0.4：x86_64 目录不再内置 32 位 ARM 内核（永远跑不起来，纯浪费体积），
+            // 这里要给「导入对应架构」而不是笼统的「内核缺失」。
+            i.verdict = !abi0.startsWith("arm")
+                    ? "✗ 本机 ABI（" + abi0 + "）未内置 Cpolar 内核：请到官网下载对应架构客户端并导入，或只用 ChmlFrp 引擎"
+                    : "内核缺失：请重装 APK 或导入自定义内核";
+            return i;
+        }
         i.size = f.length();
         i.executable = f.canExecute() || i.custom;
         try {

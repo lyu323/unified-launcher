@@ -1,4 +1,4 @@
-# 统一隧道启动器 · 可执行任务清单（v4.0.3）
+# 统一隧道启动器 · 可执行任务清单（v4.0.4）
 
 > 把两轮需求（7 条原始 + 4 条本轮）拆成可验收的任务。
 > 状态：✅ 已完成并交付 / ⚠️ 部分完成（有客观限制，见备注） / 📌 需你操作。
@@ -112,3 +112,31 @@
 | E4 | ⚠️ ICMP PING | 普通 App 无 root，延迟测的是 TCP 握手往返，不是 ICMP PING |
 | E5 | ⚠️ 未备案提示 | vivo 安装页「该应用存在未备案问题」是系统对侧载 APK 的通用提示，不影响签名与功能 |
 
+
+
+## F. 第二轮反馈（9 条）· v4.0.4
+
+| # | 任务 | 状态 | 验收 |
+| --- | --- | --- | --- |
+| F1 | 安装包太大，优化体积 | ✅ | 94.76 MB → 约 31 MB；`zip -9` + 排除 x86_64/libcpolar.so；提供 stored 回退开关 |
+| F2 | chm ping 延迟测试闪退 | ✅ | `log()` 线程亲和 + 三个 `toast()` 保护；CrashLog 版本不再写死 |
+| F3 | 3D 启动界面（统一 / 切换 chm·cpo） | ✅ | `SplashStage` 三模式收拢 3 份代码；`Transition` 切换动画 + 卡片按压反馈 |
+| F4 | 优化其他功能细节 | ✅ | 自动快照、x86_64 提示、删 2 份 Fx3d、统一壳底部版本号、检查更新延迟 |
+| F5 | 优化 UI | ✅ | 两套 GlassDialog 卡片/内容区/dim 上调，修图 54 文字重影 |
+| F6 | 图标不够美观细腻，重新设计 | ✅ | 1536px 极光光弧 + 刻度环 + 玻璃菱形；兼容四层不变 |
+| F7 | 加其他功能和创意功能 | ✅ | 延迟 sparkline / 运行健康分 / 配置快照回滚 |
+| F8 | 同步 GitHub（每轮必做，不用提醒） | ✅ | 已固化为流程：main + tag + 正式 Release + 归档 Release |
+| F9 | 崩溃日志分析 | ✅ | 定位到 `refreshLog()` 在子线程改 TextView，已从根修复 |
+
+## G. 第二轮校验清单
+
+| 项 | 期望 |
+| --- | --- |
+| 体积 | APK < 35 MB；lib 5 个文件且全部 deflate；`extractNativeLibs=true` |
+| 编译 | javac 全过 → d8 → aapt2 → zipalign → v1/v2/v3 签名 |
+| 线程 | `grep` 确认 `log()` / `toast()` 有主线程判断；无 `CalledFromWrongThreadException` 路径 |
+| 3D | `SplashStage` 存在；三个旧类为薄包装；两份 `Fx3d.java` 已删 |
+| 图标 | 22 个资源；`aapt dump badging` 解析 adaptive icon |
+| 弹窗 | 两套 GlassDialog 的 `bodyBase` / `glassAlpha` / `dimAmount` 均已上调 |
+| 创意 | `KEY_HISTORY` / `HealthScore` / `ConfigSnapshot` 在 dex 中 |
+| GitHub | `releases/latest = v4.0.4`；归档 Release 追加 3 资产 |

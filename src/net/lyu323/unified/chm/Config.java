@@ -60,6 +60,8 @@ public final class Config {
 
     /** 写配置，并同步一份到 current.conf（服务读它）。 */
     public static void write(Context c, String name, String text) throws Exception {
+        // v4.0.4：改配置前自动留快照，改坏了能一键回滚（只存本机）
+        net.lyu323.unified.ConfigSnapshot.save(c, "ChmlFrp", name, text);
         FileOutputStream os = new FileOutputStream(file(c, name));
         os.write(text.getBytes("UTF-8"));
         os.close();

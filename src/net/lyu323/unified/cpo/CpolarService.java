@@ -316,7 +316,8 @@ public class CpolarService extends Service {
         final File bin = binary(this);
         if (!bin.exists()) {
             e.fatal = true;
-            e.reason = "找不到 cpolar 客户端二进制，请在设置页导入内核";
+            e.reason = "本机 ABI 未内置 cpolar 客户端：请在设置页「导入自定义内核」"
+                    + "放入与设备架构匹配的官方客户端，或改用 ChmlFrp 引擎";
             append(this, "[启动] 中止：" + e.reason);
             return e;
         }
@@ -470,7 +471,7 @@ public class CpolarService extends Service {
 
     public static String binaryInfo(Context c) {
         File f = binary(c);
-        if (!f.exists()) return "未找到客户端二进制";
+        if (!f.exists()) return "本机 ABI 未内置内核 · 请导入自定义内核";
         boolean custom = f.getPath().contains("/bin/cpolar");
         return (custom ? "已导入自定义内核" : "内置官方 ARM 客户端 (2022)")
                 + "  ·  " + (f.length() / 1024 / 1024) + " MB";

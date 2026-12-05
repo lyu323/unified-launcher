@@ -51,7 +51,9 @@ public class GlassDialog extends Dialog implements DialogInterface {
         Window w = getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setDimAmount(Ui.DARK ? 0.68f : 0.52f);
+            // v4.0.4：图 54 里背景按钮文字透过卡片和正文叠在一起。
+            // 加深遮罩，玻璃感改由「光斑层 + 描边 + 顶部高光」承担，不靠透背景。
+            w.setDimAmount(Ui.DARK ? 0.76f : 0.66f);
             WindowManager.LayoutParams lp = w.getAttributes();
             lp.width = WindowManager.LayoutParams.MATCH_PARENT;
             lp.height = WindowManager.LayoutParams.MATCH_PARENT;
@@ -206,9 +208,10 @@ public class GlassDialog extends Dialog implements DialogInterface {
             sv.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
             LinearLayout body = new LinearLayout(c);
             body.setOrientation(LinearLayout.VERTICAL);
-            // 可读性底：玻璃很透时给内容区加一层极淡的底，保证文字对比度
-            body.setBackground(Ui.round(Ui.alpha(Ui.DARK ? 0xFF0E1622 : 0xFFFFFFFF,
-                    glassAlpha(c) >= 0xE0 ? 0x00 : 0x30), 14, c));
+            // v4.0.4：内容区必须是不透明底，否则控制台按钮文字会透过弹窗正文
+            // 形成「重影」。玻璃质感保留在卡片边缘与光斑层，不牺牲可读性。
+            int bodyBase = Ui.DARK ? 0xFF17263A : 0xFFF5F9FF;
+            body.setBackground(Ui.round(Ui.alpha(bodyBase, 0xF6), 14, c));
             int bp = Ui.dp(c, 4);
             body.setPadding(bp, bp, bp, bp);
             sv.addView(body, new ScrollView.LayoutParams(
@@ -318,7 +321,9 @@ public class GlassDialog extends Dialog implements DialogInterface {
         private int glassAlpha(Context ctx) {
             SharedPreferences p = ctx.getSharedPreferences("cpolar", Context.MODE_PRIVATE);
             int lvl = p.getInt("glassLevel", 1);   // 0 通透 / 1 标准 / 2 厚实
-            return lvl == 0 ? 0xB4 : lvl == 2 ? 0xEE : 0xD2;
+            // v4.0.4 整体上调：0xB4/D2/EE -> E2/F4/FC，避免背景内容透字；
+            // 仍保留三档差异，爱玻璃感的用户可以手动调回「通透」。
+            return lvl == 0 ? 0xE2 : lvl == 2 ? 0xFC : 0xF4;
         }
 
         private GradientDrawable cardBg(Context ctx) {

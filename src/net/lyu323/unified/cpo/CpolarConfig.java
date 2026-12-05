@@ -131,6 +131,8 @@ public final class CpolarConfig {
     public static int count(String text) { return parse(text).size(); }
 
     public static void write(Context c, String text) throws Exception {
+        // v4.0.4：改 YAML 前自动留快照（只存本机）
+        net.lyu323.unified.ConfigSnapshot.save(c, "Cpolar", "cpolar.yml", text);
         FileOutputStream os = new FileOutputStream(file(c));
         os.write(text.getBytes("UTF-8"));
         os.close();

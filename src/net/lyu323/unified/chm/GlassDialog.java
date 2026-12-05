@@ -207,8 +207,9 @@ public class GlassDialog extends Dialog implements DialogInterface {
             LinearLayout body = new LinearLayout(c);
             body.setOrientation(LinearLayout.VERTICAL);
             // 可读性底：玻璃很透时给内容区加一层极淡的底，保证文字对比度
-            body.setBackground(Ui.round(Ui.alpha(Ui.DARK ? 0xFF0E1622 : 0xFFFFFFFF,
-                    glassAlpha(c) >= 0xE0 ? 0x5A : 0x78), 14, c));
+            // v4.0.4：内容区不透明底，杜绝背景文字重影
+            int bodyBase = Ui.DARK ? 0xFF17263A : 0xFFF5F9FF;
+            body.setBackground(Ui.round(Ui.alpha(bodyBase, 0xF6), 14, c));
             int bp = Ui.dp(c, 4);
             body.setPadding(bp, bp, bp, bp);
             sv.addView(body, new ScrollView.LayoutParams(
@@ -318,7 +319,7 @@ public class GlassDialog extends Dialog implements DialogInterface {
         private int glassAlpha(Context ctx) {
             SharedPreferences p = ctx.getSharedPreferences("chmlfrp", Context.MODE_PRIVATE);
             int lvl = p.getInt("glassLevel", 1);   // 0 通透 / 1 标准 / 2 厚实
-            return lvl == 0 ? 0xB4 : lvl == 2 ? 0xEE : 0xD2;
+            return lvl == 0 ? 0xE2 : lvl == 2 ? 0xFC : 0xF4;
         }
 
         private GradientDrawable cardBg(Context ctx) {

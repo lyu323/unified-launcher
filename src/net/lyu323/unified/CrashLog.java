@@ -114,7 +114,7 @@ public final class CrashLog {
         e.printStackTrace(new PrintWriter(sw));
         StringBuilder b = new StringBuilder();
         b.append("===== ").append(stamp()).append(" ").append(tag).append(" =====\n");
-        b.append("version   v4.0.1 · net.lyu323.unified\n");
+        b.append("version   v" + BuildInfo.VERSION + " · net.lyu323.unified\n");
         b.append("device    ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
          .append(" · Android ").append(Build.VERSION.RELEASE)
          .append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n");

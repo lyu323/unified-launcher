@@ -106,9 +106,10 @@ public class MainActivity extends Activity {
         handleNotifyIntent(getIntent());
         if (!Disclaimer.agreed(this)) showDisclaimer(true);
         attachSplash();
+        net.lyu323.unified.Transition.enter(this);   // v4.0.4 切换过渡
         h.postDelayed(new Runnable() {
             @Override public void run() { autoCheckUpdate(); }
-        }, sp.getBoolean("splashEnabled", true) ? 2900L : 1400L);
+        }, sp.getBoolean("splashEnabled", true) ? 1800L : 1200L);
         h.post(ticker);
         refreshAll();
     }
@@ -2106,7 +2107,14 @@ public class MainActivity extends Activity {
         copy(b.toString());
     }
 
-    private void toast(String s) {
+    private void toast(final String s) {
+        // v4.0.4：任何线程都能安全调用
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            h.post(new Runnable() {
+                @Override public void run() { toast(s); }
+            });
+            return;
+        }
         String t = s == null ? "" : s;
         if (t.length() > 42) t = t.substring(0, 42) + "…";
         Toast to = Toast.makeText(this, t, Toast.LENGTH_SHORT);

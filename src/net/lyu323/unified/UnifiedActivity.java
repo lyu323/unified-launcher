@@ -195,6 +195,15 @@ public class UnifiedActivity extends Activity {
         q.addView(btn("📶  连接测试 · 延迟 / 抖动评级", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { connectionTest(); }
         }));
+        q.addView(btn("📈  延迟趋势 / 迷你波形", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { latencyTrend(); }
+        }));
+        q.addView(btn("🩺  运行健康分（0~100 一键诊断）", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { healthScore(); }
+        }));
+        q.addView(btn("📸  配置快照 / 一键回滚", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { snapshots(); }
+        }));
         q.addView(btn("🔐  令牌为什么会过期 · 状态", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { tokenExplain(); }
         }));
@@ -227,7 +236,8 @@ public class UnifiedActivity extends Activity {
         }));
         root.addView(q, lp(0, 10));
 
-        root.addView(text("v4.0.1 · net.lyu323.unified · 非官方第三方启动器 · 不提供任何服务器",
+        root.addView(text("v" + BuildInfo.VERSION + " · net.lyu323.unified"
+                + " · 非官方第三方启动器 · 不提供任何服务器",
                 11, 0xFF5D7188, false), lp(0, 20));
     }
 
@@ -265,7 +275,11 @@ public class UnifiedActivity extends Activity {
         LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, dp(44), 1.5f);
         row.addView(btn(chm ? "进入 ChmlFrp 控制台" : "进入 Cpolar 控制台", 0,
                 new View.OnClickListener() {
-                    @Override public void onClick(View v) { enterConsole(chm); }
+                    @Override public void onClick(View v) {
+                        Transition.press(v, new Runnable() {
+                            @Override public void run() { enterConsole(chm); }
+                        });
+                    }
                 }), a);
         LinearLayout.LayoutParams bb = new LinearLayout.LayoutParams(0, dp(44), 1f);
         View b1 = btn("▶ 启动", 1, new View.OnClickListener() {
@@ -377,6 +391,8 @@ public class UnifiedActivity extends Activity {
             startActivity(new Intent(this, chm
                     ? net.lyu323.unified.chm.MainActivity.class
                     : net.lyu323.unified.cpo.MainActivity.class));
+            // v4.0.4：禁掉系统硬切，由目标页 Transition.enter() 演淡入+缩放
+            Transition.noSystem(this);
         } catch (Throwable t) {
             CrashLog.record(this, "enterConsole", t);
             toast("打开控制台失败：" + t.getMessage());
@@ -622,6 +638,114 @@ public class UnifiedActivity extends Activity {
         });
         s.addButton("本版说明", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { open(VersionHistory.urlFor(i)); }
+        });
+        s.addButton("关闭", 2, null);
+        s.show();
+    }
+
+    /** v4.0.4：延迟趋势（Unicode 迷你波形），读本机缓存，不联网。 */
+    private void latencyTrend() {
+        try {
+            SharedPreferences a = getSharedPreferences("chmlfrp", Context.MODE_PRIVATE);
+            SharedPreferences b = getSharedPreferences("cpolar", Context.MODE_PRIVATE);
+            String ha = a.getString(NetProbe.KEY_HISTORY, "");
+            String hb = b.getString(NetProbe.KEY_HISTORY, "");
+            StringBuilder r = new StringBuilder("📈 延迟趋势 · 最近 12 次后台采样\n\n");
+            r.append("ChmlFrp  ").append(NetProbe.sparkline(ha)).append('\n')
+             .append("  当前 ").append(a.getString(NetProbe.KEY_TEXT, "未检测")).append("\n\n");
+            r.append("Cpolar   ").append(NetProbe.sparkline(hb)).append('\n')
+             .append("  当前 ").append(b.getString(NetProbe.KEY_TEXT, "未检测")).append("\n\n");
+            r.append("波形 ▁▂▃▄▅▆▇█ 按「相对区间」归一化：最低=▁，最高=█。\n")
+             .append("每 20 秒采样一次（隧道运行时），数据只存本机，卸载即清除。\n")
+             .append("测的是 TCP connect 往返，非 ICMP PING；只反映链路，不代表服务端接受隧道。");
+            final String text = r.toString();
+            Sheet s = sheet("📈 延迟趋势", "本机缓存 · 零联网");
+            ScrollView scr = new ScrollView(this);
+            scr.addView(mono(text, 12, 0xFFC6D6E8));
+            s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(210)));
+            s.addButton("复制", 0, new View.OnClickListener() {
+                @Override public void onClick(View v) { copy("统一隧道 延迟趋势", text); }
+            });
+            s.addButton("关闭", 2, null);
+            s.show();
+        } catch (Throwable t) { CrashLog.record(this, "latencyTrend", t); toast("打开失败"); }
+    }
+
+    /** v4.0.4：运行健康分，把散落各页的状态汇总成一张可复制的诊断卡。 */
+    private void healthScore() {
+        try {
+            final HealthScore.Report r = HealthScore.evaluate(this);
+            Sheet s = sheet("🩺 运行健康分", r.score + " / 100 · " + r.grade);
+            ScrollView scr = new ScrollView(this);
+            scr.addView(mono(r.text(), 11, 0xFFC6D6E8));
+            s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(320)));
+            s.addButton("复制诊断卡", 0, new View.OnClickListener() {
+                @Override public void onClick(View v) { copy("统一隧道 健康分", r.text()); }
+            });
+            s.addButton("关闭", 2, null);
+            s.show();
+        } catch (Throwable t) { CrashLog.record(this, "healthScore", t); toast("评分失败"); }
+    }
+
+    /** v4.0.4：配置快照列表 / 查看脱敏内容 / 一键回滚 / 删除。 */
+    private void snapshots() {
+        try {
+            final java.util.List<ConfigSnapshot.Item> list = ConfigSnapshot.list(this);
+            Sheet s = sheet("📸 配置快照", list.size() + " 份 · 最多 5 份 · 只存本机");
+            if (list.isEmpty()) {
+                s.box.addView(mono("还没有快照。\n\n每次在控制台保存配置 / YAML 时会自动留一份，"
+                        + "改坏了可以一键回到上一个能跑的状态。", 12, 0xFF9AB4CC), lp(0, 6));
+            } else {
+                for (int i = 0; i < list.size(); i++) {
+                    final ConfigSnapshot.Item it = list.get(i);
+                    s.box.addView(btn(it.time + "  ·  " + it.engine + "  ·  " + it.label
+                                    + "  (" + it.content.length() + " 字符)", 1,
+                            new View.OnClickListener() {
+                                @Override public void onClick(View v) { snapshotDetail(it); }
+                            }));
+                }
+            }
+            s.addButton("手动存一份", 0, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    String chm = "";
+                    String cpo = "";
+                    try { chm = net.lyu323.unified.chm.Config.readCurrent(UnifiedActivity.this); }
+                    catch (Throwable ignored) {}
+                    try { cpo = net.lyu323.unified.cpo.CpolarConfig.read(UnifiedActivity.this); }
+                    catch (Throwable ignored) {}
+                    ConfigSnapshot.save(UnifiedActivity.this, "ChmlFrp", "手动快照", chm);
+                    if (cpo.length() > 0)
+                        ConfigSnapshot.save(UnifiedActivity.this, "Cpolar", "手动快照", cpo);
+                    toast("已保存快照");
+                }
+            });
+            s.addButton("关闭", 2, null);
+            s.show();
+        } catch (Throwable t) { CrashLog.record(this, "snapshots", t); toast("打开失败"); }
+    }
+
+    private void snapshotDetail(final ConfigSnapshot.Item it) {
+        Sheet s = sheet("📸 " + it.engine + " · " + it.time, it.label + " · 内容已脱敏展示");
+        ScrollView scr = new ScrollView(this);
+        scr.addView(mono(ConfigSnapshot.redact(it.content), 11, 0xFFC6D6E8));
+        s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(240)));
+        s.addButton("回滚到这份", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    if ("Cpolar".equals(it.engine))
+                        net.lyu323.unified.cpo.CpolarConfig.write(UnifiedActivity.this, it.content);
+                    else
+                        net.lyu323.unified.chm.Config.write(UnifiedActivity.this,
+                                "restored.conf", it.content);
+                    toast("已回滚，请进对应控制台确认");
+                } catch (Throwable t) { toast("回滚失败：" + t.getMessage()); }
+            }
+        });
+        s.addButton("删除", 2, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ConfigSnapshot.delete(UnifiedActivity.this, it.id);
+                toast("已删除");
+            }
         });
         s.addButton("关闭", 2, null);
         s.show();
@@ -1342,7 +1466,16 @@ public class UnifiedActivity extends Activity {
             toast("已复制（已脱敏）");
         } catch (Throwable t) { toast("复制失败"); }
     }
-    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+    /** v4.0.4：任何线程都能安全调用（Toast 必须主线程）。 */
+    private void toast(final String s) {
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            h.post(new Runnable() {
+                @Override public void run() { toast(s); }
+            });
+            return;
+        }
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
     private String timeAgo(long t) {
         long d = (System.currentTimeMillis() - t) / 1000;
         if (d < 60) return "刚刚";

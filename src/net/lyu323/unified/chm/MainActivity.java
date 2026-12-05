@@ -147,9 +147,10 @@ public class MainActivity extends Activity {
         Privacy.applyRecents(this);
         if (!Disclaimer.agreed(this)) showDisclaimer(true);
         attachSplash();
+        net.lyu323.unified.Transition.enter(this);   // v4.0.4 切换过渡
         h.postDelayed(new Runnable() {
             @Override public void run() { autoCheckUpdate(); }
-        }, sp.getBoolean("splashEnabled", true) ? 2900L : 1400L);
+        }, sp.getBoolean("splashEnabled", true) ? 1800L : 1200L);
     }
 
     /** 通知栏动作「看日志 / 隧道列表」拉起对应页面。 */
@@ -3935,9 +3936,20 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * v4.0.4 崩溃修复：写日志可以在任意线程，但刷新 TextView 必须在主线程。
+     * 之前 chm-conn-test 子线程调 log() -> refreshLog() -> tvPill.setText()，
+     * 抛 CalledFromWrongThreadException。这里从根上做线程亲和，所有调用点免疫。
+     */
     private void log(String s) {
-        FrpService.append(this, s);
-        refreshLog();
+        FrpService.append(this, s);          // 纯文件追加，线程安全
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            refreshLog();
+        } else {
+            h.post(new Runnable() {
+                @Override public void run() { refreshLog(); }
+            });
+        }
     }
 
     /** 同类错误 60 秒内只记一次，避免「无效的登录状态」连刷 4 行。 */
@@ -5187,7 +5199,14 @@ public class MainActivity extends Activity {
                 .setNegativeButton("关闭", null).show();
     }
 
-    private void toast(String s) {
+    private void toast(final String s) {
+        // v4.0.4：任何线程都能安全调用
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            h.post(new Runnable() {
+                @Override public void run() { toast(s); }
+            });
+            return;
+        }
         String t = s == null ? "" : s;
         if (t.length() > 42) t = t.substring(0, 42) + "…";
         Toast to = Toast.makeText(this, t, Toast.LENGTH_SHORT);

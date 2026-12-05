@@ -23,6 +23,10 @@ public final class NetProbe {
     public static final String KEY_TEXT = "latencyCache";
     public static final String KEY_MS = "latencyMs";
     public static final String KEY_AT = "latencyAt";
+    /** v4.0.4：最近 12 次成功采样的 avg（逗号分隔），供 sparkline / 抖动 / 健康分用。 */
+    public static final String KEY_HISTORY = "latencyHistory";
+    public static final int HISTORY_MAX = 12;
+    private static final String BARS = "▁▂▃▄▅▆▇█";
 
     public static final class Result {
         public boolean ok;
@@ -31,11 +35,17 @@ public final class NetProbe {
         public long min, avg, max, jitter;   // ms
         public String grade = "未检测";
         public String error = "";
+        /** v4.0.4：save() 回填，report() 用它画趋势。 */
+        public String lastHistory = "";
 
-        /** 给通知栏的一行短文本。 */
-        public String shortText() {
+        /** 给通知栏的一行短文本（v4.0.4 带历史 sparkline，调用方可传入缓存串）。 */
+        public String shortText() { return shortText(""); }
+
+        public String shortText(String history) {
             if (!ok || success == 0) return "延迟  — · 未检测/不可达";
+            String spark = sparkline(history);
             return "延迟  " + avg + " ms · " + grade
+                    + (spark.length() > 0 ? " · " + spark : "")
                     + (jitter > 0 ? " · 抖动 " + jitter + " ms" : "");
         }
 
@@ -56,10 +66,60 @@ public final class NetProbe {
             b.append("最大      ").append(max).append(" ms\n");
             b.append("抖动      ").append(jitter).append(" ms（max − min）\n");
             b.append("评级      ").append(grade).append('\n');
+            String spark = sparkline(lastHistory);
+            if (spark.length() > 0)
+                b.append("趋势      ").append(spark)
+                 .append("（最近 ").append(countOf(lastHistory)).append(" 次采样）\n");
             b.append("\n评级口径：优 <200 ms · 良 <500 ms · 一般 <1500 ms · 偏差 ≥1500 ms。\n");
             b.append("延迟只代表链路快慢，不代表服务端一定接受隧道。");
             return b.toString();
         }
+    }
+
+    /** 最近 N 次采样 → Unicode 迷你趋势图。数据不足返回空串。 */
+    public static String sparkline(String history) {
+        if (history == null || history.length() == 0) return "";
+        String[] a = history.split(",");
+        if (a.length < 2) return "";
+        long[] v = new long[a.length];
+        long lo = Long.MAX_VALUE, hi = Long.MIN_VALUE;
+        int n = 0;
+        for (String x : a) {
+            try { v[n] = Long.parseLong(x.trim()); } catch (Exception e) { continue; }
+            if (v[n] < lo) lo = v[n];
+            if (v[n] > hi) hi = v[n];
+            n++;
+        }
+        if (n < 2) return "";
+        long span = hi - lo;
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            int idx = span <= 0 ? 3 : (int) ((v[i] - lo) * 7L / span);
+            b.append(BARS.charAt(Math.max(0, Math.min(7, idx))));
+        }
+        return b.toString();
+    }
+
+    /** 历史采样极差（ms）；样本不足返回 -1。 */
+    public static int jitterOf(String history) {
+        if (history == null || history.length() == 0) return -1;
+        String[] a = history.split(",");
+        long lo = Long.MAX_VALUE, hi = Long.MIN_VALUE;
+        int n = 0;
+        for (String x : a) {
+            try {
+                long v = Long.parseLong(x.trim());
+                if (v < lo) lo = v;
+                if (v > hi) hi = v;
+                n++;
+            } catch (Exception ignored) {}
+        }
+        return n < 3 ? -1 : (int) (hi - lo);
+    }
+
+    public static int countOf(String history) {
+        if (history == null || history.length() == 0) return 0;
+        return history.split(",").length;
     }
 
     public static String grade(long ms) {
@@ -117,10 +177,25 @@ public final class NetProbe {
     public static void save(Context c, String spName, Result r) {
         try {
             SharedPreferences p = c.getSharedPreferences(spName, Context.MODE_PRIVATE);
+            String hist = p.getString(KEY_HISTORY, "");
+            if (r.ok && r.success > 0) {
+                String[] arr = hist.length() > 0 ? hist.split(",") : new String[0];
+                StringBuilder b = new StringBuilder();
+                int from = Math.max(0, arr.length - (HISTORY_MAX - 1));
+                for (int i = from; i < arr.length; i++) {
+                    if (b.length() > 0) b.append(',');
+                    b.append(arr[i]);
+                }
+                if (b.length() > 0) b.append(',');
+                b.append(r.avg);
+                hist = b.toString();
+            }
+            r.lastHistory = hist;
             p.edit()
-             .putString(KEY_TEXT, r.shortText())
+             .putString(KEY_TEXT, r.shortText(hist))
              .putLong(KEY_MS, r.ok ? r.avg : -1L)
              .putLong(KEY_AT, System.currentTimeMillis())
+             .putString(KEY_HISTORY, hist)
              .commit();
         } catch (Throwable ignored) {}
     }

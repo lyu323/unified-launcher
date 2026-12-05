@@ -68,7 +68,7 @@ public final class ConflictAudit {
         // 静态类重复检查（同名类在不同包是允许的，但记录下来便于核对）
         b.append('\n').append("同名类（不同包，合法）\n")
          .append("  Traffic / Units / Theme / Ui / NotifyFields / Privacy / Config / Diagnose\n")
-         .append("  ApkDownloader / ApkProvider / QqHelper / GlassDialog / Fx3d / SplashView\n")
+         .append("  ApkDownloader / ApkProvider / QqHelper / GlassDialog / SplashStage\n")
          .append("  各自持有独立静态状态，不共享单例。\n");
 
         b.append('\n').append("系统      Android ").append(Build.VERSION.RELEASE)
