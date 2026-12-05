@@ -1,0 +1,761 @@
+package net.lyu323.unified.cpo;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.graphics.drawable.Icon;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Cpolar 启动器前台服务 · v1.4.0
+ *
+ * 沿用历史工程里验证过的做法：把官方客户端打包成 lib/<abi>/libcpolar.so，
+ * 由系统解压到 nativeLibraryDir，再用 ProcessBuilder 直接执行
+ * （Android 10+ 禁止从 filesDir 执行二进制，放 nativeLibraryDir 才能跑）。
+ *
+ * 启动命令（官方文档）：
+ *   cpolar start-all -config=<cpolar.yml> -log=stdout [-dashboard=on]
+ * 一个进程带多条隧道；不用 -daemon=on，否则进程脱离控制无法停止。
+ *
+ * v1.4.0 从 ChmlFrp 版对齐过来的能力：
+ *  ① 守护自动重连：单循环 + 代次 epoch + 可配上限（0/3/5/10）+ 不可重连错误判定，
+ *     修掉「进程退出后不重连」以及「网络恢复 → 重复拉起 → SIGTERM(143) 自杀循环」；
+ *  ② 网络恢复广播 8 秒去抖，仅当 proc==null 且未在运行/启动时才重连；
+ *  ③ 通知栏 15 字段多选、三档密度、5 组动作组合、每 3 秒刷新实时速度；
+ *  ④ 事件通知渠道（掉线 / 重连成功 / 网络恢复）；
+ *  ⑤ 日志折叠重复行、正常收尾不再误报异常。
+ */
+public class CpolarService extends Service {
+
+    public static final String ACTION_START = "net.lyu323.unified.cpo.SVC_START";
+    public static final String ACTION_STOP = "net.lyu323.unified.cpo.SVC_STOP";
+    public static final String ACTION_RESTART = "net.lyu323.unified.cpo.SVC_RESTART";
+    public static final String ACTION_REFRESH = "net.lyu323.unified.cpo.SVC_REFRESH";
+    public static final String EXTRA_FORCE_RESTART = "forceRestart";
+
+    public static final String CH_MAIN = "cpolar";
+    public static final String CH_EVENT = "cpolar_event";
+    public static final int NOTIFY_ID = 11;
+    public static final int EVENT_ID = 12;
+
+    public static final int DEFAULT_MAX_RESTART = 5;
+
+    private static volatile boolean running = false;
+    private static volatile boolean starting = false;
+    private static volatile boolean waiting = false;
+    private static volatile boolean userStopped = false;
+    private static volatile boolean wantTunnel = false;
+    private static volatile Process proc = null;
+    private static volatile long startAt = 0L;
+    private static volatile long epoch = 0L;
+    private static volatile long lastNetReconnectAt = 0L;
+    private static volatile Thread guardThread = null;
+    private static volatile String lastFatal = "";
+    private static int restartAttempt = 0;
+
+    private Thread readerThread, pollThread, notifierThread;
+    private volatile boolean polling = false;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private BroadcastReceiver netReceiver;
+
+    // 日志折叠重复行（与 ChmlFrp 版一致：连续相同行只写一次 + ×N）
+    private static String lastLogLine = "";
+    private static int lastLogCount = 0;
+
+    public static boolean isRunning() { return running; }
+    public static long startAt() { return startAt; }
+    public static boolean isStarting() { return starting; }
+    public static boolean isWaiting() { return waiting; }
+    public static String lastFatal() { return lastFatal; }
+    public static int restartAttempt() { return restartAttempt; }
+
+    public static String stateLabel() {
+        if (running) return "● 运行中";
+        if (starting) return "◌ 正在启动";
+        if (waiting) return "◌ 等待重连";
+        return "○ 未运行";
+    }
+
+    public static String guardLabel(Context c) {
+        SharedPreferences p = prefs(c);
+        boolean on = p.getBoolean("watchdog", true);
+        int max = p.getInt("maxRestart", DEFAULT_MAX_RESTART);
+        return on ? "开启 · 上限 " + max + " 次" : "关闭";
+    }
+
+    static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("cpolar", Context.MODE_PRIVATE);
+    }
+
+    private SharedPreferences sp() { return prefs(this); }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        Ui.apply(Theme.resolve(this, sp().getInt("themeId", 0)));
+        createChannels();
+        startForeground(NOTIFY_ID, buildNotification());
+        netReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                if (!ConnectivityManager.CONNECTIVITY_ACTION.equals(i.getAction())) return;
+                if (!sp().getBoolean("watchdog", true) || !wantTunnel || userStopped
+                        || running || starting || waiting || proc != null) return;
+                long now = System.currentTimeMillis();
+                if (now - lastNetReconnectAt < 8000L) return;   // 8 秒去抖
+                try {
+                    ConnectivityManager cm = (ConnectivityManager)
+                            c.getSystemService(Context.CONNECTIVITY_SERVICE);
+                    NetworkInfo n = cm.getActiveNetworkInfo();
+                    if (n == null || !n.isConnected()) return;
+                } catch (Exception ignored) { return; }
+                lastNetReconnectAt = now;
+                append(c, "[守护] 网络已恢复，请求重新连接");
+                postEvent("网络已恢复", "正在重新连接 Cpolar 节点…");
+                Intent s = new Intent(c, CpolarService.class).setAction(ACTION_START);
+                try {
+                    if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(s);
+                    else c.startService(s);
+                } catch (Exception e) { append(c, "[守护] 重连失败：" + e); }
+            }
+        };
+        try {
+            registerReceiver(netReceiver,
+                    new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
+        } catch (Exception ignored) {}
+    }
+
+    @Override public void onDestroy() {
+        if (netReceiver != null) {
+            try { unregisterReceiver(netReceiver); } catch (Exception ignored) {}
+        }
+        stopTunnel();
+        super.onDestroy();
+    }
+
+    @Override public int onStartCommand(Intent i, int flags, int startId) {
+        String a = i == null ? "" : i.getAction();
+        if (ACTION_STOP.equals(a)) {
+            epoch++;
+            userStopped = true;
+            wantTunnel = false;
+            stopTunnel();
+            Traffic.finish(this);
+            refreshNotify();
+            return START_NOT_STICKY;
+        }
+        if (ACTION_REFRESH.equals(a)) {
+            refreshNotify();
+            return START_NOT_STICKY;
+        }
+        if (ACTION_RESTART.equals(a)
+                || (i != null && i.getBooleanExtra(EXTRA_FORCE_RESTART, false))) {
+            // 先让旧代次失效，避免旧 reader 收尾时把新进程引用清掉
+            if (running || waiting || starting) {
+                epoch++;
+                stopTunnel();
+                append(this, "[启动器] 通知栏请求重启，已先停止旧进程");
+            }
+        }
+        guardStart();
+        return START_NOT_STICKY;
+    }
+
+    // ------------------------------------------------------------ 守护
+
+    private void guardStart() {
+        epoch++;
+        userStopped = false;
+        wantTunnel = true;
+        lastFatal = "";
+        restartAttempt = 0;
+        if (running || starting) {
+            append(this, "[启动器] " + (starting ? "正在启动中" : "已在运行中")
+                    + "，忽略重复启动请求");
+            return;
+        }
+        starting = true;
+        final Thread prev = guardThread;
+        if (prev != null && prev.isAlive()) prev.interrupt();
+        final long my = epoch;
+        guardThread = new Thread(new Runnable() {
+            @Override public void run() { guardLoop(my, prev); }
+        }, "cpolar-guard");
+        guardThread.setDaemon(true);
+        guardThread.start();
+        startNotifier(my);
+    }
+
+    private void guardLoop(final long my, Thread prev) {
+        if (prev != null && prev != Thread.currentThread() && prev.isAlive()) {
+            for (int k = 0; k < 10 && prev.isAlive(); k++) {
+                try { Thread.sleep(100); } catch (Exception ignored) { break; }
+            }
+        }
+        int max = sp().getInt("maxRestart", DEFAULT_MAX_RESTART);
+        try {
+            while (alive(my)) {
+                Exit e = runOnce(my);
+                if (!alive(my)) break;
+                if (e.fatal) {
+                    lastFatal = e.reason;
+                    append(this, "[守护] 判定为不可重连错误，已停止：" + e.reason);
+                    append(this, "[诊断] " + Diagnose.reason(e.output));
+                    wantTunnel = false;
+                    postEvent("启动已中止", e.reason);
+                    break;
+                }
+                if (max <= 0 || restartAttempt >= max) {
+                    append(this, "[守护] 已达重连上限 " + max + " 次，停止自动重试");
+                    wantTunnel = false;
+                    break;
+                }
+                restartAttempt++;
+                long delay = 2000L + Math.min(restartAttempt, 5) * 1500L;
+                append(this, "[守护] " + (delay / 1000) + " 秒后第 "
+                        + restartAttempt + " / " + max + " 次重连…");
+                waiting = true;
+                if (!sleepInterruptible(delay, my)) break;
+                waiting = false;
+                append(this, "[守护] 第 " + restartAttempt + " 次自动重连…");
+            }
+        } finally {
+            waiting = false;
+            if (my == epoch) {
+                starting = false;
+                Traffic.finish(this);
+                running = false;
+                proc = null;
+                startAt = 0;
+                refreshNotify();
+            }
+        }
+    }
+
+    private boolean alive(long my) {
+        return my == epoch && !userStopped && wantTunnel;
+    }
+
+    private boolean sleepInterruptible(long ms, long my) {
+        long end = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < end) {
+            if (!alive(my)) return false;
+            try { Thread.sleep(200); } catch (Exception ignored) { return false; }
+        }
+        return alive(my);
+    }
+
+    private static final class Exit {
+        boolean fatal;
+        String reason = "";
+        String output = "";
+        int code;
+    }
+
+    /** 跑一次 cpolar 客户端，收集输出并判断错误类型。 */
+    private Exit runOnce(final long my) {
+        final Exit e = new Exit();
+        final StringBuilder all = new StringBuilder();
+        final CountDownLatch done = new CountDownLatch(1);
+        final Process[] mine = new Process[1];
+
+        String yml = CpolarConfig.read(this);
+        String err = CpolarConfig.validate(yml);
+        if (err.length() > 0) {
+            String token = sp().getString("token", "").trim();
+            List<CpolarTunnel> list = CpolarConfig.deserialize(sp().getString("tunnels", ""));
+            if (token.length() == 0 || list.isEmpty()) {
+                e.fatal = true;
+                e.reason = "配置不完整：" + err + "（请填写 Token 并添加隧道）";
+                append(this, "[启动] 中止：" + e.reason);
+                return e;
+            }
+            yml = CpolarConfig.build(token, list);
+            try { CpolarConfig.write(this, yml); } catch (Exception ignored) {}
+        }
+        final File bin = binary(this);
+        if (!bin.exists()) {
+            e.fatal = true;
+            e.reason = "找不到 cpolar 客户端二进制，请在设置页导入内核";
+            append(this, "[启动] 中止：" + e.reason);
+            return e;
+        }
+        try { bin.setExecutable(true, false); } catch (Exception ignored) {}
+
+        final File cfg = CpolarConfig.file(this);
+        final List<String> cmd = new ArrayList<String>();
+        cmd.add(bin.getAbsolutePath());
+        cmd.add("start-all");
+        cmd.add("-config=" + cfg.getAbsolutePath());
+        cmd.add("-log=stdout");
+        if (sp().getBoolean("webui", true)) cmd.add("-dashboard=on");
+
+        try {
+            ProcessBuilder pb = new ProcessBuilder(cmd);
+            pb.directory(getFilesDir());
+            pb.redirectErrorStream(true);
+            pb.environment().put("HOME", getFilesDir().getAbsolutePath());
+            pb.environment().put("TMPDIR", getCacheDir().getAbsolutePath());
+            pb.environment().put("SSL_CERT_DIR", "/system/etc/security/cacerts");
+            pb.environment().put("SSL_CERT_FILE", "/system/etc/security/cacerts");
+            pb.environment().put("CPOLAR_CHILD", "1");
+            mine[0] = pb.start();
+            proc = mine[0];
+            running = true;
+            startAt = System.currentTimeMillis();
+            sp().edit().putBoolean("running", true).putLong("startAt", startAt)
+                    .putString("exit", "").commit();
+            append(this, "[启动] " + CpolarConfig.count(yml) + " 条隧道 · 命令 "
+                    + cmd.toString().replace(sp().getString("token", ""), "[TOKEN]"));
+            append(this, "[启动] 内核：" + binaryInfo(this));
+            refreshNotify();
+            Traffic.begin(this);
+        } catch (Exception ex) {
+            e.fatal = true;
+            e.reason = "进程启动失败：" + ex.getMessage();
+            append(this, "[启动] 失败：" + ex);
+            return e;
+        }
+
+        final Process p = mine[0];
+        readerThread = new Thread(new Runnable() {
+            @Override public void run() {
+                BufferedReader br = null;
+                try {
+                    br = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        if (all.length() < 20000) all.append(line).append('\n');
+                        append(CpolarService.this, line);
+                        CpolarUrls.U u = CpolarUrls.parseForwarding(line);
+                        if (u != null) {
+                            List<CpolarUrls.U> l = CpolarUrls.deserialize(sp().getString("urls", ""));
+                            l.add(u);
+                            saveUrls(CpolarUrls.merge(l, new ArrayList<CpolarUrls.U>()));
+                            refreshNotify();
+                        }
+                    }
+                } catch (Exception ignored) {
+                    // 主动停止时 readLine 被关闭线程打断，属正常收尾
+                } finally {
+                    if (br != null) try { br.close(); } catch (Exception ignored) {}
+                }
+                int code = -1;
+                try { code = p.waitFor(); } catch (Exception ignored) {}
+                e.code = code;
+                e.output = all.toString();
+                // 参数/认证/配置类错误判定为不可重连，避免空转
+                String low = e.output.toLowerCase();
+                if (low.contains("authentication failed") || low.contains("invalid token")
+                        || low.contains("unknown flag") || low.contains("invalid authtoken")
+                        || low.contains("yaml:") || low.contains("config file")
+                        || low.contains("permission denied")) {
+                    e.fatal = true;
+                    e.reason = Diagnose.reason(e.output);
+                }
+                if (my == epoch && proc == p) {
+                    running = false;
+                    proc = null;
+                    sp().edit().putBoolean("running", false)
+                            .putString("exit", String.valueOf(code)).commit();
+                }
+                append(CpolarService.this, userStopped
+                        ? "[进程] 客户端已正常关闭（读取线程中断，非故障）"
+                        : "[进程] 客户端已退出，code=" + code);
+                done.countDown();
+            }
+        }, "cpolar-reader");
+        readerThread.setDaemon(true);
+        readerThread.start();
+
+        startPolling();
+        try { done.await(); } catch (InterruptedException ignored) {}
+        polling = false;
+        if (pollThread != null) { try { pollThread.interrupt(); } catch (Exception ignored) {} }
+        if (my == epoch) {
+            running = false;
+            proc = null;
+            refreshNotify();
+        }
+        if (!userStopped && !e.fatal) {
+            postEvent("隧道已断开", "cpolar 客户端退出（code=" + e.code
+                    + "），守护将自动重连");
+        }
+        return e;
+    }
+
+    private void stopTunnel() {
+        polling = false;
+        Process p = proc;
+        proc = null;
+        if (p != null) { try { p.destroy(); } catch (Exception ignored) {} }
+        if (readerThread != null) { try { readerThread.interrupt(); } catch (Exception ignored) {} }
+        if (pollThread != null) { try { pollThread.interrupt(); } catch (Exception ignored) {} }
+        if (guardThread != null && guardThread != Thread.currentThread()) {
+            try { guardThread.interrupt(); } catch (Exception ignored) {}
+        }
+        running = false;
+        starting = false;
+        waiting = false;
+        startAt = 0;
+        sp().edit().putBoolean("running", false).putString("exit", "user").commit();
+        append(this, "[停止] 已请求停止（不会自动重连）");
+        refreshNotify();
+    }
+
+    /** 通知栏每 3 秒刷新实时速度（可在设置页关闭）。 */
+    private void startNotifier(final long my) {
+        notifierThread = new Thread(new Runnable() {
+            @Override public void run() {
+                while (my == epoch && !userStopped) {
+                    try { Thread.sleep(3000); } catch (Exception e) { break; }
+                    if (my != epoch || userStopped) break;
+                    try {
+                        if (sp().getBoolean("notifySpeed", true)) refreshNotify();
+                    } catch (Exception ignored) {}
+                }
+            }
+        }, "cpolar-notify");
+        notifierThread.setDaemon(true);
+        notifierThread.start();
+    }
+
+    // ------------------------------------------------------------ 内核与轮询
+
+    public static File binary(Context c) {
+        File custom = new File(c.getFilesDir(), "bin/cpolar");
+        if (custom.exists() && custom.length() > 100000) return custom;
+        return new File(c.getApplicationInfo().nativeLibraryDir, "libcpolar.so");
+    }
+
+    public static String binaryInfo(Context c) {
+        File f = binary(c);
+        if (!f.exists()) return "未找到客户端二进制";
+        boolean custom = f.getPath().contains("/bin/cpolar");
+        return (custom ? "已导入自定义内核" : "内置官方 ARM 客户端 (2022)")
+                + "  ·  " + (f.length() / 1024 / 1024) + " MB";
+    }
+
+    private void startPolling() {
+        polling = true;
+        pollThread = new Thread(new Runnable() {
+            @Override public void run() {
+                while (polling && running) {
+                    String json = get(CpolarUrls.API_4040);
+                    if (json.length() > 0) {
+                        List<CpolarUrls.U> api = CpolarUrls.parseApi(json);
+                        if (!api.isEmpty()) {
+                            List<CpolarUrls.U> old = CpolarUrls.deserialize(sp().getString("urls", ""));
+                            saveUrls(CpolarUrls.merge(old, api));
+                            refreshNotify();
+                        }
+                    }
+                    try { Thread.sleep(6000); } catch (Exception e) { return; }
+                }
+            }
+        }, "cpolar-poll");
+        pollThread.setDaemon(true);
+        pollThread.start();
+    }
+
+    private void saveUrls(List<CpolarUrls.U> l) {
+        sp().edit().putString("urls", CpolarUrls.serialize(l))
+                .putLong("urlsAt", System.currentTimeMillis()).commit();
+    }
+
+    private String get(String urlStr) {
+        HttpURLConnection c = null;
+        try {
+            URL u = new URL(urlStr);
+            c = (HttpURLConnection) u.openConnection();
+            c.setConnectTimeout(1500);
+            c.setReadTimeout(1500);
+            c.setRequestMethod("GET");
+            if (c.getResponseCode() != 200) return "";
+            InputStream is = c.getInputStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] b = new byte[4096];
+            int n, total = 0;
+            while ((n = is.read(b)) > 0) {
+                bos.write(b, 0, n);
+                total += n;
+                if (total > 65536) break;
+            }
+            is.close();
+            return new String(bos.toByteArray(), "UTF-8");
+        } catch (Exception e) { return ""; }
+        finally { if (c != null) c.disconnect(); }
+    }
+
+    // ------------------------------------------------------------ 通知
+
+    private void createChannels() {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        NotificationChannel m = new NotificationChannel(CH_MAIN, "Cpolar 隧道",
+                NotificationManager.IMPORTANCE_LOW);
+        m.setDescription("常驻运行状态与公网地址");
+        nm.createNotificationChannel(m);
+        NotificationChannel e = new NotificationChannel(CH_EVENT, "隧道事件",
+                NotificationManager.IMPORTANCE_DEFAULT);
+        e.setDescription("掉线 / 重连 / 网络恢复等可清除提醒");
+        nm.createNotificationChannel(e);
+    }
+
+    private Notification buildNotification() {
+        Ui.apply(Theme.resolve(this, sp().getInt("themeId", 0)));
+        List<CpolarUrls.U> urls = CpolarUrls.deserialize(sp().getString("urls", ""));
+        int tunnels = CpolarConfig.count(CpolarConfig.read(this));
+        String state = stateLabel();
+        String title = "Cpolar · " + state + (tunnels > 1 ? " · " + tunnels + " 条隧道" : "");
+
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) b = new Notification.Builder(this, CH_MAIN);
+        else b = new Notification.Builder(this);
+        Icon icon = NotifyIcon.create(this);
+        b.setSmallIcon(icon != null ? icon
+                : Icon.createWithResource(this, android.R.drawable.stat_sys_upload));
+        Intent back = new Intent(this, MainActivity.class).putExtra("fromNotify", true);
+        PendingIntent pi = PendingIntent.getActivity(this, 0, back,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
+        String first = urls.isEmpty() ? (running ? "正在获取公网地址…" : "点「启动隧道」即可连接")
+                : Privacy.url(this, urls.get(0).url);
+        // 折叠行可显示速度 / 地址 / 隧道 / 节点（对齐 ChmlFrp 的「折叠行内容」设置）
+        String fold = sp().getString("foldLine", "speed");
+        if ("speed".equals(fold) && running) {
+            double[][] hist = Traffic.history();
+            double up = 0, down = 0;
+            if (hist.length > 0) { up = hist[hist.length - 1][0]; down = hist[hist.length - 1][1]; }
+            first = "↑" + Units.fmt(this, up) + "/s  ↓" + Units.fmt(this, down) + "/s";
+        } else if ("tunnel".equals(fold)) {
+            first = tunnels + " 条隧道 · " + CpolarKernel.typeLabel();
+        } else if ("node".equals(fold)) {
+            first = CpolarKernel.node();
+        }
+        b.setContentTitle(title).setContentText(first).setContentIntent(pi)
+                .setOngoing(running).setOnlyAlertOnce(true);
+
+        long fields = NotifyFields.read(sp());
+        int density = sp().getInt("notifyDensity", 1); // 0 紧凑 1 标准 2 全量
+        StringBuilder big = new StringBuilder();
+        big.append(state);
+        if (running && startAt > 0)
+            big.append(" · 已运行 ").append(fmt(System.currentTimeMillis() - startAt));
+        big.append('\n');
+        if (density == 0) {
+            // 紧凑 5 行：OriginOS 等 ROM 对 BigTextStyle 行数有硬上限
+            big.append("隧道  ").append(tunnels).append(" 条 · 地址 ").append(urls.size()).append(" 个\n");
+            if (!urls.isEmpty()) big.append(Privacy.url(this, urls.get(0).url)).append('\n');
+            big.append("↑↓  ").append(Units.fmt(this, Traffic.history().length > 0
+                    ? Traffic.history()[Traffic.history().length - 1][0] : 0)).append("/s\n");
+            big.append("守护  ").append(guardLabel(this));
+        } else {
+            if (NotifyFields.has(fields, 0)) big.append("状态  ").append(state).append('\n');
+            if (NotifyFields.has(fields, 1)) big.append("隧道  ").append(tunnels).append(" 条\n");
+            if (NotifyFields.has(fields, 2)) big.append("内核  ").append(CpolarKernel.typeLabel()).append('\n');
+            if (NotifyFields.has(fields, 3)) big.append("节点  ").append(CpolarKernel.node()).append('\n');
+            if (NotifyFields.has(fields, 4) && !urls.isEmpty())
+                big.append("地址  ").append(Privacy.url(this, urls.get(0).url)).append('\n');
+            if (NotifyFields.has(fields, 5)) big.append("地址数  ").append(urls.size()).append(" 个\n");
+            if (NotifyFields.has(fields, 6)) big.append("守护  ").append(guardLabel(this)).append('\n');
+            if (NotifyFields.has(fields, 7)) big.append("网络  ").append(netType()).append('\n');
+            if (NotifyFields.has(fields, 8)) big.append("主题  ").append(Theme.of(sp().getInt("themeId", 0)).name).append('\n');
+            if (NotifyFields.has(fields, 9) && running) {
+                double[][] hist = Traffic.history();
+                double up = 0, down = 0;
+                if (hist.length > 0) { up = hist[hist.length - 1][0]; down = hist[hist.length - 1][1]; }
+                big.append("速度  ↑").append(Units.fmt(this, up)).append("/s  ↓")
+                   .append(Units.fmt(this, down)).append("/s\n");
+            }
+            if (NotifyFields.has(fields, 10)) big.append("本次  ").append(Units.fmt(this, Traffic.grandTotal()[0])).append('\n');
+            if (NotifyFields.has(fields, 11)) big.append("累计  ").append(Units.fmt(this, Traffic.grandTotal()[1])).append('\n');
+            if (NotifyFields.has(fields, 12)) big.append("峰值  ").append(Units.fmt(this, Traffic.history().length > 0
+                    ? Traffic.history()[Traffic.history().length - 1][1] : 0)).append("/s\n");
+            if (NotifyFields.has(fields, 13)) big.append("面板  ").append(CpolarApi.panelSummary(this)).append('\n');
+            if (NotifyFields.has(fields, 14)) big.append("口径  ").append(Units.modeLabel(this)).append('\n');
+            if (density == 2 && urls.size() > 1) {
+                big.append("── 全部地址 ──\n");
+                for (CpolarUrls.U u : urls)
+                    big.append(u.proto).append("  ").append(Privacy.url(this, u.url)).append('\n');
+            }
+        }
+        if (!running) big.append("\n点此返回启动器，或点下方「▶ 启动隧道」");
+        b.setStyle(new Notification.BigTextStyle()
+                .setBigContentTitle(title).bigText(big.toString().trim()));
+
+        if (sp().getBoolean("notifyThemeColor", true)) {
+            b.setColor(Ui.BLUE);
+            if (Build.VERSION.SDK_INT >= 26 && !Ui.DARK && !Ui.GLASS && !Privacy.silent(this))
+                b.setColorized(true);
+        }
+        if (Build.VERSION.SDK_INT < 26 && Privacy.silent(this))
+            b.setPriority(Notification.PRIORITY_MIN);
+        b.setVisibility(Privacy.lock(this) ? Notification.VISIBILITY_PRIVATE
+                : Notification.VISIBILITY_PUBLIC);
+
+        // 5 组动作组合（对齐 ChmlFrp）；ROM 最多稳定显示 3 个
+        if (Build.VERSION.SDK_INT >= 20) {
+            int combo = sp().getInt("notifyActions", 0);
+            String[] primary = {"A_STOP", "A_START", "A_RESTART", "A_COPY", "A_LOG", "A_URLS"};
+            int[][] sets = {
+                {0, 1, 2},   // 启停 / 重启 / 复制
+                {0, 3, 4},   // 启停 / 打开地址 / 看日志
+                {0, 2, 5},   // 启停 / 重启 / 隧道列表
+                {1, 3, 4},   // 复制 / 打开 / 日志
+                {0, 1, 3},   // 启停 / 复制
+            };
+            int[] use = sets[Math.max(0, Math.min(combo, sets.length - 1))];
+            String[] labels = {"停止", "▶ 启动隧道", "⟳ 重启", "复制地址", "看日志", "隧道列表"};
+            int[] icons = {android.R.drawable.ic_media_pause, android.R.drawable.ic_media_play,
+                    android.R.drawable.ic_media_ff, android.R.drawable.ic_menu_save,
+                    android.R.drawable.ic_menu_view, android.R.drawable.ic_menu_sort_alphabetically};
+            String[] acts = {ActionReceiver.A_STOP, ActionReceiver.A_START,
+                    ActionReceiver.A_RESTART, ActionReceiver.A_COPY,
+                    ActionReceiver.A_LOG, ActionReceiver.A_URLS};
+            for (int k = 0; k < use.length; k++) {
+                int idx = use[k];
+                String label = labels[idx];
+                int ic = icons[idx];
+                String action = acts[idx];
+                if (idx == 0 && !running) { label = "▶ 启动隧道"; ic = android.R.drawable.ic_media_play; action = ActionReceiver.A_START; }
+                if (idx == 1 && running) { label = "■ 停止"; ic = android.R.drawable.ic_media_pause; action = ActionReceiver.A_STOP; }
+                if (idx == 2 && !running) { label = "看日志"; ic = android.R.drawable.ic_menu_view; action = ActionReceiver.A_LOG; }
+                b.addAction(new Notification.Action.Builder(ic, label,
+                        act(action, 110 + k)).build());
+            }
+        }
+        return b.build();
+    }
+
+    private String netType() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            NetworkInfo n = cm.getActiveNetworkInfo();
+            if (n == null) return "无网络";
+            if (n.getType() == ConnectivityManager.TYPE_WIFI) return "WiFi";
+            if (n.getType() == ConnectivityManager.TYPE_MOBILE) return "蜂窝数据";
+            return n.getTypeName();
+        } catch (Exception e) { return "未知"; }
+    }
+
+    private PendingIntent act(String a, int req) {
+        return PendingIntent.getBroadcast(this, req,
+                new Intent(this, ActionReceiver.class).setAction(a),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /** 供设置页改完通知字段后立刻刷新，不碰隧道进程。 */
+    public static void refresh(Context c) {
+        try {
+            Intent i = new Intent(c, CpolarService.class).setAction(ACTION_REFRESH);
+            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
+            else c.startService(i);
+        } catch (Exception ignored) {}
+    }
+
+    private void refreshNotify() {
+        try {
+            NotificationManager nm = (NotificationManager)
+                    getSystemService(Context.NOTIFICATION_SERVICE);
+            nm.notify(NOTIFY_ID, buildNotification());
+        } catch (Exception ignored) {}
+    }
+
+    private void postEvent(String t, String x) {
+        if (!sp().getBoolean("notifyEvents", true)) return;
+        try {
+            Notification.Builder b;
+            if (Build.VERSION.SDK_INT >= 26) b = new Notification.Builder(this, CH_EVENT);
+            else b = new Notification.Builder(this);
+            Icon icon = NotifyIcon.create(this);
+            b.setSmallIcon(icon != null ? icon
+                    : Icon.createWithResource(this, android.R.drawable.stat_sys_upload));
+            b.setContentTitle(t).setContentText(x).setAutoCancel(true)
+                    .setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE)
+                    .setContentIntent(PendingIntent.getActivity(this, 104,
+                            new Intent(this, MainActivity.class).putExtra("page", 2),
+                            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+            NotificationManager nm = (NotificationManager)
+                    getSystemService(Context.NOTIFICATION_SERVICE);
+            nm.notify(EVENT_ID, b.build());
+        } catch (Exception ignored) {}
+    }
+
+    private static String fmt(long ms) {
+        long s = ms / 1000;
+        return String.format("%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60);
+    }
+
+    // ------------------------------------------------------------ 日志
+
+    /** 折叠连续重复行：重复时改成 ×N，不再刷屏（对齐 ChmlFrp v2.7）。 */
+    public static synchronized void append(Context c, String s) {
+        if (s == null) return;
+        if (s.equals(lastLogLine)) {
+            lastLogCount++;
+            return;
+        }
+        if (lastLogCount > 0) {
+            writeLine(c, lastLogLine + "  ×" + (lastLogCount + 1));
+            lastLogCount = 0;
+        }
+        lastLogLine = s;
+        writeLine(c, s);
+    }
+
+    private static void writeLine(Context c, String s) {
+        try {
+            File f = new File(c.getFilesDir(), "runtime.log");
+            FileOutputStream os = new FileOutputStream(f, true);
+            os.write((new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.CHINA)
+                    .format(new java.util.Date()) + "  " + s + "\n").getBytes("UTF-8"));
+            os.close();
+        } catch (Exception ignored) {}
+    }
+
+    public static synchronized String readLog(Context c) {
+        if (lastLogCount > 0) {
+            writeLine(c, lastLogLine + "  ×" + (lastLogCount + 1));
+            lastLogCount = 0;
+            lastLogLine = "";
+        }
+        File f = new File(c.getFilesDir(), "runtime.log");
+        if (!f.exists()) return "";
+        try {
+            FileInputStream is = new FileInputStream(f);
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] b = new byte[4096];
+            int n;
+            while ((n = is.read(b)) > 0) bos.write(b, 0, n);
+            is.close();
+            return new String(bos.toByteArray(), "UTF-8");
+        } catch (Exception e) { return ""; }
+    }
+}

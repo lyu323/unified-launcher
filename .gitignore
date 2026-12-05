@@ -1,0 +1,14 @@
+classes/
+dexout/
+gen/
+out/
+*.apk
+*.jks
+*.keystore
+*.idsig
+*.class
+*.so
+res.zip
+work.apk
+aligned.apk
+base.apk

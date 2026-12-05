@@ -1,0 +1,110 @@
+# 统一隧道启动器 · Unified Tunnel Launcher
+
+**一个 APK，同时装下 ChmlFrp v3.3.0（arm64 + 全架构两个版本）与 Cpolar v1.4.0。**
+
+第三方本地启动器：两套引擎、两套控制台 UI、两套配置与令牌**全部原样保留**，
+由统一壳切换，可同时运行。本仓库不提供任何服务器、节点或穿透服务；
+账号、令牌、节点、套餐规则均由 ChmlFrp / Cpolar 官方决定。
+
+> 非官方项目，与 ChmlFrp、Cpolar 官方无隶属关系。采用 [MIT](LICENSE) 许可。
+> 仓库只收录本 App 自己写的 Java 代码与资源；**第三方内核二进制与签名密钥不随源码分发**。
+
+**当前版本 v4.0.0** · 包名 `net.lyu323.unified` · public / MIT
+
+## 下载
+
+[Releases](https://github.com/lyu323/unified-launcher/releases) · 当前版本 **v4.0.0**
+
+| 文件 | 说明 |
+| --- | --- |
+| `UnifiedLauncher-v4.0.0.apk` | 合体版安装 APK（含两套内核） |
+| `UnifiedLauncher-v4.0.0-source.zip` | 与本仓库一致的源码快照 |
+| `UnifiedLauncher-v4.0.0-notes.md` | 交付说明与已知限制 |
+
+## 怎么进两个控制台
+
+打开 App 是**统一壳**：显示两个引擎的运行状态、版本、内置内核 ABI，
+点「进入 ChmlFrp 控制台」或「进入 Cpolar 控制台」即可分别进入原来的四页 UI。
+两个引擎的服务、通知渠道、通知 ID、SharedPreferences、配置与令牌互相隔离，
+**可以同时运行**，按返回键随时回壳。
+
+**这不是简化版**：两套控制台里 21 套主题、液态玻璃弹窗、通知栏 15 字段、
+3D 启动特效（各自设置里可关）、启动预检、一键自检、多账号、签到 / 每日提醒、
+架构说明与适配度、配置模板、守护自动重连、App 内检查更新与本地下载、
+QQ 加好友直达等全部照常可用。
+
+## 一个包里的内核
+
+| ABI 目录 | 文件 | 来源 |
+| --- | --- | --- |
+| `arm64-v8a` | `libfrpc.so` | ChmlFrp 官方魔改 0.51.2（只认 INI） |
+| `armeabi-v7a` | `libfrpc.so` | fatedier frp 0.61.1（支持 TOML） |
+| `x86_64` | `libfrpc.so` | fatedier frp 0.61.1（支持 TOML） |
+| 每个 ABI 目录 | `libcpolar.so` | Cpolar 官方 2022 年 32 位 ARM 客户端 |
+
+`libcpolar.so` 在**每个 ABI 目录各放一份**：Android 只解压设备对应的那一个 ABI 目录，
+若只放在 `armeabi-v7a`，64 位设备就找不到 cpolar 内核。`Kernel` 类仍按真实 ABI
+自动判定配置格式并拦截 TOML / INI 不兼容的情况。
+
+> Cpolar 客户端是 32 位 ARM ELF。在纯 64 位 ROM 或 x86 设备上可能跑不起来，
+> 两套控制台的「导入自定义内核」都可替换成匹配的内核。
+
+
+### 内核架构的精确事实（已逐个读 ELF 头核对）
+
+| 文件 | EI_CLASS | 说明 |
+| --- | --- | --- |
+| `lib/arm64-v8a/libfrpc.so` | ELF64 | ChmlFrp 魔改 0.51.2，只认 INI |
+| `lib/armeabi-v7a/libfrpc.so` | ELF32 | fatedier frp 0.61.1，支持 TOML |
+| `lib/x86_64/libfrpc.so` | ELF64 | fatedier frp 0.61.1，支持 TOML |
+| **每个 ABI 目录的 `libcpolar.so`** | **ELF32 (ARM)** | Cpolar 官方 2022 年 32 位 ARM 客户端 |
+
+`libcpolar.so` 是 **32 位 ARM ELF**。Android 安装多 ABI 的 APK 时只解压设备对应的那一个
+ABI 目录，所以在每个目录都放一份，保证 64 位设备也能读到实体文件；但它是 32 位程序，
+**在纯 64 位 ROM 或 x86 / x86_64 设备上可能无法执行**（x86 设备还需 ARM 翻译层）。
+两套控制台都有「导入自定义内核」，遇到这种情况请换成与设备匹配的版本。
+这不是合体引入的缺陷，原来 Cpolar 单 APK 也只有这一个 32 位 ARM 内核。
+
+## 检查更新 · 本地下载
+
+三个入口（壳 / ChmlFrp 控制台 / Cpolar 控制台）统一查
+`https://api.github.com/repos/lyu323/unified-launcher/releases/latest`：
+
+- 启动后自动检查一次，**有新版本才弹窗**，没有完全静默；非强制，同一版本只提醒一次，6 小时节流
+- 手动检查带本机缓存，可强制刷新；App 内「⬇ 本地下载」带进度条，下完调起系统安装界面，
+  **是否安装由你确认**，不静默安装
+- 下载地址只接受 `github.com` 与 GitHub 资产 CDN，重定向后再校验域名、文件长度与 ZIP 魔数
+- 只 GET 版本信息，**不上传**任何设备、账号、令牌或日志，不带令牌
+
+## 历史仓库（只读展示）
+
+| 项目 | 地址 | 最后版本 |
+| --- | --- | --- |
+| 统一隧道（本仓库） | https://github.com/lyu323/unified-launcher | v4.0.0 |
+| ChmlFrp 启动器 | https://github.com/lyu323/chmlfrp-launcher | v3.3.0 |
+| Cpolar 启动器 | https://github.com/lyu323/cpolar-launcher | v1.4.0 |
+
+## 必须如实说的边界
+
+1. **新包名 `net.lyu323.unified`，不能覆盖安装旧版**：旧 App 的令牌 / authtoken /
+   配置 / 隧道缓存不会自动迁移，请重新登录；可与两个旧 App 同时安装（包名不同）。
+2. Cpolar 官方**没有公开 OAuth / refresh_token / 签到 / 积分接口**，合体版不伪造；
+   `-u/-p`、`--strict-config` 是 frp 系内核特有参数，没有硬塞给 cpolar。
+3. 内置内核全是第三方闭源二进制，**不随源码分发**。
+4. 两套 `TrafficStats` 统计的是**同一个 UID**（同一个 App），显示的流量是合体包总量，
+   可能与各自面板数字不同；面板状态读本机 `127.0.0.1:4040/api/tunnels`，不是服务端统计。
+5. 权限仍是 7 项、无新增；不申请定位 / 通讯录 / 电话 / 存储 / 相机 / 短信等隐私权限。
+6. **没有真机**：完成本地全量编译、v1/v2/v3 签名与静态校验，未做真机联网起隧道。
+
+## 构建
+
+```bash
+export JH=/path/to/jdk17
+export BT=/path/to/android-build-tools
+export AJ=/path/to/android-35/android.jar
+export UNIFIED_LIBS_DIR=/path/to/libs   # 含 lib/<abi>/libfrpc.so 与 libcpolar.so
+export KS_PASS=... KEY_PASS=... KS_FILE=/path/to/unified.jks
+bash build.sh
+```
+
+缺内核或密钥时脚本会明确报错 / 输出未签名调试包，不会硬编码任何凭据。
