@@ -52,9 +52,61 @@ public final class CrashLog {
         installed = true;
     }
 
-    /** 记录非致命异常（通知构建失败、前台服务受限等），不中断流程。 */
+    /**
+     * 记录非致命异常（通知构建失败、前台服务受限等），不中断流程。
+     *
+     * v4.0.2：60 秒内「同 tag + 同异常类 + 同栈顶行」只写第一条。
+     * v4.0.1 的守护循环每轮都调 refreshNotify → 同一个越界异常被反复写栈，
+     * 几分钟就能把 crash.log 刷满；这里合并成一条并记重复次数。
+     */
+    private static String lastSig = "";
+    private static long lastSigAt = 0L;
+    private static int lastSigCount = 0;
+
     public static synchronized void record(Context c, String tag, Throwable e) {
-        try { write(c, "CAUGHT [" + tag + "]", e); } catch (Throwable ignored) {}
+        try {
+            String sig = tag + "|" + (e == null ? "?" : e.getClass().getName())
+                    + "|" + topFrame(e);
+            long now = System.currentTimeMillis();
+            if (sig.equals(lastSig) && now - lastSigAt < 60_000L) {
+                lastSigCount++;
+                try { sp(c).edit().putInt("lastCrashRepeats", lastSigCount).commit(); }
+                catch (Throwable ignored) {}
+                return;
+            }
+            if (lastSigCount > 0) {
+                appendNote(c, "↑ 上一条同类异常在 60 秒内重复 " + lastSigCount
+                        + " 次（已合并，不再重复写完整栈）");
+            }
+            lastSig = sig;
+            lastSigAt = now;
+            lastSigCount = 0;
+            try { sp(c).edit().putInt("lastCrashRepeats", 0).commit(); }
+            catch (Throwable ignored) {}
+            write(c, "CAUGHT [" + tag + "]", e);
+        } catch (Throwable ignored) {}
+    }
+
+    /** 最近一段同类异常的重复次数，供 UI 显示。 */
+    public static int repeats(Context c) {
+        try { return sp(c).getInt("lastCrashRepeats", 0); }
+        catch (Throwable t) { return 0; }
+    }
+
+    private static String topFrame(Throwable e) {
+        try {
+            StackTraceElement[] st = e.getStackTrace();
+            return st.length > 0 ? st[0].toString() : "(no stack)";
+        } catch (Throwable t) { return "(no stack)"; }
+    }
+
+    private static void appendNote(Context c, String note) {
+        try {
+            java.io.FileOutputStream os = new java.io.FileOutputStream(
+                    new java.io.File(c.getFilesDir(), FILE), true);
+            os.write((note + "\n").getBytes("UTF-8"));
+            os.close();
+        } catch (Throwable ignored) {}
     }
 
     private static void write(Context c, String tag, Throwable e) {
@@ -111,9 +163,10 @@ public final class CrashLog {
         } catch (Throwable t) { return "读取失败：" + t.getMessage(); }
     }
 
-    public static void clear(Context c) {
+    public static synchronized void clear(Context c) {
         try { new File(c.getFilesDir(), FILE).delete(); } catch (Throwable ignored) {}
-        sp(c).edit().remove(KEY).commit();
+        lastSig = ""; lastSigAt = 0L; lastSigCount = 0;
+        sp(c).edit().remove(KEY).remove("lastCrashRepeats").commit();
     }
 
     private static String stamp() {

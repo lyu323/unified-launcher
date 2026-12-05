@@ -63,7 +63,7 @@ public class UnifiedActivity extends Activity {
 
     public static final String REPO = "lyu323/unified-launcher";
     public static final String REPO_URL = "https://github.com/" + REPO;
-    public static final String VERSION = "4.0.1";
+    public static final String VERSION = "4.0.2";
     private static final String CHM_REPO = "https://github.com/lyu323/chmlfrp-launcher";
     private static final String CPO_REPO = "https://github.com/lyu323/cpolar-launcher";
 
@@ -96,7 +96,8 @@ public class UnifiedActivity extends Activity {
         setContentView(frame);
 
         buildUi();
-        if (sp.getBoolean("fx3d", true)) {
+        // v4.0.2：低端机自动降级，不强制跑 3D（设置里仍可手动开）
+        if (sp.getBoolean("fx3d", true) && !lowEnd()) {
             UnionSplash s = new UnionSplash(this);
             frame.addView(s, new FrameLayout.LayoutParams(MATCH, MATCH));
         }
@@ -175,6 +176,21 @@ public class UnifiedActivity extends Activity {
         }));
         q.addView(btn("🛡  安全模式（关 3D / 关面板字段 / 关守护）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { safeMode(); }
+        }));
+        q.addView(btn("🧪  通知体检（穷举所有字段组合）", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { notifySelfTest(); }
+        }));
+        q.addView(btn("🧩  冲突自检报告（sp / 通知 / 日志）", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { conflictAudit(); }
+        }));
+        q.addView(btn("📱  设备兼容报告 / 导入内核", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { compatReport(); }
+        }));
+        q.addView(btn("🕘  版本历史 · 归档下载", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { versionHistory(); }
+        }));
+        q.addView(btn("💾  复制脱敏配置摘要", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { copy("统一隧道 配置摘要", configDigest()); }
         }));
         q.addView(btn("🔄  检查更新 · GitHub", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { checkUpdate(); }
@@ -278,6 +294,12 @@ public class UnifiedActivity extends Activity {
         c.addView(kv("通知权限", notifyOk() ? "✓ 已授予" : "⚠ 未授予"));
         c.addView(kv("电池优化", batteryOk() ? "✓ 已加白名单" : "⚠ 未加白名单"));
         c.addView(kv("日志文件", "runtime_chm.log / runtime_cpo.log / crash.log（互不覆盖）"));
+        KernelCompat.Result kr = KernelCompat.run(this);
+        c.addView(kv("32 位兼容层", kr.abi32));
+        c.addView(kv("ChmlFrp 内核", (kr.chm.ok ? "✓ " : "⚠ ") + kr.chm.detail));
+        c.addView(kv("Cpolar 内核", (kr.cpo.ok ? "✓ " : "✗ ") + kr.cpo.detail));
+        c.addView(kv("前台服务类型", "specialUse（SDK 34+ 已声明并授权）"));
+        c.addView(kv("通知权限", notifyOk() ? "✓ 已授予" : "⚠ 未授予（SDK 33+）"));
         return c;
     }
 
@@ -306,7 +328,9 @@ public class UnifiedActivity extends Activity {
         GradientDrawable g = new GradientDrawable();
         g.setColor(0xFF3A1C22); g.setCornerRadius(dp(12)); g.setStroke(dp(1), 0xFF8B3A46);
         bar.setBackground(g); bar.setPadding(dp(12), dp(11), dp(12), dp(11));
+        int rep = CrashLog.repeats(this);
         TextView tv = text("⚠ 上次出现异常 · " + timeAgo(CrashLog.lastAt(this))
+                + (rep > 0 ? " · 同类合并 " + rep + " 次" : "")
                 + "（已记录，点开看原因）", 12, 0xFFFFB4B4, false);
         bar.addView(tv, new LinearLayout.LayoutParams(0, WRAP, 1));
         bar.addView(chip("查看", 0xFF6B2731, 0xFFFFC9C9));
@@ -444,6 +468,153 @@ public class UnifiedActivity extends Activity {
         stopEngine(true); stopEngine(false);
         toast("已请求停止两个引擎");
         h.postDelayed(refresher, 800);
+    }
+
+    // ============================================================ v4.0.2 自检 / 兼容 / 历史
+
+    private void notifySelfTest() {
+        toast("正在穷举通知字段组合…");
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    final SelfTest.Result r = SelfTest.run(UnifiedActivity.this);
+                    h.post(new Runnable() {
+                        @Override public void run() {
+                            Sheet sh = sheet("🧪 通知体检", r.ok() ? "✓ 全部通过" : "✗ 发现失败组合");
+                            TextView tv = mono(r.report, 11,
+                                    r.ok() ? 0xFFC6D6E8 : 0xFFFFC9C9);
+                            ScrollView scr = new ScrollView(UnifiedActivity.this);
+                            scr.addView(tv);
+                            sh.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(300)));
+                            sh.addButton("复制报告", 0, new View.OnClickListener() {
+                                @Override public void onClick(View v) { copy("统一隧道 通知体检", r.report); }
+                            });
+                            sh.addButton("关闭", 2, null);
+                            sh.show();
+                        }
+                    });
+                } catch (final Throwable t) {
+                    CrashLog.record(UnifiedActivity.this, "selfTest", t);
+                    h.post(new Runnable() {
+                        @Override public void run() { toast("体检失败：" + t.getMessage()); }
+                    });
+                }
+            }
+        }, "union-selftest").start();
+    }
+
+    private void conflictAudit() {
+        try {
+            final String report = ConflictAudit.run(this);
+            Sheet sh = sheet("🧩 合体冲突自检", "静态约定 + 运行时实测");
+            ScrollView scr = new ScrollView(this);
+            scr.addView(mono(report, 11, 0xFFC6D6E8));
+            sh.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(320)));
+            sh.addButton("复制报告", 0, new View.OnClickListener() {
+                @Override public void onClick(View v) { copy("统一隧道 冲突自检", report); }
+            });
+            sh.addButton("关闭", 2, null);
+            sh.show();
+        } catch (Throwable t) { CrashLog.record(this, "conflictAudit", t); toast("自检失败"); }
+    }
+
+    private void compatReport() {
+        try {
+            final KernelCompat.Result r = KernelCompat.run(this);
+            Sheet sh = sheet("📱 设备兼容报告", "如实判定，不承诺「所有手机」");
+            ScrollView scr = new ScrollView(this);
+            scr.addView(mono(r.report, 11, 0xFFC6D6E8));
+            sh.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(320)));
+            sh.addButton("进 ChmlFrp 控制台", 1, new View.OnClickListener() {
+                @Override public void onClick(View v) { enterConsole(true); }
+            });
+            sh.addButton("进 Cpolar 控制台", 1, new View.OnClickListener() {
+                @Override public void onClick(View v) { enterConsole(false); }
+            });
+            sh.addButton("复制报告", 0, new View.OnClickListener() {
+                @Override public void onClick(View v) { copy("统一隧道 兼容报告", r.report); }
+            });
+            sh.show();
+        } catch (Throwable t) { CrashLog.record(this, "compatReport", t); toast("生成失败"); }
+    }
+
+    private void versionHistory() {
+        SheetItems it = new SheetItems() {
+            @Override public String[] items() {
+                String[] out = new String[VersionHistory.ENTRIES.length + 2];
+                for (int i = 0; i < VersionHistory.ENTRIES.length; i++) {
+                    String[] p = VersionHistory.ENTRIES[i].split("\\|", 4);
+                    out[i] = p[0] + "  ·  " + p[1];
+                }
+                out[VersionHistory.ENTRIES.length] = "⬇ 打开归档 Release（历史 APK + 全部源码）";
+                out[VersionHistory.ENTRIES.length + 1] = "📄 查看仓库 HISTORY.md";
+                return out;
+            }
+            @Override public void onClick(int i) {
+                if (i == VersionHistory.ENTRIES.length) open(VersionHistory.ARCHIVE);
+                else if (i == VersionHistory.ENTRIES.length + 1)
+                    open(VersionHistory.UNI_REPO + "/blob/main/HISTORY.md");
+                else showVersion(i);
+            }
+        };
+        Sheet sh = sheet("🕘 版本历史", VersionHistory.ENTRIES.length + " 个版本 · 三个仓库");
+        ScrollView scr = new ScrollView(this);
+        scr.addView(mono(VersionHistory.text(), 10, 0xFF9AB4CC));
+        sh.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(210)));
+        for (int i = 0; i < it.items().length; i++) {
+            final int idx = i;
+            sh.box.addView(btn(it.items()[i], 1, new View.OnClickListener() {
+                @Override public void onClick(View v) { it.onClick(idx); }
+            }));
+        }
+        sh.addButton("关闭", 2, null);
+        sh.show();
+    }
+
+    private void showVersion(int i) {
+        String[] p = VersionHistory.ENTRIES[i].split("\\|", 4);
+        Sheet s = sheet(p[0], p[1]);
+        s.box.addView(mono(p[2] + "\n\n归档条目  " + p[3], 12, 0xFFC6D6E8), lp(0, 4));
+        s.addButton("打开归档 Release", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) { open(VersionHistory.ARCHIVE); }
+        });
+        s.addButton("看本版说明", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { open(VersionHistory.urlFor(i)); }
+        });
+        s.addButton("关闭", 2, null);
+        s.show();
+    }
+
+    private String configDigest() {
+        SharedPreferences a = getSharedPreferences("chmlfrp", Context.MODE_PRIVATE);
+        SharedPreferences d = getSharedPreferences("cpolar", Context.MODE_PRIVATE);
+        StringBuilder b = new StringBuilder("统一隧道 配置摘要（已脱敏）\n");
+        b.append("版本        ").append(VERSION).append('\n');
+        b.append("包名        ").append(getPackageName()).append('\n');
+        b.append("ChmlFrp 登录 ").append(a.getString("userToken", "").length() > 0 ? "已保存" : "未登录").append('\n');
+        b.append("Cpolar 令牌  ").append(d.getString("token", "").length() > 0 ? "已保存" : "未填写").append('\n');
+        b.append("Cpolar 隧道  ").append(net.lyu323.unified.cpo.CpolarConfig.count(
+                net.lyu323.unified.cpo.CpolarConfig.read(this))).append(" 条\n");
+        b.append("主题        ").append(a.getInt("themeId", 0)).append(" / ")
+         .append(d.getInt("themeId", 0)).append("（chm / cpo）\n");
+        b.append("守护        ").append(a.getBoolean("watchdog", true) ? "开" : "关")
+         .append(" / ").append(d.getBoolean("watchdog", true) ? "开" : "关").append('\n');
+        b.append("3D 特效     ").append(sp.getBoolean("fx3d", true) ? "开" : "关").append('\n');
+        b.append("\n不含：令牌 / authtoken 明文、公网域名、日志正文、账号、设备标识。\n")
+         .append("这是只读摘要，不含可导入的令牌；跨设备请重新 OAuth / 重新粘贴 authtoken。");
+        return b.toString();
+    }
+
+    private boolean lowEnd() {
+        try {
+            long max = Runtime.getRuntime().maxMemory();
+            android.app.ActivityManager am = (android.app.ActivityManager)
+                    getSystemService(Context.ACTIVITY_SERVICE);
+            android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            return max < 96L * 1024 * 1024 || mi.totalMem < 2L * 1024 * 1024 * 1024
+                    || Build.VERSION.SDK_INT < 26;
+        } catch (Throwable t) { return false; }
     }
 
     // ============================================================ 日志中心
@@ -777,7 +948,12 @@ public class UnifiedActivity extends Activity {
         b.append("通知权限  ").append(notifyOk() ? "已授予" : "未授予").append('\n');
         b.append("电池优化  ").append(batteryOk() ? "已加白名单" : "未加白名单").append('\n');
         b.append("3D 特效   ").append(sp.getBoolean("fx3d", true) ? "开启" : "关闭").append('\n');
-        b.append("崩溃记录  ").append(CrashLog.hasCrash(this) ? "有（见日志中心）" : "无").append('\n');
+        b.append("崩溃记录  ").append(CrashLog.hasCrash(this)
+                ? "有（同类合并 " + CrashLog.repeats(this) + " 次）" : "无").append('\n');
+        KernelCompat.Result kr = KernelCompat.run(this);
+        b.append("内核 Chm  ").append(kr.chm.detail).append('\n');
+        b.append("内核 Cpo  ").append(kr.cpo.detail).append('\n');
+        b.append("32 位兼容 ").append(kr.abi32).append('\n');
         b.append("\n不含：令牌 / authtoken / 公网域名 / 日志正文 / 账号 / 设备标识。");
         return b.toString();
     }
@@ -962,7 +1138,17 @@ public class UnifiedActivity extends Activity {
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(6), 0, dp(6), 0);
         b.setMinWidth(0); b.setMinimumWidth(0);
-        b.setOnClickListener(l);
+        // v4.0.2：300ms 防连点，避免重复拉起服务 / 重复下载
+        b.setOnClickListener(new View.OnClickListener() {
+            private long last = 0L;
+            @Override public void onClick(View v) {
+                long now = android.os.SystemClock.elapsedRealtime();
+                if (now - last < 300L) return;
+                last = now;
+                if (l != null) try { l.onClick(v); }
+                    catch (Throwable t) { CrashLog.record(UnifiedActivity.this, "onClick", t); }
+            }
+        });
         LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(MATCH, dp(42));
         lp2.topMargin = dp(6);
         b.setLayoutParams(lp2);

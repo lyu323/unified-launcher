@@ -167,7 +167,8 @@ public final class CpolarConfig {
         if (s == null) return out;
         for (String ln : s.split("\\n")) {
             String[] p = ln.split("\\|", -1);
-            if (p.length < 4) continue;
+            if (p.length < 4 || p[0] == null || p[1] == null
+                    || p[2] == null || p[3] == null) continue;
             CpolarTunnel t = new CpolarTunnel(p[0], p[1], p[2], p[3]);
             if (p.length > 4) t.hostname = p[4];
             if (p.length > 5) t.subdomain = p[5];

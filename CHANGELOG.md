@@ -1,5 +1,91 @@
 # 更新日志
 
+## v4.0.2 · 修通知正文越界 + 自检三件套 + 历史归档
+
+### 用户日志里的崩溃（已定位并修复）
+
+```
+java.lang.ArrayIndexOutOfBoundsException: length=0; index=1
+  at CpolarService.buildNotificationInner(CpolarService.java:644)
+java.lang.ArrayIndexOutOfBoundsException: length=0; index=0
+  at CpolarService.buildNotificationInner(CpolarService.java:599)
+```
+
+**根因**：`Traffic.history()` 的契约是 `{上行序列, 下行序列}`（外层恒为 2，
+内层长度 = 已采样点数，`begin()`/`reset()` 后为 0）。v4.0.1 的 `CpolarService`
+把它当成时间序列 `[[up,down], ...]` 使用，写了 `hist[hist.length - 1][0/1]`，
+即 `hist[1][0/1]`；空序列时 `hist[1]` 是 `double[0]`，下标必然越界。
+而 `Traffic.history().length > 0` 恒为 true（外层恒 2），原来的三元判断完全没有保护。
+`chm/MainActivity.java:2338` 用的是正确姿势 `sparkline.set(hist[0], hist[1])`，
+所以只有 Cpolar 侧触发。异常被 v4.0.1 的通知兜底捕获（`CAUGHT`），没闪退，
+但通知降级成极简样式，且守护循环每轮刷新都会写一条栈，几分钟刷满 `crash.log`。
+
+**修复**
+
+- 新增 `Traffic.latest()` / `peaks()`：语义明确、数组长度恒为 2、永不越界；
+  `history()` 补上契约注释，禁止调用方自己下标
+- 通知正文抽成纯静态 `CpolarService.composeBig()`，`buildNotificationInner()`
+  与 App 内自检共用**同一份逻辑**，杜绝「通知一套、自检一套」的契约漂移
+- 折叠行速度 / 紧凑速度 / 标准速度 / 峰值全部改用 `latest()` / `peaks()`；
+  顺手修正「峰值」原来取的是最后一个采样而非真实峰值
+- `grandTotal()` 只取一次（原来重复调用两次）
+- `netType()` 改为 `static(Context)` 供纯函数复用
+- **CrashLog 60 秒同签名去重**：同 tag + 同异常类 + 同栈顶行只写第一条，
+  记 `lastCrashRepeats`，崩溃红条显示「同类合并 N 次」，不再刷屏
+
+### 新增功能
+
+| 功能 | 说明 |
+| --- | --- |
+| 🧪 通知体检 | 穷举 10 种字段掩码 × 4 种折叠行 × 3 档密度 × 2 种运行状态 × 3 种地址数量，再加 8 组 chm 数据源契约校验；复用真实 `composeBig()`，任何组合抛异常都出报告。不发通知、不联网 |
+| 🧩 冲突自检 | 核对两套引擎的 SharedPreferences、通知 ID / 渠道 ID、Provider authority、广播 action 前缀、日志文件；运行时实测 sp 键串台、日志实体大小、双服务并存状态 |
+| 📱 设备兼容报告 | 读真实 ELF 头判定 `libfrpc.so` / `libcpolar.so` 架构是否匹配当前 ABI，检查 `SUPPORTED_32_BIT_ABIS`，逐引擎给「可执行 / 需导入自定义内核」，并列出 SDK 26/31/33/34 各档系统限制 |
+| 🕘 版本历史 | 19 个版本时间线，点条目看要点，一键进归档 Release 或仓库 `HISTORY.md` |
+| 💾 脱敏配置摘要 | 只读导出登录态 / 隧道数 / 主题 / 守护开关，不含令牌明文、域名、日志 |
+| 防连点 | 全局按钮 300ms 节流，避免重复拉起服务 / 重复下载 |
+| 低端机降级 | RAM < 2GB 或单进程堆 < 96MB 或 SDK < 26 时自动跳过 3D 启动页 |
+| 环境卡增强 | 32 位兼容层、两个内核的真实 ELF 类型与匹配结论、FGS 类型、通知权限 |
+| 崩溃红条 | 显示同类异常合并次数 |
+
+### 冲突 / 屎山代码排查结论
+
+逐项核对，**未发现实质冲突**：`chmlfrp` / `cpolar` / `unified` 三份 sp 物理隔离；
+通知 ID `1/2/3` 与 `11/12` 无交集；渠道 `frp*` / `cpolar*` 无交集；
+两个 Provider authority 不同；广播 action 前缀不同；日志已拆成三个文件。
+两套同名类（Traffic / Units / Theme / Ui / NotifyFields / ApkDownloader 等）
+位于不同包，各自持有独立静态状态，合法且不共享单例。
+
+清掉的屎山：通知正文里 `Traffic.history()` 一次构建被重复调用 4 次、
+`grandTotal()` 重复 2 次、错误的「峰值」口径、通知与自检逻辑分裂。
+
+补上的防御性检查：`ApkDownloader` ZIP 头必须读满 2 字节、
+`CpolarUrls.deserialize` 空数组、`CpolarConfig.deserialize` null 字段、
+chm `MainActivity` ZIP 头判断。
+
+### 历史归档（仓库 + Release）
+
+- 新增 `HISTORY.md`：三个仓库 19 个版本的完整时间线与归档说明
+- 补打 `v4.0.0` tag（指向首个提交）
+- 新建 **prerelease 归档 Release `archive`**：16 个历史 APK + 15 个历史源码 zip
+  + 当前版资产。设 prerelease 是为了让 `releases/latest` 仍返回正式版 v4.0.2
+- 早期源码包归档前脱敏：签名密码改 `${KS_PASS}`、剔除混入的 `libcpolar.so`；
+  逐包扫描令牌 / 密码 / 私钥 / 二进制 **0 命中**
+- KernelSU fork 与内核移植包属另一 GPL 项目，不混入本归档
+
+### 「适配所有手机」的如实边界
+
+不能靠一个 APK 承诺：`libcpolar.so` 只有 **ELF32 / ARM** 官方客户端，
+被复制进 3 个 ABI 目录，因此 x86_64 设备与不再提供 32 位兼容层的纯 64 位 ROM
+无法执行。这是第三方闭源二进制的限制，正解是「导入自定义内核」。
+`libfrpc.so` 三个 ABI 目录架构都正确，ChmlFrp 引擎可覆盖 arm64 / armv7 / x86_64。
+v4.0.2 用「设备兼容报告」把这件事摆到明面，不做假承诺。
+
+### 其它
+
+- 版本 `4.0.2` / versionCode 3；同包名可直接覆盖 v4.0.1
+- 权限仍 7 项无新增；未做真机联网起隧道验证
+- 交付前静态核对口径见 [CHECKLIST.md](CHECKLIST.md)
+
 ## v4.0.1 · 修复「启动隧道就闪退」+ UI / 功能优化
 
 ### 闪退根因（已定位并修复）

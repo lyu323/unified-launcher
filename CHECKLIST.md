@@ -1,4 +1,4 @@
-# v4.0.1 自检清单
+# v4.0.2 自检清单
 
 本文件记录交付前逐项核对的口径，便于复现与二次验证。全部为本机静态校验，
 **不代表真机联网起隧道已验证**。
@@ -55,3 +55,28 @@
 2. `libcpolar.so` 是 ELF32 ARM，纯 64 位 ROM / x86 设备可能无法执行。
 3. 权限 7 项、无新增；crash.log 只存本机、已脱敏、可清空。
 4. v4.0.0 → v4.0.1 同包名可覆盖升级；与两个旧 App 包名不同，不冲突。
+
+
+## v4.0.2 追加核对
+
+| 项 | 期望 |
+| --- | --- |
+| `Traffic.latest()` / `peaks()` | 两个包都有，返回长度恒为 2 的数组，空序列不抛异常 |
+| `CpolarService` 里 `history()[...][...]` | **0 处**（已全部替换为 `latest()` / `peaks()`） |
+| `CpolarService.composeBig()` | public static，通知与 `SelfTest` 共用同一份逻辑 |
+| `netType` | `static(Context)`，纯函数可调用 |
+| `CrashLog.record` | 60 秒同签名去重，`repeats()` 可读，红条显示合并次数 |
+| `SelfTest` | 穷举 ≥ 720 组合，含 v4.0.1 的「速度+峰值+空序列」崩溃组合 |
+| `ConflictAudit` | sp / 通知 ID / 渠道 / authority / action / 日志逐项核对 |
+| `KernelCompat` | 读 ELF class+machine、检查 32 位 ABI 兼容层、不承诺「所有手机」 |
+| 归档源码包 | 逐包扫描：令牌 / 签名密码 / 私钥 / `.so`/`.apk`/`.jks` **0 命中** |
+| 归档 Release | `prerelease=true`，`releases/latest` 仍返回 v4.0.2 |
+| 版本 | `versionName 4.0.2` / `versionCode 3`，两个 `UpdateChecker.APP_VERSION` 同步 |
+| 权限 | 仍 7 项，`foregroundServiceType="specialUse"` 两个 Service 都声明 |
+
+## 子线程 / 主线程边界（v4.0.2 复核）
+
+- `SelfTest.run()` 放在 `new Thread` 里跑（组合多，避免卡 UI），结果 `h.post` 回主线程
+- `ConflictAudit` / `KernelCompat` / `configDigest()` 只做本机文件与 sp 读取，主线程安全
+- 通知构建（`composeBig`）仍在主线程，但已无任何网络 / 越界下标
+- 网络请求仍只在：轮询、节点连通测试子线程、更新检查、下载器、QQ 解析

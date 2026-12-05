@@ -130,8 +130,9 @@ public final class ApkDownloader {
             if (done < 1024L * 1024L) throw new Exception("文件过小，可能不是 APK");
             java.io.RandomAccessFile raf = new java.io.RandomAccessFile(part, "r");
             byte[] head = new byte[2];
-            raf.read(head); raf.close();
-            if (head[0] != 'P' || head[1] != 'K') throw new Exception("下载内容不是 APK（ZIP）");
+            int got = raf.read(head); raf.close();
+            if (got != 2 || head[0] != 'P' || head[1] != 'K')
+                throw new Exception("下载内容不是 APK（ZIP）");
             if (out.exists() && !out.delete()) throw new Exception("无法覆盖旧文件");
             if (!part.renameTo(out)) throw new Exception("写入失败");
             return out;

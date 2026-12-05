@@ -110,7 +110,7 @@ public final class CpolarUrls {
         if (s == null) return out;
         for (String ln : s.split("\\n")) {
             String[] p = ln.split("\\|", -1);
-            if (p.length < 1 || p[0].length() == 0) continue;
+            if (p.length == 0 || p[0] == null || p[0].length() == 0) continue;
             out.add(new U(p[0], p.length > 1 ? p[1] : "",
                     p.length > 2 ? p[2] : "", p.length > 3 ? p[3] : ""));
         }

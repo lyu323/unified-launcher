@@ -572,6 +572,67 @@ public class CpolarService extends Service {
         }
     }
 
+    /**
+     * v4.0.2：通知正文纯构建函数。
+     *
+     * 不碰 NotificationManager、不发通知、不读网络，只做本机取值与字符串拼接，
+     * 因此可以在 App 内「通知体检」里穷举所有字段组合跑一遍，把越界提前暴露。
+     * 所有速度一律走 Traffic.latest() / Traffic.peaks()，禁止下标 history()。
+     */
+    public static String composeBig(Context c, long fields, int density, String fold,
+                                    boolean running, long startAt,
+                                    java.util.List<CpolarUrls.U> urls,
+                                    int tunnels, String state) {
+        StringBuilder big = new StringBuilder();
+        big.append(state);
+        if (running && startAt > 0)
+            big.append(" · 已运行 ").append(fmt(System.currentTimeMillis() - startAt));
+        big.append('\n');
+        if (density == 0) {
+            // 紧凑 5 行：OriginOS 等 ROM 对 BigTextStyle 行数有硬上限
+            big.append("隧道  ").append(tunnels).append(" 条 · 地址 ").append(urls.size()).append(" 个\n");
+            if (!urls.isEmpty()) big.append(Privacy.url(c, urls.get(0).url)).append('\n');
+            big.append("↑↓  ").append(Units.fmt(c, Traffic.latest()[0])).append("/s\n");
+            big.append("守护  ").append(guardLabel(c));
+        } else {
+            if (NotifyFields.has(fields, 0)) big.append("状态  ").append(state).append('\n');
+            if (NotifyFields.has(fields, 1)) big.append("隧道  ").append(tunnels).append(" 条\n");
+            if (NotifyFields.has(fields, 2)) big.append("内核  ").append(CpolarKernel.typeLabel()).append('\n');
+            if (NotifyFields.has(fields, 3)) big.append("节点  ").append(CpolarKernel.node()).append('\n');
+            if (NotifyFields.has(fields, 4) && !urls.isEmpty())
+                big.append("地址  ").append(Privacy.url(c, urls.get(0).url)).append('\n');
+            if (NotifyFields.has(fields, 5)) big.append("地址数  ").append(urls.size()).append(" 个\n");
+            if (NotifyFields.has(fields, 6)) big.append("守护  ").append(guardLabel(c)).append('\n');
+            if (NotifyFields.has(fields, 7)) big.append("网络  ").append(netType(c)).append('\n');
+            SharedPreferences sp2 = prefs(c);
+            if (NotifyFields.has(fields, 8)) big.append("主题  ")
+                    .append(Theme.of(sp2.getInt("themeId", 0)).name).append('\n');
+            if (NotifyFields.has(fields, 9) && running) {
+                double[] sp3 = Traffic.latest();
+                big.append("速度  ↑").append(Units.fmt(c, sp3[0])).append("/s  ↓")
+                   .append(Units.fmt(c, sp3[1])).append("/s\n");
+            }
+            long[] tot = Traffic.grandTotal();          // 只取一次，原来是两次重复调用
+            if (NotifyFields.has(fields, 10)) big.append("本次  ")
+                    .append(Units.fmt(c, tot[0])).append('\n');
+            if (NotifyFields.has(fields, 11)) big.append("累计  ")
+                    .append(Units.fmt(c, tot[1])).append('\n');
+            // v4.0.1 这里取的是 history 最后一个下行采样，根本不是峰值
+            if (NotifyFields.has(fields, 12)) big.append("峰值  ")
+                    .append(Units.fmt(c, Traffic.peaks()[1])).append("/s\n");
+            if (NotifyFields.has(fields, 13)) big.append("面板  ")
+                    .append(sp2.getString("panelCache", "隧道未启动 · 本地接口不可用")).append('\n');
+            if (NotifyFields.has(fields, 14)) big.append("口径  ")
+                    .append(Units.modeLabel(c)).append('\n');
+            if (density == 2 && urls.size() > 1) {
+                big.append("── 全部地址 ──\n");
+                for (CpolarUrls.U u : urls)
+                    big.append(u.proto).append("  ").append(Privacy.url(c, u.url)).append('\n');
+            }
+        }
+        return big.toString();
+    }
+
     private Notification buildNotificationInner() {
         Ui.apply(Theme.resolve(this, sp().getInt("themeId", 0)));
         List<CpolarUrls.U> urls = CpolarUrls.deserialize(sp().getString("urls", ""));
@@ -594,10 +655,11 @@ public class CpolarService extends Service {
         // 折叠行可显示速度 / 地址 / 隧道 / 节点（对齐 ChmlFrp 的「折叠行内容」设置）
         String fold = sp().getString("foldLine", "speed");
         if ("speed".equals(fold) && running) {
-            double[][] hist = Traffic.history();
-            double up = 0, down = 0;
-            if (hist.length > 0) { up = hist[hist.length - 1][0]; down = hist[hist.length - 1][1]; }
-            first = "↑" + Units.fmt(this, up) + "/s  ↓" + Units.fmt(this, down) + "/s";
+            // v4.0.2：用户日志 CpolarService.java:599 的崩溃点。
+            // history() 是 {上行序列, 下行序列}，不能当下标时间序列用；
+            // 空序列时 hist[1][0] 会抛 length=0; index=0。一律走 latest()。
+            double[] sp2 = Traffic.latest();
+            first = "↑" + Units.fmt(this, sp2[0]) + "/s  ↓" + Units.fmt(this, sp2[1]) + "/s";
         } else if ("tunnel".equals(fold)) {
             first = tunnels + " 条隧道 · " + CpolarKernel.typeLabel();
         } else if ("node".equals(fold)) {
@@ -606,53 +668,15 @@ public class CpolarService extends Service {
         b.setContentTitle(title).setContentText(first).setContentIntent(pi)
                 .setOngoing(running).setOnlyAlertOnce(true);
 
+        // v4.0.2：正文构建抽成纯静态 composeBig()，自检可直接复用同一份逻辑，
+        // 避免「通知里一套、自检里一套」再次出现契约漂移。
         long fields = NotifyFields.read(sp());
         int density = sp().getInt("notifyDensity", 1); // 0 紧凑 1 标准 2 全量
-        StringBuilder big = new StringBuilder();
-        big.append(state);
-        if (running && startAt > 0)
-            big.append(" · 已运行 ").append(fmt(System.currentTimeMillis() - startAt));
-        big.append('\n');
-        if (density == 0) {
-            // 紧凑 5 行：OriginOS 等 ROM 对 BigTextStyle 行数有硬上限
-            big.append("隧道  ").append(tunnels).append(" 条 · 地址 ").append(urls.size()).append(" 个\n");
-            if (!urls.isEmpty()) big.append(Privacy.url(this, urls.get(0).url)).append('\n');
-            big.append("↑↓  ").append(Units.fmt(this, Traffic.history().length > 0
-                    ? Traffic.history()[Traffic.history().length - 1][0] : 0)).append("/s\n");
-            big.append("守护  ").append(guardLabel(this));
-        } else {
-            if (NotifyFields.has(fields, 0)) big.append("状态  ").append(state).append('\n');
-            if (NotifyFields.has(fields, 1)) big.append("隧道  ").append(tunnels).append(" 条\n");
-            if (NotifyFields.has(fields, 2)) big.append("内核  ").append(CpolarKernel.typeLabel()).append('\n');
-            if (NotifyFields.has(fields, 3)) big.append("节点  ").append(CpolarKernel.node()).append('\n');
-            if (NotifyFields.has(fields, 4) && !urls.isEmpty())
-                big.append("地址  ").append(Privacy.url(this, urls.get(0).url)).append('\n');
-            if (NotifyFields.has(fields, 5)) big.append("地址数  ").append(urls.size()).append(" 个\n");
-            if (NotifyFields.has(fields, 6)) big.append("守护  ").append(guardLabel(this)).append('\n');
-            if (NotifyFields.has(fields, 7)) big.append("网络  ").append(netType()).append('\n');
-            if (NotifyFields.has(fields, 8)) big.append("主题  ").append(Theme.of(sp().getInt("themeId", 0)).name).append('\n');
-            if (NotifyFields.has(fields, 9) && running) {
-                double[][] hist = Traffic.history();
-                double up = 0, down = 0;
-                if (hist.length > 0) { up = hist[hist.length - 1][0]; down = hist[hist.length - 1][1]; }
-                big.append("速度  ↑").append(Units.fmt(this, up)).append("/s  ↓")
-                   .append(Units.fmt(this, down)).append("/s\n");
-            }
-            if (NotifyFields.has(fields, 10)) big.append("本次  ").append(Units.fmt(this, Traffic.grandTotal()[0])).append('\n');
-            if (NotifyFields.has(fields, 11)) big.append("累计  ").append(Units.fmt(this, Traffic.grandTotal()[1])).append('\n');
-            if (NotifyFields.has(fields, 12)) big.append("峰值  ").append(Units.fmt(this, Traffic.history().length > 0
-                    ? Traffic.history()[Traffic.history().length - 1][1] : 0)).append("/s\n");
-            if (NotifyFields.has(fields, 13)) big.append("面板  ").append(sp().getString("panelCache", "隧道未启动 · 本地接口不可用")).append('\n');
-            if (NotifyFields.has(fields, 14)) big.append("口径  ").append(Units.modeLabel(this)).append('\n');
-            if (density == 2 && urls.size() > 1) {
-                big.append("── 全部地址 ──\n");
-                for (CpolarUrls.U u : urls)
-                    big.append(u.proto).append("  ").append(Privacy.url(this, u.url)).append('\n');
-            }
-        }
-        if (!running) big.append("\n点此返回启动器，或点下方「▶ 启动隧道」");
+        String big = composeBig(this, fields, density, fold, running, startAt,
+                urls, tunnels, state);
+        String bigAll = big + (running ? "" : "\n\n点此返回启动器，或点下方「▶ 启动隧道」");
         b.setStyle(new Notification.BigTextStyle()
-                .setBigContentTitle(title).bigText(big.toString().trim()));
+                .setBigContentTitle(title).bigText(bigAll.trim()));
 
         if (sp().getBoolean("notifyThemeColor", true)) {
             b.setColor(Ui.BLUE);
@@ -698,9 +722,9 @@ public class CpolarService extends Service {
         return b.build();
     }
 
-    private String netType() {
+    private static String netType(Context c) {
         try {
-            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
             NetworkInfo n = cm.getActiveNetworkInfo();
             if (n == null) return "无网络";
             if (n.getType() == ConnectivityManager.TYPE_WIFI) return "WiFi";

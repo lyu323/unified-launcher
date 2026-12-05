@@ -1,0 +1,64 @@
+package net.lyu323.unified;
+
+/**
+ * v4.0.2 版本历史：把散落在三个仓库 / 多次 Release 的迭代整理成一页。
+ * 历史 APK 与各版本源码 zip 统一挂在 archive Release，避免逐个翻旧 Release。
+ */
+public final class VersionHistory {
+    private VersionHistory() {}
+
+    public static final String ARCHIVE =
+            "https://github.com/lyu323/unified-launcher/releases/tag/archive";
+    public static final String CHM_REPO = "https://github.com/lyu323/chmlfrp-launcher";
+    public static final String CPO_REPO = "https://github.com/lyu323/cpolar-launcher";
+    public static final String UNI_REPO = "https://github.com/lyu323/unified-launcher";
+
+    /** 版本|时间|要点|归档锚点 */
+    public static final String[] ENTRIES = {
+        "ChmlFrp 初版|2026-11-22|真编译 APK；OAuth+PKCE、/tunnel_config、前台服务、实时日志|chmlfrp-early",
+        "ChmlFrp v2.0|2026-11-22|修 error=13；四页导航、状态卡、配置自检|chmlfrp-v2",
+        "ChmlFrp v2.1|2026-11-22|修 --strict-config；内核徽章、守护代次、预检|chmlfrp-v2",
+        "ChmlFrp v2.2|2026-11-22|隧道与流量卡、速度换算、60 秒曲线|chmlfrp-v2",
+        "ChmlFrp v2.7|2026-11-23|第 21 套 OriginOS 玻璃、通知栏可运行、四层架构|chmlfrp-v2",
+        "ChmlFrp v2.8|2026-11-23|多隧道、其他登录、免责声明、隐藏后台|chmlfrp-v2",
+        "ChmlFrp v2.9|2026-11-23|隧道解析兼容、设备实时信息、联系作者 QQ|chmlfrp-v2",
+        "ChmlFrp v3.0 / v3.0.1|2026-11-23|QQ 直达加好友页、修守护自杀循环、删自动复制|chmlfrp-v3",
+        "ChmlFrp v3.1.0|2026-11-24|接 GitHub 检查更新、两仓库互链|chmlfrp-v3.1.0",
+        "ChmlFrp v3.2.0|2026-11-24|包名 net.lyu323.chmlfrp、更新缓存、内联 MIT|chmlfrp-v3.2.0",
+        "ChmlFrp v3.3.0|2026-11-24|App 内本地下载、启动自动检查、3D 启动特效|chmlfrp-v3.3.0",
+        "Cpolar v1.0|2026-11-23|从零做；cpolar.yml 多隧道、4040 地址抓取、导入内核|cpolar-v1.0",
+        "Cpolar v1.1.0|2026-11-24|接 GitHub 检查更新|cpolar-v1.1.0",
+        "Cpolar v1.2.0|2026-11-24|包名 net.lyu323.cpolar、修 QQ 跳浏览器|cpolar-v1.2.0",
+        "Cpolar v1.3.0|2026-11-24|本地下载、自动检查、3D 启动特效|cpolar-v1.3.0",
+        "Cpolar v1.4.0|2026-12-05|补齐守护重连 / 通知 15 字段 / 预检 / 多账号等 chm 特性|cpolar-v1.4.0",
+        "统一隧道 v4.0.0|2026-12-05|两引擎合体成一个 APK；6 个内核 so；双控制台原样保留|unified-v4.0.0",
+        "统一隧道 v4.0.1|2026-12-06|修启动闪退（主线程网络）；CrashLog、预检、日志隔离、全新壳|unified-v4.0.1",
+        "统一隧道 v4.0.2|2026-12-06|修通知正文越界；通知体检 / 冲突自检 / 兼容报告 / 历史归档|unified-v4.0.2",
+    };
+
+    public static String text() {
+        StringBuilder b = new StringBuilder("版本历史 · 三个开源仓库\n\n");
+        for (String e : ENTRIES) {
+            String[] p = e.split("\\|", 4);
+            b.append("● ").append(p[0]).append("  ·  ").append(p[1]).append('\n')
+             .append("   ").append(p[2]).append('\n');
+        }
+        b.append("\n历史 APK 与各版本源码 zip 统一挂在归档 Release：\n")
+         .append(ARCHIVE).append("\n\n")
+         .append("仓库：\n  ChmlFrp  ").append(CHM_REPO).append('\n')
+         .append("  Cpolar    ").append(CPO_REPO).append('\n')
+         .append("  统一隧道  ").append(UNI_REPO).append('\n');
+        return b.toString();
+    }
+
+    /** 历史条目 → 对应 Release / 归档下载链接 */
+    public static String urlFor(int index) {
+        if (index < 0 || index >= ENTRIES.length) return ARCHIVE;
+        String[] p = ENTRIES[index].split("\\|", 4);
+        String tag = p[3];
+        if (tag.startsWith("unified-v")) return UNI_REPO + "/releases/tag/" + tag.substring(8);
+        if (tag.startsWith("chmlfrp-v3.")) return CHM_REPO + "/releases/tag/" + tag.substring(8);
+        if (tag.startsWith("cpolar-v1.")) return CPO_REPO + "/releases/tag/" + tag.substring(7);
+        return ARCHIVE;
+    }
+}

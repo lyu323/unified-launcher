@@ -36,7 +36,7 @@ echo "== aapt2 link =="
 $BT/aapt2 link -o base.apk -I "$AJ" \
     --manifest AndroidManifest.xml \
     --min-sdk-version 23 --target-sdk-version 35 \
-    --version-code 2 --version-name 4.0.1 \
+    --version-code 3 --version-name 4.0.2 \
     --java gen res.zip
 
 WORK_ABS="$PWD/work.apk"
@@ -64,7 +64,7 @@ KS_FILE="${KS_FILE:-$PWD/unified.jks}"
 # （apksig 的 v2 摘要走多线程 chunk digest）。设 SIGN_TMPDIR 指向内存盘，
 # 可把输入/输出临时放到 tmpfs 上签名，签完再拷回 OUT_DIR。
 SIGN_IN="aligned.apk"
-SIGN_OUT="$OUT_DIR/UnifiedLauncher-v4.0.1.apk"
+SIGN_OUT="$OUT_DIR/UnifiedLauncher-v4.0.2.apk"
 if [ -n "${SIGN_TMPDIR:-}" ] && [ -d "$SIGN_TMPDIR" ]; then
     cp aligned.apk "$SIGN_TMPDIR/unified-aligned.apk"
     SIGN_IN="$SIGN_TMPDIR/unified-aligned.apk"
@@ -76,15 +76,15 @@ if [ -n "${KS_PASS:-}" ] && [ -f "$KS_FILE" ]; then
         --key-pass "pass:${KEY_PASS:-$KS_PASS}" \
         --v1-signing-enabled true --v2-signing-enabled true \
         --out "$SIGN_OUT" "$SIGN_IN"
-    if [ "$SIGN_OUT" != "$OUT_DIR/UnifiedLauncher-v4.0.1.apk" ]; then
-        cp "$SIGN_OUT" "$OUT_DIR/UnifiedLauncher-v4.0.1.apk"
+    if [ "$SIGN_OUT" != "$OUT_DIR/UnifiedLauncher-v4.0.2.apk" ]; then
+        cp "$SIGN_OUT" "$OUT_DIR/UnifiedLauncher-v4.0.2.apk"
         rm -f "$SIGN_IN" "$SIGN_OUT"
     fi
     echo "== verify =="
-    $BT/apksigner verify --verbose "$OUT_DIR/UnifiedLauncher-v4.0.1.apk"
+    $BT/apksigner verify --verbose "$OUT_DIR/UnifiedLauncher-v4.0.2.apk"
 else
     echo "== 未配置 KS_PASS / keystore，输出未签名 APK（仅供本地调试）=="
-    cp aligned.apk "$OUT_DIR/UnifiedLauncher-v4.0.1-unsigned.apk"
+    cp aligned.apk "$OUT_DIR/UnifiedLauncher-v4.0.2-unsigned.apk"
 fi
 ls -lh "$OUT_DIR"
 echo "== 完成 =="
