@@ -86,11 +86,12 @@ public final class SnippetRunner {
                 }
             }
             if (!done) {
+                try { reader.join(300); } catch (Throwable ignored) {}
                 p.destroy();
                 r.ok = false;
                 r.output = "[超时] 超过 " + timeoutSec + " 秒已终止\n" + sb;
             } else {
-                try { reader.join(500); } catch (Throwable ignored) {}
+                try { reader.join(1200); } catch (Throwable ignored) {}
                 r.ok = r.code == 0;
                 r.output = sb.length() > 0 ? sb.toString() : "(无输出，退出码 " + r.code + ")";
             }

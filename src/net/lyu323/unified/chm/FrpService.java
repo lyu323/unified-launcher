@@ -162,6 +162,7 @@ public class FrpService extends Service {
             epoch++;   // 先让旧守护代次失效，destroy 打断 readLine 时不会被判成故障
             stopTunnel();
             running = false;
+            net.lyu323.unified.LiveState.broadcast(FrpService.this, "chm", false, "unified");
             proc = null;
             append(this, "[启动器] 通知栏请求重启，已先停止旧进程");
         }
@@ -268,6 +269,7 @@ public class FrpService extends Service {
                 starting = false;
                 Traffic.finish(this);
                 running = false;
+                net.lyu323.unified.LiveState.broadcast(FrpService.this, "chm", false, "unified");
                 proc = null;
                 startedAt = 0;
                 stopForeground(true);
@@ -362,6 +364,7 @@ public class FrpService extends Service {
             proc = pb.start();
             mine = proc;
             running = true;
+            net.lyu323.unified.LiveState.broadcast(FrpService.this, "chm", true, "unified");
             starting = false;   // 真正拉起后才放开去重
             startedAt = System.currentTimeMillis();
             append(this, "[启动器] 进程已拉起 · 参数 " + safeCmd(cmd));
@@ -424,6 +427,7 @@ public class FrpService extends Service {
             // 这里绝不能无条件清掉，否则会「拉起 → 忽略重复启动 → code=143」循环。
             if (mine == null || proc == mine) {
                 running = false;
+                net.lyu323.unified.LiveState.broadcast(FrpService.this, "chm", false, "unified");
                 proc = null;
                 startedAt = 0;
             }

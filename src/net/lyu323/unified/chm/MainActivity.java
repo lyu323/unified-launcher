@@ -536,8 +536,10 @@ public class MainActivity extends Activity {
         texts.addView(titleRow);
 
         TextView sub = new TextView(this);
-        sub.setText("安卓端 frpc · v2 API · 免 Root · "
-                + net.lyu323.unified.BuildInfo.label("ChmlFrp"));
+        // v4.1.0：同时显示「控制台自身版本」与「统一壳版本」，并给出线上仓库核对入口
+        sub.setText("ChmlFrp 控制台 v" + EngineInfo.VERSION
+                + " · 统一 v" + net.lyu323.unified.BuildInfo.VERSION
+                + " · 安卓端 frpc · 免 Root");
         sub.setTextSize(11);
         sub.setTextColor(0xFFD6E4FF);
         sub.setPadding(0, Ui.dp(this, 3), 0, 0);

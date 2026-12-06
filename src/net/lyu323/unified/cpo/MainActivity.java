@@ -232,8 +232,10 @@ public class MainActivity extends Activity {
         texts.addView(titleRow);
 
         TextView s = new TextView(this);
-        s.setText("本地启动 cpolar 官方客户端 · 免 Root · "
-                + net.lyu323.unified.BuildInfo.label("Cpolar"));
+        // v4.1.0：同时显示「控制台自身版本」与「统一壳版本」
+        s.setText("Cpolar 控制台 v" + EngineInfo.VERSION
+                + " · 统一 v" + net.lyu323.unified.BuildInfo.VERSION
+                + " · 免 Root · 官方客户端");
         s.setTextSize(11);
         s.setTextColor(0xFFD6E4FF);
         s.setSingleLine(true);

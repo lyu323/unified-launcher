@@ -1,5 +1,105 @@
 # 更新日志
 
+## v4.1.0 · 真机截图六连修 + UI 全部推倒重来
+
+这一轮全部来自你发的 6 张真机截图，逐条对着改，不是凭感觉优化。
+
+### ① 明明运行了却不显示（图 1 / 2 / 3）
+
+**根因不是检测不到，是「只画了一次」**：
+
+| 位置 | 原来 | 现在 |
+| --- | --- | --- |
+| 首屏「当前状态」 | `buildUi()` 时构造的静态快照，之后永远不刷新 | 持有 5 个 TextView 引用，`refresher` 每 2 秒 + `onResume` + 广播到达时 `refreshOverview()` |
+| 引擎总览卡 | 只读本进程 `FrpService.isRunning()` | 改读 `LiveState`，综合本进程 / 独立控制台广播 / 端口探测 |
+| 「一键部署」弹窗 | 一次性 `DeployStore.summary()`，启动后 dismiss 再重开（闪一下） | 原地每 1.5 秒刷新状态文本与运行行，不重开 |
+
+**跨进程**：你在独立 `chmlfrp-launcher` / `cpolar-launcher` 里启动隧道时，
+统一壳是另一个进程，静态变量读不到。现在 4 个 Service 启停都发
+`net.lyu323.unified.STATE` 广播，统一壳用 `RECEIVER_EXPORTED` 动态接收；
+再兜底每 3 秒异步探测本机 `9200` / `4040`，即使广播没到也能显示
+「外部控制台运行中（来源）」。
+
+### ② UI 全部推倒重来（统一壳 + 两个控制台 + 内嵌控制台）
+
+新增 `Design.java`（统一壳）与 4 份 `Ui.java` / 4 份 `Theme.java` 共用
+**Aurora** 色板：墨黑底 `#080C13`、单层卡片 `#121A27`、单一薄荷强调
+`#5EE6C4`、语义色 OK/WARN/ERR/INFO，20dp 圆角、8pt 网格、清晰字号阶梯。
+不再有满屏青绿渐变和层层描边。
+
+- 统一壳：去掉 hero 大渐变卡与四宫格色块 → 品牌条 + 状态卡 +
+  `actionRow` 大行卡；「常用工具 / 本地建站 / 更多功能」里 **32 个等高按钮
+  全部换成 `menuRow` 行式菜单**（图标 + 标题 + 副标题 + `›` + 细分隔线）。
+- 两个独立控制台：`Theme.base()` 与默认主题换成 Aurora，卡片/按钮/tab/弹窗/
+  日志/输入框全部跟随；`heroCard` 圆角 24。
+- 两个内嵌控制台：同一套 `Ui.java` 色板，header 也换深色。
+- 弹窗 `Sheet`：墨黑底、26dp 级圆角、顶部步骤徽章保留、按钮栏固定。
+
+### ③ 控制台只显示统一版本（图 5）
+
+**连 GitHub 线上代码核对过，不是猜的**：
+
+| 仓库 | 线上文件 | 核对时 L39 |
+| --- | --- | --- |
+| chmlfrp-launcher | [AppInfo.java](https://github.com/lyu323/chmlfrp-launcher/blob/main/src/net/lyu323/chmlfrp/AppInfo.java) | `VERSION = "3.3.4"` |
+| cpolar-launcher | [AppInfo.java](https://github.com/lyu323/cpolar-launcher/blob/main/src/net/lyu323/cpolar/AppInfo.java) | `VERSION = "1.4.4"` |
+
+而统一壳内嵌的 `chm/EngineInfo.java` 还停在 **3.3.0**、
+`cpo/EngineInfo.java` 停在 **1.4.0**（图 3 那行 `ChmlFrp v3.3.0 × Cpolar v1.4.0`
+就是这么来的）；header 副标题只拼了 `BuildInfo.label()`，它返回
+「统一 v4.0.10」——所以你看不到控制台自己的版本。
+
+修复：
+- 两个 `EngineInfo` 同步，本轮三仓库统一升到 **v3.4.0 / v1.5.0 / v4.1.0**
+- 内嵌 header 改成 `ChmlFrp 控制台 v3.4.0 · 统一 v4.1.0 · 安卓端 frpc · 免 Root`
+- 新增「🌐 线上版本核对」页：列出本包 versionName/versionCode、两个控制台版本，
+  三个按钮直接打开 `blob/main` 的 `AppInfo.java` / `BuildInfo.java`，不转述
+
+### ④ 脚本运行器没效果 / 运行后自动关窗（图 6）
+
+**根因**：`Sheet.add()` 里写死了 `real.onClick(v); d.dismiss();` ——
+点「▶ 运行」弹窗立刻关掉，子线程的输出回来时 TextView 已经不可见，
+看起来就是「没效果」。
+
+- 新增 `Sheet.addStickyButton()`：点了**不关弹窗**；脚本运行 / 复制输出 /
+  清空输出 / 站点刷新 / 日志清空全部改用它
+- 运行中禁用按钮防重复，输出带耗时、退出码、成功与否
+- `lastSnippetOut` 静态缓存：重开弹窗也保留上次输出
+- `SnippetRunner` 输出读取 `join` 500ms → 1200ms，超时分支也先 drain 一次
+
+### ⑤ 站点全部优化（图 2）
+
+- 启动前**异步**端口占用探测（600ms 超时放子线程，不卡 UI），被占用给具体报告
+- 部署弹窗与站点状态页都改成每 1.5 / 2 秒原地刷新，不再 dismiss 重开
+- 新增「📁 站点文件」浏览器：列目录、按名排序、点文件进编辑器、
+  长按复制完整路径、新建 HTML 文件（文件名白名单校验）
+- 状态行显示请求数、运行时长、本机地址；「本机预览」未启动时不跳浏览器而是提示
+- 模板库 / 端口速查 / 备份保持，入口统一收进行式菜单
+
+### ⑥ 关弹窗要重新下载 + 下载速度（问题 6）
+
+**根因**：`localDownload()` 每次开弹窗都 `ApkDownloader.start()` 起一条新线程，
+回调挂旧弹窗的 TextView 上，新弹窗从 0 显示 → 观感就是「重新下载」。
+
+- `ApkDownloader` 改成 **URL 单例任务表**：重复 `start()` 只换观察者 `t.cb`
+  并回放 `state/progress/stats`，后台线程不依赖任何 UI 对象
+- 弹窗「关闭（后台继续）」只 dismiss；只有显式「⏸ 取消下载」才暂停
+- 已完成且校验通过的文件直接 `done()`，不重复下
+- **4 连接分段并发**：先 `Range: bytes=0-0` 探总长，支持且 > 1MB 就分 4 段，
+  每段独立 `.pN` 断点；完成后合并 + ZIP/Manifest 校验；不支持 Range 自动回退
+  单连接 `.part` 断点
+- 坏分段/坏 `.part` 一律删除，避免永远从坏断点续传
+- 4 份下载器（统一壳 2 + 独立仓库 2）同步
+
+### ⑦ 校验与边界
+
+- 三仓库全量 javac：统一壳 **864 classes** / chm 323 / cpo 238
+- 5 个 APK 均 v1/v2/v3 签名；统一两包 dex 完全一致；权限 8 项不变
+- **没有真机验证**：完成本地编译、5 包签名与静态断言；
+  `recreate()` 重绘、跨进程广播、4 段并发在你机型上仍建议确认一次
+- 本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定
+- 每轮同步 GitHub（三仓库 main + tag + 正式 Release + 归档），不用提醒
+
 ## v4.0.10 · UI 设计系统化 + 五项实用功能
 
 上一轮是「照着截图修 bug」，这一轮是**把观感做成可配置的系统**，并补齐几个

@@ -265,6 +265,7 @@ public class CpolarService extends Service {
                 starting = false;
                 Traffic.finish(this);
                 running = false;
+                net.lyu323.unified.LiveState.broadcast(CpolarService.this, "cpo", false, "unified");
                 proc = null;
                 startAt = 0;
                 refreshNotify();
@@ -343,6 +344,7 @@ public class CpolarService extends Service {
             mine[0] = pb.start();
             proc = mine[0];
             running = true;
+            net.lyu323.unified.LiveState.broadcast(CpolarService.this, "cpo", true, "unified");
             startAt = System.currentTimeMillis();
             sp().edit().putBoolean("running", true).putLong("startAt", startAt)
                     .putString("exit", "").commit();
@@ -396,6 +398,7 @@ public class CpolarService extends Service {
                 }
                 if (my == epoch && proc == p) {
                     running = false;
+                    net.lyu323.unified.LiveState.broadcast(CpolarService.this, "cpo", false, "unified");
                     proc = null;
                     sp().edit().putBoolean("running", false)
                             .putString("exit", String.valueOf(code)).commit();

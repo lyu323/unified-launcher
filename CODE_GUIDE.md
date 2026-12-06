@@ -45,6 +45,8 @@
 | `src/net/lyu323/unified/BackupStore.java` | 设置备份恢复白名单 | 加新导出字段（脱敏边界别放宽） |
 | `src/net/lyu323/unified/SiteTemplates.java` | 4 套站点模板 | 加新模板 |
 | `src/net/lyu323/unified/UsageStore.java` | 本机使用记录 | 加新埋点 |
+| `src/net/lyu323/unified/Design.java` | **v4.1.0 Aurora 唯一色板** | 改观感只改这里 |
+| `src/net/lyu323/unified/LiveState.java` | 跨进程状态桥 + 端口探测 | 加新状态源 |
 | `AndroidManifest.xml` | 包名、权限、版本、入口 Activity | 加权限 / 改版本 |
 
 另外三个 `package-info.java`（根包 / chm / cpo）是**包级说明书**，
@@ -304,3 +306,32 @@ Sheet.MaxScroll 父容器 WRAP → 收到 heightSpec=UNSPECIFIED
 `ApkDownloader.fetch()` 里三处校验失败都调了 `part.delete()`。
 如果只抛异常不删，下次重试会带着坏断点继续 append，永远校验不过、
 永远下不完。改这段时别把 `delete()` 优化掉。
+
+
+---
+
+## 12. v4.1.0 四条硬约束（改代码前先读）
+
+**① 状态不要再画一次性快照**
+
+任何「运行中 / 未运行」的 TextView 都必须持有引用，并在 `refresher`、
+`onResume`、状态广播到达时刷新。直接 `addView(text(isRunning() ? ... : ...))`
+就会复现「明明运行了却不显示」。跨进程一律走 `LiveState`，不要直接读
+`FrpService.isRunning()`。
+
+**② 观感只改 Design / Ui，不要在页面里写死颜色**
+
+统一壳读 `Design.*`，两个控制台读各自 `Ui.*` 的 Aurora 静态色板与
+`Theme.base()`。页面里出现 `0xFF111E30` 这类字面量，Aurora 就会破相。
+
+**③ 弹窗按钮别再无条件 dismiss**
+
+需要「运行 / 刷新 / 复制后继续看结果」的按钮一律用
+`Sheet.addStickyButton()`。原来 `Sheet.add()` 写死 `d.dismiss()`，
+是脚本运行器「没效果」的根因。
+
+**④ 下载任务必须单例，观察者可替换**
+
+`ApkDownloader` 按 URL 只许有一个后台 Task；所有回调通过 `emit()` 读
+`t.cb`，不许把 TextView / Sheet 直接传进线程。弹窗关闭不取消任务，
+只有用户点「取消下载」才停。分段文件损坏必须删除，否则永远续传坏数据。

@@ -1,4 +1,4 @@
-# v4.0.10 自检清单
+# v4.1.0 自检清单
 
 本文件记录交付前逐项核对的口径，便于复现与二次验证。全部为本机静态校验，
 **不代表真机联网起隧道已验证**。
@@ -224,3 +224,18 @@
 | 记录 | `MAX == 60`；`add/text/clear` |
 | 独立仓库 | `showWhatsNew410()` + 设置页入口 |
 | 归档 | 追加 7 项（5 APK + source + notes） |
+
+
+## v4.1.0 核对
+
+| 项 | 期望 |
+| --- | --- |
+| 新类 | `Design.java` / `LiveState.java` |
+| 状态 | `refresher` 含 `LiveState.tick()` + `refreshOverview()`；`onResume` 含 `refreshOverview()` |
+| 跨进程 | 4 个 Service 含 `net.lyu323.unified.STATE`；`onCreate` 含 `RECEIVER_EXPORTED` |
+| UI | `Design.ACCENT = 0xFF5EE6C4`；`menuRow` / `actionRow`；32 个 `menuRow` |
+| 控制台版本 | 两个 `EngineInfo` 为 3.4.0 / 1.5.0；header 含 `控制台 v`；`onlineVersionCheck()` 含 3 个 blob/main 链接 |
+| 脚本 | `addStickyButton` 存在；`snippetRunner` 用它；`lastSnippetOut` 存在 |
+| 站点 | `PortProbe.probe(port)` 在子线程；`siteFiles()` 存在；部署/状态弹窗含 `OnDismissListener` |
+| 下载 | 4 份下载器含 `HashMap<String, Task>`、`SEGMENTS = 4`、`bytes=0-0`、`.p"`、`deleteParts` |
+| 弹窗 | `localDownload` 含 `isActive(url)` 与 `cancel(url)`，无无条件 dismiss 取消 |

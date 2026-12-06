@@ -1,4 +1,4 @@
-# 统一隧道启动器 · 可执行任务清单（v4.0.10）
+# 统一隧道启动器 · 可执行任务清单（v4.1.0）
 
 > 把两轮需求（7 条原始 + 4 条本轮）拆成可验收的任务。
 > 状态：✅ 已完成并交付 / ⚠️ 部分完成（有客观限制，见备注） / 📌 需你操作。
@@ -304,3 +304,28 @@
 | 文档 | CHANGELOG/HISTORY/README/FAQ/TASKS/CHECKLIST/CODE_GUIDE/RELEASE_NOTES 全含 v4.0.10 |
 | 互链 | 5 个 APK 文件名与 tag 全为 v4.0.10 / v3.3.4 / v1.4.4 |
 | 边界 | 备份不含令牌/日志；模板零外部依赖；记录只记动作与结论 |
+
+
+## T. 第九轮（真机六连修 + Aurora）· v4.1.0
+
+| # | 任务 | 状态 | 验收 |
+| --- | --- | --- | --- |
+| T1 | 状态实时化 | ✅ | `LiveState` + `refreshOverview()` 进入 refresher / onResume / 广播 |
+| T2 | 跨进程状态 | ✅ | 4 个 Service 发 `net.lyu323.unified.STATE`；统一壳 RECEIVER_EXPORTED |
+| T3 | UI 推倒重来 | ✅ | `Design.java`；4 份 Ui + 4 份 Theme 改 Aurora；`menuRow` / `actionRow` |
+| T4 | 控制台版本 | ✅ | 两个 EngineInfo 同步；header 双版本；`onlineVersionCheck()` 直开 GitHub |
+| T5 | 脚本运行器 | ✅ | `addStickyButton`；输出缓存 / 防重复 / 耗时退出码 |
+| T6 | 站点 | ✅ | 端口预检（异步）/ 实时刷新 / `siteFiles()` 文件浏览器 |
+| T7 | 下载 | ✅ | 4 份下载器单例 + 4 段并发 + 分段断点 + 坏分段删除 |
+| T8 | 同步 GitHub | ✅ | 每轮必做 |
+
+## U. 第九轮验收清单
+
+| 项 | 期望 |
+| --- | --- |
+| 版本 | 统一 4.1.0 / 12；chm 3.4.0 / 22；cpo 1.5.0 / 10 |
+| 编译 | javac 864 / 323 / 238 |
+| 状态 | `LiveState.java` 存在；refresher 含 `refreshOverview()` |
+| UI | 4 份 Ui.java 含 `0xFF5EE6C4`；4 份 Theme.java base 为 Aurora |
+| 下载 | 4 份下载器含 `TASKS` / `SEGMENTS = 4` / `Range: bytes=0-0` / `.p"` |
+| 文档 | 8 份全含 v4.1.0；互链 5 个 APK 指向新 tag |
