@@ -1,4 +1,4 @@
-# v4.0.7 自检清单
+# v4.0.8 自检清单
 
 本文件记录交付前逐项核对的口径，便于复现与二次验证。全部为本机静态校验，
 **不代表真机联网起隧道已验证**。
@@ -173,3 +173,20 @@
 | 新手注释 | `CODE_GUIDE.md` + 3 个 `package-info.java` + 8 处「【新手导读】」 |
 | 独立仓库 | `AppInfo` / `package-info.java` / `CODE_GUIDE.md`；`APP_VERSION = AppInfo.VERSION`；javac 通过 |
 | GitHub | `releases/latest = v4.0.7`；归档追加；两个独立仓库 pushed |
+
+
+## v4.0.8 追加核对
+
+| 项 | 期望 |
+| --- | --- |
+| 版本 | 统一 `BuildInfo.VERSION=4.0.8` / code 9 / Manifest / build.sh 一致；chm 3.3.2/19；cpo 1.4.2/7 |
+| MiniWebServer | 默认 127.0.0.1；`/api/run` 默认关 + token + 8s 超时 + 32KB 上限 + 局域网强制拒绝；canonical 防穿越；`/api/health`、`/api/info` |
+| SnippetRunner | `/system/bin/sh -c`，10s 超时，4 个只读模板，输出回主线程 |
+| DeployStore | SP 配置 + 示例站点（index.html/style.css/api.sh）+ `tunnelSnippets(port)` |
+| ReleaseLinks | 5 个 `Item`（统一 2 / chm 2 / cpo 1）+ 4 条仓库/归档入口 + `report()` |
+| 统一壳 6 页 | 依次能在「创意功能」分组进到；`deployHub` 启停/预览/设置/编辑/复制/日志/重置 |
+| UI | 统一壳 `gradientCard` / `section` 色条 / Sheet 副标题徽章 / 主按钮 bold / 引擎卡高光；独立仓库 `Ui.heroCard/chip/sectionBar` |
+| 独立仓库 | 各自 `RelatedLinks.java` + `relatedVersions()` + 设置页按钮 + hero 卡 |
+| 文档 | CHANGELOG/HISTORY/README/FAQ/TASKS/CHECKLIST/RELEASE_NOTES/CODE_GUIDE 全部含 v4.0.8 与 5 版本互链表 |
+| 能力边界 | 明确不提供 Node/Python/PHP/Docker/MySQL、不提供服务器、不承诺 7×24 保活 |
+| GitHub | 三个仓库 main + tag + 正式 Release；统一 `releases/latest = v4.0.8`；归档追加 7 项 |

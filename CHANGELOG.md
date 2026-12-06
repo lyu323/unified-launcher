@@ -1,5 +1,72 @@
 # 更新日志
 
+## v4.0.8 · 创意功能（本地建站 / 一键部署 / 代码速跑）+ 三处 UI 优化 + 三仓库互链
+
+### ① 加其他功能和创意：能落地的都做了，跑不了的也如实写清楚
+
+用户举例「后端代码运行 + 一键部署网站」。安卓上没有自带 Node / Python / Docker，
+画饼不如做一套**零依赖、真的能跑**的：
+
+| 新功能 | 实现 | 入口 |
+| --- | --- | --- |
+| **🌐 MiniWeb 本地网站服务器** | 纯 Java `ServerSocket` 写的 HTTP/1.1 服务，零第三方依赖、零 Root。静态文件 / MIME / 目录索引 / `index.html` / canonical 路径防穿越 | 「🚀 一键部署」→ 启动 |
+| **🧩 轻量后端 `/api/run`** | 把一段 sh 脚本当接口跑，stdout 包成 JSON 返回。默认关闭、需一次性 token、8 秒超时、32 KB 输出上限、局域网模式强制拒绝 | 部署设置 → 开启脚本 API |
+| **💻 代码速跑** | App 内粘贴脚本 → 子线程 `ProcessBuilder("/system/bin/sh","-c",...)` → 回主线程看输出。4 个只读模板，不提权、不 su | 「💻 代码速跑」 |
+| **✏️ 站点编辑器** | 直接编辑 `index.html` / `style.css` / `api.sh`，保存即生效（服务器每次请求都读文件，无需重启） | 「✏️ 编辑站点文件」 |
+| **🚀 一键部署网站** | ① 起本地端口 → ② 本机 / 局域网预览 → ③ 生成 `frpc.ini` / `cpolar.yml` 片段 → ④ 复制进对应控制台启动隧道 → ⑤ 拿公网地址。内置一套可直接看的示例站点 | 「🚀 一键部署网站」 |
+| **🌐 状态与访问日志** | 运行时长、请求数、流量、错误数、最近 120 条访问日志 | 「🌐 本地站点状态」 |
+
+**明确跑不了**（App 内「ℹ️ 能做什么 / 不能做什么」页也写了，不画饼）：
+Node.js / Python / PHP / Docker / MySQL / Redis —— 都需要额外可执行二进制或运行时，
+本 App 不内置、不下载、不提权。**公网访问靠你自己的 ChmlFrp / Cpolar 隧道，
+本 App 不提供任何服务器、节点或域名**；MiniWeb 是进程内普通线程、不是前台服务，
+不承诺 7×24 保活。
+
+安全上：默认只绑 `127.0.0.1`；`/api/run` 默认关闭且带 token；开局域网（0.0.0.0）
+时强制禁用脚本接口，避免别人远程执行脚本。
+
+### ② 优化 UI 三个仓库
+
+| 仓库 | 三处可感知的优化 |
+| --- | --- |
+| **统一壳** | ① 分区标题加左侧色条 + 渐变 `gradientCard` + 首屏 hero 卡，创意功能独立分组不再埋在 30 个按钮里；② `Sheet` 副标题改圆角徽章、主按钮加粗分级；③ 引擎卡片顶部加渐变高光条 |
+| **chmlfrp-launcher** | ① `Ui.heroCard()` 渐变卡；② `Ui.chip()` 版本徽章；③ `Ui.sectionBar()` 带色条分区标题 + 设置页 hero 布局 |
+| **cpolar-launcher** | 同上三个组件同步落地，设置页一致 |
+
+（上一轮 v4.0.7 修的弹窗裁切 / 按钮断句 / 动态限高继续保留。）
+
+### ③ 三个仓库同时更新 + 链接 5 个版本
+
+三个仓库同一轮发版，App 内与 README 里都把 **统一 2 版 + chm 2 版 + cpo 1 版** 互链：
+
+| 分组 | 产物 | 大小 | 直链 |
+| --- | --- | --- | --- |
+| 统一 2 版 | `UnifiedLauncher-v4.0.8.apk` 主包 | 12 MB | `unified-launcher/releases/download/v4.0.8/` |
+| 统一 2 版 | `UnifiedLauncher-v4.0.8-allabi.apk` | 30 MB | 同 tag |
+| chm 2 版 | `ChmlFrpLauncher-v3.3.2-arm64.apk` | 13 MB | `chmlfrp-launcher/releases/download/v3.3.2/` |
+| chm 2 版 | `ChmlFrpLauncher-v3.3.2-allarch.apk` | 41 MB | 同 tag |
+| cpo 1 版 | `CpolarLauncher-v1.4.2.apk` | 34 MB | `cpolar-launcher/releases/download/v1.4.2/` |
+
+- 统一壳新增「📦 全版本下载中心」：5 个条目点开显示详情 / 打开直链 / 复制链接，
+  外加 3 个仓库主页 + 归档 Release 入口，可一次复制全部链接
+- 两个独立启动器各加「📦 相关版本 / 三仓库互链」页（各自 `RelatedLinks` 常量表）
+- 三个仓库的 README / CHANGELOG / Release Notes 全部交叉链接
+- 链接集中在 `ReleaseLinks.java` / `RelatedLinks.java` 单一来源，不会出现旧 tag
+
+| 仓库 | 版本 | 这轮更新 |
+| --- | --- | --- |
+| `unified-launcher` | v4.0.7 → **v4.0.8** / code 9 | 上述全部 |
+| `chmlfrp-launcher` | v3.3.1 → **v3.3.2** / code 19 | UI 三组件 + 互链页 + 文档 |
+| `cpolar-launcher` | v1.4.1 → **v1.4.2** / code 7 | UI 三组件 + 互链页 + 文档 |
+
+### ④ 校验与边界
+
+- 三仓库全量 javac 通过：统一壳 **764 classes** / chm 312 / cpo 227
+- 5 个 APK 均 v1/v2/v3 签名；统一两个 APK 的 dex 完全一致；权限 7 项无新增
+- 版本 4.0.8 / code 9；包名、签名、`extractNativeLibs="true"` 不变
+- 未做真机验证，完成本地编译 / 签名 / 静态断言
+- **每轮都会同步 GitHub**（三个仓库 main + tag + 正式 Release + 归档），不用提醒
+
 ## v4.0.7 · 自动识别版本 / UI 修裁切 / 新手注释层 / 三个仓库同步
 
 ### ① UI 优化（对照两张截图）

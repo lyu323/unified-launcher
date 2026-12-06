@@ -9,18 +9,18 @@
 > 非官方项目，与 ChmlFrp、Cpolar 官方无隶属关系。采用 [MIT](LICENSE) 许可。
 > 仓库只收录本 App 自己写的 Java 代码与资源；**第三方内核二进制与签名密钥不随源码分发**。
 
-**当前版本 v4.0.7** · 包名 `net.lyu323.unified` · public / MIT
+**当前版本 v4.0.8** · 包名 `net.lyu323.unified` · public / MIT
 
 ## 下载
 
-[Releases](https://github.com/lyu323/unified-launcher/releases) · 当前版本 **v4.0.7**
+[Releases](https://github.com/lyu323/unified-launcher/releases) · 当前版本 **v4.0.8**
 
 | 文件 | 说明 |
 | --- | --- |
-| `UnifiedLauncher-v4.0.7.apk` | **主包**：仅 arm64-v8a，约 12 MB（推荐） |
-| `UnifiedLauncher-v4.0.7-allabi.apk` | 全 ABI 兼容包，约 30 MB（32 位 / x86_64 设备） |
-| `UnifiedLauncher-v4.0.7-source.zip` | 与本仓库一致的源码快照 |
-| `UnifiedLauncher-v4.0.7-notes.md` | 交付说明与已知限制 |
+| `UnifiedLauncher-v4.0.8.apk` | **主包**：仅 arm64-v8a，约 12 MB（推荐） |
+| `UnifiedLauncher-v4.0.8-allabi.apk` | 全 ABI 兼容包，约 30 MB（32 位 / x86_64 设备） |
+| `UnifiedLauncher-v4.0.8-source.zip` | 与本仓库一致的源码快照 |
+| `UnifiedLauncher-v4.0.8-notes.md` | 交付说明与已知限制 |
 
 
 ## v4.0.1 · 历史（修复启动闪退）
@@ -38,14 +38,14 @@
 详见 [CHANGELOG.md](CHANGELOG.md)。v4.0.0 用户装上新包后，App 内检查更新会提示本版。
 
 
-## v4.0.7 · 当前版本（双包瘦身 + 启动顺序 + 创意功能）
+## v4.0.8 · 当前版本（双包瘦身 + 启动顺序 + 创意功能）
 
 **两个安装包，按设备选**：
 
 | 包 | 适用 | 下载 | 安装后 |
 | --- | --- | --- | --- |
-| `UnifiedLauncher-v4.0.7.apk`（主包） | arm64-v8a（2020 年后绝大多数安卓机） | 约 12 MB | 约 43 MB |
-| `UnifiedLauncher-v4.0.7-allabi.apk` | 32 位 / x86_64 设备 | 30 MB | 62 MB |
+| `UnifiedLauncher-v4.0.8.apk`（主包） | arm64-v8a（2020 年后绝大多数安卓机） | 约 12 MB | 约 43 MB |
+| `UnifiedLauncher-v4.0.8-allabi.apk` | 32 位 / x86_64 设备 | 30 MB | 62 MB |
 
 下载 30 MB、安装后 62 MB 不是 bug：内核是压缩进 APK 的可执行 ELF，
 系统必须解压一份到 `nativeLibraryDir` 才能跑（targetSdk 29+ 禁止从应用
@@ -119,7 +119,7 @@ ABI 目录，所以在每个目录都放一份，保证 64 位设备也能读到
 
 | 项目 | 地址 | 最后版本 |
 | --- | --- | --- |
-| 统一隧道（本仓库） | https://github.com/lyu323/unified-launcher | v4.0.7 |
+| 统一隧道（本仓库） | https://github.com/lyu323/unified-launcher | v4.0.8 |
 | ChmlFrp 启动器 | https://github.com/lyu323/chmlfrp-launcher | v3.3.0 |
 | Cpolar 启动器 | https://github.com/lyu323/cpolar-launcher | v1.4.0 |
 
@@ -147,3 +147,22 @@ bash build.sh
 ```
 
 缺内核或密钥时脚本会明确报错 / 输出未签名调试包，不会硬编码任何凭据。
+
+
+## 🔗 三仓库互链 · 5 个版本（同一轮发布）
+
+| 分组 | APK | 大小 | 直链 |
+| --- | --- | --- | --- |
+| 统一 2 版 | `UnifiedLauncher-v4.0.8.apk` 主包 | 12 MB | https://github.com/lyu323/unified-launcher/releases/download/v4.0.8/UnifiedLauncher-v4.0.8.apk |
+| 统一 2 版 | `UnifiedLauncher-v4.0.8-allabi.apk` | 30 MB | https://github.com/lyu323/unified-launcher/releases/download/v4.0.8/UnifiedLauncher-v4.0.8-allabi.apk |
+| chm 2 版 | `ChmlFrpLauncher-v3.3.2-arm64.apk` | 13 MB | https://github.com/lyu323/chmlfrp-launcher/releases/download/v3.3.2/ChmlFrpLauncher-v3.3.2-arm64.apk |
+| chm 2 版 | `ChmlFrpLauncher-v3.3.2-allarch.apk` | 41 MB | https://github.com/lyu323/chmlfrp-launcher/releases/download/v3.3.2/ChmlFrpLauncher-v3.3.2-allarch.apk |
+| cpo 1 版 | `CpolarLauncher-v1.4.2.apk` | 34 MB | https://github.com/lyu323/cpolar-launcher/releases/download/v1.4.2/CpolarLauncher-v1.4.2.apk |
+
+- 🏠 [统一隧道启动器 · v4.0.8（2 个 APK）](https://github.com/lyu323/unified-launcher)
+- 📦 [ChmlFrp 启动器 · v3.3.2（2 个 APK）](https://github.com/lyu323/chmlfrp-launcher)
+- 🌐 [Cpolar 启动器 · v1.4.2（1 个仓库）](https://github.com/lyu323/cpolar-launcher)
+- 🗄 [归档 Release（历史 APK + 全部源码）](https://github.com/lyu323/unified-launcher/releases/tag/archive)
+
+三个仓库同一轮同步发版，App 内也有「📦 全版本下载中心 / 相关版本」页可直接打开直链。
+主包 / `-allabi` 的唯一区别是多带几份内核，代码、dex、功能、签名、权限完全相同。

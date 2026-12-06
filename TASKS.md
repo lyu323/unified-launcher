@@ -1,4 +1,4 @@
-# 统一隧道启动器 · 可执行任务清单（v4.0.7）
+# 统一隧道启动器 · 可执行任务清单（v4.0.8）
 
 > 把两轮需求（7 条原始 + 4 条本轮）拆成可验收的任务。
 > 状态：✅ 已完成并交付 / ⚠️ 部分完成（有客观限制，见备注） / 📌 需你操作。
@@ -219,3 +219,28 @@
 | 新手注释 | `CODE_GUIDE.md`、`package-info.java`×3、8 处「【新手导读】」 |
 | 独立仓库 | javac 通过；版本号 Manifest / build.sh / AppInfo / UpdateChecker 四处一致 |
 | GitHub | `releases/latest = v4.0.7`；归档 Release 追加；两个独立仓库 pushed |
+
+
+## N. 第六轮反馈（创意功能 / UI 三个 / 三仓库互链）· v4.0.8
+
+| # | 任务 | 状态 | 验收 |
+| --- | --- | --- | --- |
+| N1 | 加其他功能和创意（后端代码运行 / 一键部署网站） | ✅ | `MiniWebServer` 零依赖本地 HTTP 站 + `/api/run` 轻量后端；`SnippetRunner` 代码速跑；`DeployStore` 示例站点 + 隧道配置片段；站点编辑器；状态/访问日志；「ℹ️ 能做什么」如实说明跑不了 Node/Python/Docker |
+| N2 | 优化 UI 三个仓库 | ✅ | 统一壳：色条分区 + 渐变 hero 卡 + 创意分组 / Sheet 徽章 + 主按钮分级 / 引擎卡渐变高光；chm + cpo：`Ui.heroCard()` / `Ui.chip()` / `Ui.sectionBar()` + 设置页 hero 布局 |
+| N3 | 三个仓库同时更新 | ✅ | `unified-launcher` v4.0.8 / `chmlfrp-launcher` v3.3.2 / `cpolar-launcher` v1.4.2，代码 + 文档 + tag + Release 同一轮 |
+| N4 | 链接 chm 2 版 + cpo 1 版 + 统一 2 版 | ✅ | `ReleaseLinks` 5 个 APK 直链 + 3 仓库互链；统一壳「📦 全版本下载中心」；两个独立仓库 `RelatedLinks` 页；三仓库 README 交叉链接表 |
+| N5 | 同步 GitHub | ✅ | 每轮必做：三个仓库 main + tag + 正式 Release + 归档 Release |
+
+## O. 第六轮验收清单
+
+| 项 | 期望 |
+| --- | --- |
+| 版本 | 统一 4.0.8 / code 9；chm 3.3.2 / 19；cpo 1.4.2 / 7；各自四处一致 |
+| 创意功能 6 页 | `deployHub` / `deploySettings` / `siteEditor` / `snippetRunner` / `siteStatus` / `downloadHub` |
+| 核心类 | `MiniWebServer`（安全：默认本机 / token / 超时 / 防穿越）、`SnippetRunner`、`DeployStore`、`ReleaseLinks` |
+| 能力边界 | App 内与文档都写明跑不了 Node/Python/PHP/Docker/MySQL；不提供服务器；不承诺保活 |
+| UI 三组件 | `Ui.heroCard` / `Ui.chip` / `Ui.sectionBar` 在两个独立仓库；统一壳 `gradientCard` / 徽章 / 高光条 |
+| 互链 | 5 个 APK 直链 + 3 个仓库 + 归档，单一来源常量类 |
+| javac | 统一壳 764 / chm 312 / cpo 227 classes |
+| APK | 5 个，均 v1/v2/v3 签名；统一两包 dex 一致；权限 7 项无新增 |
+| GitHub | 三个仓库 releases/latest 分别为 v4.0.8 / v3.3.2 / v1.4.2；归档追加 |

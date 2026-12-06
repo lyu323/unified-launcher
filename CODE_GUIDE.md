@@ -34,6 +34,10 @@
 | `src/net/lyu323/unified/chm/` | ChmlFrp 控制台 + 后台服务 | 改 ChmlFrp 功能 |
 | `src/net/lyu323/unified/cpo/` | Cpolar 控制台 + 后台服务 | 改 Cpolar 功能 |
 | `src/net/lyu323/unified/*Info.java` | 版本号 / 能力清单字典 | 改引擎介绍、版本 |
+| `src/net/lyu323/unified/MiniWebServer.java` | v4.0.8 内置本地 HTTP 网站服务器 | 改建站 / 后端 API |
+| `src/net/lyu323/unified/DeployStore.java` | 部署配置 + 示例站点 + 隧道配置片段 | 改端口 / 目录 / 模板 |
+| `src/net/lyu323/unified/SnippetRunner.java` | 代码速跑 | 改脚本模板 / 超时 |
+| `src/net/lyu323/unified/ReleaseLinks.java` | 5 个 APK + 3 仓库互链单一来源 | 发新版时改 tag 与文件名 |
 | `AndroidManifest.xml` | 包名、权限、版本、入口 Activity | 加权限 / 改版本 |
 
 另外三个 `package-info.java`（根包 / chm / cpo）是**包级说明书**，
@@ -80,6 +84,8 @@ UnifiedActivity.onCreate()                    ← 【入口，从这行开始读
 | 改 3D 动画 | `SplashStage.java`（画）、`UnionSplash.java`（容器）、`splashSettings()`（开关） |
 | 改主题色 | `UnifiedActivity.ACCENTS` 数组 / `chm/Ui.java` / `cpo/Ui.java` 的色板 |
 | 改构建出的包 | `build.sh` 的 `UNIFIED_LIBS_ABI` / `OUT_SUFFIX` 两个环境变量 |
+| 改本地网站端口 / 目录 | `DeployStore`（默认 8080 + App 私有 `www` 目录） |
+| 加一个代码速跑模板 | `SnippetRunner.templates()` / `templateNames()` 各加一行 |
 
 ---
 
@@ -125,6 +131,9 @@ App 内「📦 存储占用 / 内核」页会把四段数值实时读出来给�
 | `chm/FrpService` / `cpo/CpolarService` | 真正跑内核的前台服务 | ⭐⭐⭐ 涉及进程，最后读 |
 | `KernelInspector` / `KernelCompat` | 读 ELF 头判断架构、生成兼容报告 | ⭐⭐ |
 | `VersionHistory` | 版本时间线，纯字符串数组 | ⭐ |
+| `MiniWebServer` | 纯 Java ServerSocket 写的 HTTP 服务，看 `Handler.run()` | ⭐⭐ |
+| `DeployStore` | 部署配置 + 示例站点 + 隧道配置片段 | ⭐ |
+| `ReleaseLinks` | 5 个 APK / 3 仓库互链常量 | ⭐ |
 
 ---
 
@@ -176,3 +185,36 @@ $BT/aapt dump badging ../UnifiedLauncher-v4.0.7.apk | head -6
 
 *这份指南和 `package-info.java`、源码里的「【新手导读】」注释是一套。
 改了架构记得顺手更新这里。*
+
+
+---
+
+## 9. v4.0.8 创意功能速读（本地建站 / 一键部署）
+
+**一句话**：`MiniWebServer` 是一个只用 `java.net.ServerSocket` 写出来的 HTTP 服务，
+把手机上一个文件夹变成网站；公网访问靠已有的 frpc / cpolar 隧道，本 App 不提供服务器。
+
+```
+「🚀 一键部署」
+   ├─ DeployStore.ensureDemoSite()   生成示例 index.html / style.css / api.sh
+   ├─ MiniWebServer.start(root, port, lan, api, token)
+   │     └─ accept 线程 → 每个连接一个 Handler 线程
+   │           ├─ /api/health、/api/info     内置 JSON 接口
+   │           ├─ /api/run?token=…&cmd=…    sh 脚本 → JSON（默认关 + token + 超时）
+   │           └─ 静态文件（canonical 防穿越 + MIME + 目录索引）
+   ├─ 本机 / 局域网预览
+   └─ DeployStore.tunnelSnippets(port)  → 复制 frpc.ini / cpolar.yml 片段 → 进控制台发公网
+```
+
+**改端口 / 目录**去 `DeployStore`；**改网站内容**在 App 里点「✏️ 编辑站点文件」，
+保存即生效（服务器每次请求都读文件，不用重启）；**加脚本模板**去 `SnippetRunner.templates()`。
+
+四条安全底线（**别删**）：
+1. 默认只绑 `127.0.0.1`
+2. `/api/run` 默认关闭、带一次性 token、8 秒超时、32 KB 输出上限
+3. 局域网模式（`0.0.0.0`）下 `/api/run` 强制 403
+4. 静态路径 canonical 校验，杜绝 `../`
+
+能力边界要如实讲：**跑不了 Node / Python / PHP / Docker / MySQL**（没有对应二进制），
+也不承诺 7×24 保活（进程内普通线程，不是前台服务）。App 内「ℹ️ 能做什么 / 不能做什么」
+页和 FAQ 第十七问都写了，别在注释或文案里把它吹成全能后端。
