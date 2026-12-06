@@ -256,3 +256,16 @@
 | 接入 | `externalServiceHub()` 含 `PortProbe.probe(p)` 与 `DeployStore.tunnelSnippets(p)` |
 | 创意 | `portScanHub()` / `siteStatsCard()` / `NavBar.setBadge(..., "新")` |
 | 生命周期 | `statsTicker` 在 `onDestroy` 中 `removeCallbacks` |
+
+
+## v4.3.0 液态玻璃 Dock 核对
+
+| 项 | 期望 |
+| --- | --- |
+| 5 份类 | `unified/GlassDock.java`、`unified/chm/`、`unified/cpo/`、`chmlfrp/`、`cpolar/` |
+| 五件事 | `GLASS_BG` 半透明 / `LensView` 水滴 Path / RGB 三次描边 / `OvershootInterpolator` / `quickPlus` |
+| 参数面板 | `Prefs` 含 capsule/lens/optics/spring/plus + lensScale/zoom/rainbow/stiffness；`isLowEnd` |
+| 统一壳 | `NavBar.build` 调 `GlassDock.wrap`；`UiFrame.build` 带 onPlus、clipChildren、92dp |
+| 4 控制台 | 各含 `GlassDock.wrap(this, tabBar(), tabs, ...)` 与 `quickPlus` |
+| 选中态 | 4 份 switchPage 用 `GlassDock.selectedPill(this)` |
+| 入口 | 长按 DockFrame / 统一壳外观页 / 工具页 / ＋ 快捷菜单 |

@@ -353,3 +353,28 @@
 | 公网 | `PublicUrl` 含 4040 / endpoints / TunnelStore；`isPublic()` 过滤内网 |
 | 后端 | `BackendAdvisor` 含 `.py/.go/.java/.c/.cpp` 与 `quickAnswer()` / `guide()` |
 | 文档 | 8 份全含 v4.2.0；FAQ 第 34~39 问 |
+
+
+## X. 第十一轮（液态玻璃 Dock）· v4.3.0
+
+| # | 任务 | 状态 | 验收 |
+| --- | --- | --- | --- |
+| X1 | 分析抖音链接 | ⚠️ | 短链只返回页面壳 + CSS 错误；按用户提供的文档实现，已如实说明 |
+| X2 | ① 悬浮胶囊 | ✅ | `wrap()` 半透明圆角 + margin；页面底部 92dp；`selectedPill()` |
+| X3 | ② 按压水滴透镜 | ✅ | `LensView.show/hide` 贝塞尔 Path |
+| X4 | ③ 光学彩边 + 放大 | ✅ | RGB 错位描边 + 放大重绘 + 高光 + 阴影 |
+| X5 | ④ 跟手 / 拉长 / 过冲吸附 | ✅ | `onInterceptTouchEvent` + `OvershootInterpolator` |
+| X6 | ⑤ 中间＋仅点击 | ✅ | `quickPlus()`，不在吸附候选 |
+| X7 | 参数面板 + 低端机降级 | ✅ | 5 开关 + 4 SeekBar + `isLowRamDevice` |
+| X8 | 5 个 APK / 三仓库发布 | ✅ | 5 份 GlassDock.java + main/tag/Release |
+
+## Y. 第十一轮验收清单
+
+| 项 | 期望 |
+| --- | --- |
+| 版本 | 统一 4.3.0/14；chm 3.6.0/24；cpo 1.7.0/12 |
+| 编译 | javac 993 / 352 / 267 |
+| 新类 | 5 份 `GlassDock.java`，均含 `LensView` / `DockFrame` / `showSettings` |
+| 接线 | `NavBar` 调 `GlassDock.wrap`；4 个 MainActivity 调 `wrap` + `quickPlus` |
+| 架构 | `UiFrame` clipChildren=false / 92dp / 传 onPlus |
+| 文档 | 8 份全含 v4.3.0；FAQ 第 40~43 问 |

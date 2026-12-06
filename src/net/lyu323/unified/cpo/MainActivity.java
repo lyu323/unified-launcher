@@ -180,7 +180,26 @@ public class MainActivity extends Activity {
         root.addView(host, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        root.addView(tabBar());
+        root.setClipChildren(false);       // v4.3.0：允许透镜冒出胶囊上缘
+        root.addView(GlassDock.wrap(this, tabBar(), tabs,
+                new View.OnClickListener[]{
+                    new View.OnClickListener() { @Override public void onClick(View v) { switchPage(0); } },
+                    new View.OnClickListener() { @Override public void onClick(View v) { switchPage(1); } },
+                    new View.OnClickListener() { @Override public void onClick(View v) { switchPage(2); } },
+                    new View.OnClickListener() { @Override public void onClick(View v) { switchPage(3); } }
+                },
+                GlassDock.quickPlus(this,
+                        new String[]{"控制台", "配置", "日志", "设置",
+                                     "🫧  液态玻璃底栏参数"},
+                        new Runnable[]{
+                            new Runnable() { @Override public void run() { switchPage(0); } },
+                            new Runnable() { @Override public void run() { switchPage(1); } },
+                            new Runnable() { @Override public void run() { switchPage(2); } },
+                            new Runnable() { @Override public void run() { switchPage(3); } },
+                            new Runnable() { @Override public void run() {
+                                GlassDock.showSettings(MainActivity.this, null); } }
+                        }),
+                null));
         root.addView(bottomBar());
         setContentView(root);
     }
@@ -368,6 +387,8 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 4; i++) {
             pages[i].setVisibility(i == p ? View.VISIBLE : View.GONE);
             tabs[i].setTextColor(i == p ? Ui.BLUE : Ui.MUTED);
+            // v4.3.0：选中项用液态玻璃 Dock 的浅灰小胶囊
+            tabs[i].setBackground(i == p ? GlassDock.selectedPill(this) : null);
             tabInd[i].setVisibility(i == p ? View.VISIBLE : View.INVISIBLE);
         }
         sp.edit().putInt("page", p).commit();

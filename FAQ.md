@@ -699,3 +699,57 @@ Termux / 局域网电脑 / 服务器上都行，只要它监听 `127.0.0.1:某�
 - 📊 **站点实时统计**：请求数 / 流量 / 错误 / 本机地址，2 秒刷新，`onDestroy` 移除计时器
 - 🏷 **站点 Tab「新」角标**：标出本轮新功能，点进去自动清掉
 - `menuRow` 加 300ms 防连点；高级功能拆成 3 个独立折叠分组，展开状态各自记忆
+
+
+## 四十、液态玻璃底栏是怎么做的？和视频里的效果一样吗？
+
+**不一样，我们如实说。** 抖音短链 `v.douyin.com/DRn5mFFTgTc/` 抓取只返回
+「在抖音记录美好生活」页面壳和 `Loading CSS chunk failed`，拿不到视频正文，
+所以全部按你给的拆解文档实现，没有凭空补细节。
+
+文档里的 `backdrop-filter` / WebGL Shader / SVG 滤镜是**前端**方案，
+LSPosed / `UIGlassEffect` 是**系统级**方案。我们是纯 Java Canvas 的 Android
+View，拿不到「底层已经画好的像素」做实时折射，所以做的是**等价观感**：
+
+- 半透明玻璃胶囊（`0xCC101827` + 26dp 圆角 + 1dp 白描边）
+- 红 / 绿 / 蓝三次错位描边模拟色散彩边
+- 透镜内按倍率放大重绘图标（不是像素级折射）
+- `RadialGradient` 玻璃主体 + 左上高光弧 + 底部柔和阴影
+
+这是 **Canvas 近似**，不是像素级折射。好处：零第三方依赖、不需要 Root / LSPosed / 系统 API、minSdk 23 可用、
+低端机可降级。代价：不会真的把背后的文字「扭曲」——文档也提到需要
+滚动的图片文字才能完整呈现折射，我们把页面底部留白加到 92dp 让内容
+能滚到胶囊下透出，纯色背景下高光和阴影仍在。
+
+## 四十一、五件事分别在哪？
+
+| # | 文档 | 代码 |
+| --- | --- | --- |
+| ① 悬浮胶囊 | 不贴底、四周留空、透出、选中浅灰小胶囊 | `GlassDock.wrap()` 外壳 + `UiFrame` 页面底部 92dp + `selectedPill()` |
+| ② 按压透镜 | 冒出超出底栏高度的水滴，松手缩回 | `LensView.show()/hide()`，贝塞尔 Path 上尖下圆 |
+| ③ 光学特效 | 放大 + 彩边 + 折射 | `LensView.onDraw()`：放大重绘图标、RGB 错位描边、高光弧、阴影 |
+| ④ 跟手吸附 | 跟手 / 快滑拉长 / 过冲弹簧吸附切页 | `DockFrame.onInterceptTouchEvent`（DOWN 不拦截、MOVE 超 12dp 接管）+ `ValueAnimator + OvershootInterpolator` |
+| ⑤ 中间＋ | 仅点击发帖，拖拽跳过吸附到两侧 | `quickPlus()` 悬浮按钮，**不在 `items[]` 候选里** |
+
+「过冲弹簧」用 `ValueAnimator + OvershootInterpolator(1.55)` 近似，
+不是 `SpringAnimation`（项目不引 androidx.dynamicanimation），刚度参数
+映射到动画时长 220~420ms。
+
+## 四十二、参数怎么调？为什么低端机彩边是关的？
+
+**长按底栏** 或进「工具 → 外观与偏好 → 🫧 液态玻璃底栏」打开面板：
+
+- 5 个独立开关：① 悬浮胶囊 ② 按压透镜 ③ 光学特效 ④ 过冲吸附 ⑤ 中间＋
+- 4 个参数：透镜大小 100~170%、放大 110~200%、彩边 0~100、刚度 120~400
+- 「恢复默认」一键还原
+
+`ActivityManager.isLowRamDevice()` 或 `maxMemory() < 128MB` 判为低端机，
+**默认关闭光学特效**（三通道描边 + 渐变最费），其余四件事仍开；
+用户可以在面板里手动打开。5 个 APK 各存自己的 `glass_dock` 私有 sp。
+
+## 四十三、这轮覆盖哪些包？
+
+统一主包、统一全 ABI 包、ChmlFrp arm64、ChmlFrp allarch、Cpolar 单包，
+**共 5 个 APK**。统一壳 `NavBar` 委托 `GlassDock.wrap`；两个内嵌控制台 +
+两个独立控制台各带一份同款 `GlassDock.java`（5 份，只换 package）。
+版本：统一 v4.3.0 / chm v3.6.0 / cpo v1.7.0，三仓库同一轮发布。

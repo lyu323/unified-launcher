@@ -38,6 +38,13 @@ public final class Design {
     public static final int NAV_ACTIVE = 0xFF16342F;   // 选中胶囊（薄荷暗底）
     public static final int NAV_IDLE   = 0x00000000;   // 未选中透明
     public static final int BAR_LINE   = 0xFF1E2C3E;   // 顶栏与底栏的分隔线
+    // v4.3.0 液态玻璃：彩边三色（青 / 紫 / 橙）与玻璃底色
+    public static final int GLASS_RIM1 = 0xFF5EE6C4;
+    public static final int GLASS_RIM2 = 0xFFB69CFF;
+    public static final int GLASS_RIM3 = 0xFFFFB86B;
+    public static final int GLASS_TOP  = 0xE6101826;
+    public static final int GLASS_MID  = 0xF20C131F;
+    public static final int GLASS_BOT  = 0xFF080C13;
 
     // ---- 8pt 网格 / 圆角（dp 值，由调用方 dp() 转换）----
     public static final int S4 = 4, S8 = 8, S12 = 12, S16 = 16, S20 = 20, S24 = 24;

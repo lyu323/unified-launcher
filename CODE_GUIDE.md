@@ -51,6 +51,7 @@
 | `src/net/lyu323/unified/NavBar.java` | 底部 4 Tab 组件 | 改导航样式 / 角标 |
 | `src/net/lyu323/unified/PublicUrl.java` | 公网地址三路聚合 | 加新地址来源 |
 | `src/net/lyu323/unified/BackendAdvisor.java` | 后端语言识别与运行方案 | 加新语言规则 |
+| `src/net/lyu323/unified/GlassDock.java` | **v4.3.0 液态玻璃 Dock**（5 份同款） | 改底栏效果 / 参数 |
 | `AndroidManifest.xml` | 包名、权限、版本、入口 Activity | 加权限 / 改版本 |
 
 另外三个 `package-info.java`（根包 / chm / cpo）是**包级说明书**，
@@ -377,3 +378,49 @@ App 内置只有 MiniWeb 和 `/system/bin/sh`，**不内置任何语言运行时
 `deployTicker` / `statsTicker` / 站点状态弹窗的 tick 都在
 `onDestroy` 或 `OnDismissListener` 里 `removeCallbacks`。
 端口探测 / 公网地址刷新一律丢子线程，主线程不许做网络 IO。
+
+
+---
+
+## 14. v4.3.0 液态玻璃 Dock（改底栏前先读）
+
+**① 五个包各有一份同款 `GlassDock.java`**
+
+```
+unified_repo/src/net/lyu323/unified/GlassDock.java       统一壳
+unified_repo/src/net/lyu323/unified/chm/GlassDock.java   内嵌 ChmlFrp
+unified_repo/src/net/lyu323/unified/cpo/GlassDock.java   内嵌 Cpolar
+github_repo/src/net/lyu323/chmlfrp/GlassDock.java       独立 ChmlFrp
+cpolar_gh/src/net/lyu323/cpolar/GlassDock.java          独立 Cpolar
+```
+
+五份**只差 package 行**，逻辑完全一致。改效果时**五份都要改**
+（或重新从 `GlassDock.java.tpl` 生成），否则 5 个 APK 会不一样。
+
+**② 触摸为什么这么写**
+
+`DockFrame.onInterceptTouchEvent`：
+- `DOWN` 返回 `false` → 子 View 的普通点击仍生效，同时 `postDelayed` 长按面板
+- `MOVE` 超过 12dp 才返回 `true` 接管 → 跟手 + 拉长 + 吸附
+- 拦截后子 View 收到 `CANCEL`，不会重复触发 click；`UP` 由 `springTo()`
+  统一调用 `acts[nearest].onClick()`
+
+不要改成「DOWN 就拦截」，那会吃掉所有普通点击。
+
+**③ 中间＋不在吸附候选里**
+
+`items[]` 只有 4 个 Tab，`nearest()` 只遍历它。＋ 是 `quickPlus()`
+生成的悬浮按钮，**不进 items**，所以拖拽天然跳过、吸附到两侧最近图标。
+这正是文档第 5 条要的效果，不需要额外写「跳过加号」的分支。
+
+**④ 如实边界，别写过头**
+
+放大是「把图标按倍率重绘」，彩边是「RGB 三次错位描边」，
+都**不是** `backdrop-filter` / WebGL 的实时像素折射；不需要 Root /
+LSPosed / 系统 API。文档、README、FAQ、UI 文案都不许写成「真实折射」。
+
+**⑤ 父容器必须允许超出**
+
+`UiFrame` 的 `root`、4 个控制台的 `root`、外壳 `shell`、`DockFrame`
+都设了 `setClipChildren(false)`，页面底部留白 92dp。新增页面时别把
+这些去掉，否则水滴透镜冒不出胶囊上缘。

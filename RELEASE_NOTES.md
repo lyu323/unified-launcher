@@ -1,75 +1,52 @@
-# 统一隧道启动器 v4.2.0 · 4 Tab 导航架构 + 公网网址 + 后端语言识别
+# 统一隧道启动器 v4.3.0 · 液态玻璃底栏（5 个 APK 全量同步）
 
-## 结论
+## 先说链接
 
-第二组真机截图反馈的五件事全部落地。同包名可直接覆盖升级，
-令牌、配置、主题、站点文件、折叠偏好全部保留。
+`https://v.douyin.com/DRn5mFFTgTc/` 抓取只返回页面壳
+（「在抖音记录美好生活」）和 `Loading CSS chunk failed`，**取不到视频正文**。
+所以这一轮全部按你提供的拆解文档（五件事 + 开发规划 + 参数面板）实现，
+没有凭空补细节。
 
-- 仓库：https://github.com/lyu323/unified-launcher
-- Release：https://github.com/lyu323/unified-launcher/releases/tag/v4.2.0
-- 源码导读：https://github.com/lyu323/unified-launcher/blob/main/CODE_GUIDE.md
+## 技术边界（如实）
 
-## ① UI 架构重做：4 个 Tab
+文档里的 `backdrop-filter` / WebGL Shader / SVG 滤镜是前端方案，
+LSPosed / `UIGlassEffect` 是系统级方案。我们是纯 Java Canvas 的 Android View，
+**拿不到底层已绘制像素做实时折射**，做的是等价观感：半透明玻璃层 +
+RGB 三通道错位描边（彩边）+ 图标放大重绘 + 左上高光弧 + 柔和阴影。
+零第三方依赖、**不是系统级实时折射**、不需要 Root / LSPosed / 系统 API、minSdk 23 可用。
 
-新增 `UiFrame.java` + `NavBar.java`：顶部 AppBar、4 个页面容器、
-底部 4 Tab（首页 / 站点 / 工具 / 关于）。切页只切 visibility，不重建 View。
+## 五件事
 
-- 首页：公网地址大卡 + 当前状态 + **3 个**主行动（原来 5 个）
-- 工具：27 项高级功能拆成 3 个独立折叠分组，默认收起
-- AppBar 把原来 4 行标题区压成 2 行；状态卡 5 行并成 4 行
-- `Design.java` 升级 Aurora 2：导航色、8pt 网格、三级圆角
+| # | 效果 | 实现 |
+| --- | --- | --- |
+| ① | 悬浮胶囊：不贴底、四周留空、内容滚动透出、选中项薄荷图标 + 浅灰小胶囊 | `GlassDock.wrap()` 外壳 `0xCC101827` / 26dp 圆角 / 14dp 左右留空；页面底部 padding 92dp；`selectedPill()` |
+| ② | 按压水滴透镜：超出胶囊上缘，松手缩回 | `LensView` 贝塞尔 Path 上尖下圆，DOWN 弹出、UP/CANCEL 隐藏 |
+| ③ | 光学：放大、彩边、高光、阴影 | 图标按 `zoom%` 放大重绘；红/绿/蓝三次错位描边；`RadialGradient` + 高光弧 + 阴影 |
+| ④ | 跟手 / 快速滑动拉长 / 过冲弹簧吸附到最近图标并切页 | `onInterceptTouchEvent` DOWN 不拦截、MOVE 超 12dp 接管；速度→`stretch`；`ValueAnimator + OvershootInterpolator(1.55)` |
+| ⑤ | 中间＋仅点击，拖拽跳过、吸附到两侧 | `quickPlus()` 悬浮按钮，**不在 `items[]` 候选里**，拖拽天然跳过 |
 
-## ② 当前状态加上公网网址
+**参数面板**：长按底栏 / 外观页 / ＋菜单进入，5 个模块独立开关 +
+透镜大小(100~170%) / 放大(110~200%) / 彩边(0~100) / 刚度(120~400)
+四个 SeekBar + 恢复默认。`isLowRamDevice()` 或 `maxMemory < 128MB`
+默认关光学，可手动开。
 
-新增 `PublicUrl.java`，三路聚合、全部只读本机：
+## 覆盖范围
 
-| 来源 | 说明 |
+| APK | 版本 |
 | --- | --- |
-| Cpolar `127.0.0.1:4040/api/tunnels` | 隧道在线才有，最准 |
-| ChmlFrp 当前配置 `custom_domains / subdomain / remote_port` | 配置写了不等于已连接 |
-| ChmlFrp 面板缓存 `TunnelStore.domain` | 配置没写域名时兜底 |
+| 统一主包 / 全 ABI 包 | **v4.3.0 / 14** |
+| ChmlFrp arm64 / allarch | **v3.6.0 / 24** |
+| Cpolar 单包 | **v1.7.0 / 12** |
 
-过滤内网段；首页大卡支持复制 / 打开 / 分享 / 手动刷新；
-状态卡新增「公网地址」行；每 10 秒异步刷新一次。
-**如实标注**：ChmlFrp 配置里的域名只是候选，以控制台 login / proxy 成功为准。
+统一壳 `NavBar` 委托 `GlassDock.wrap`；两个内嵌控制台 + 两个独立控制台
+各带一份同款 `GlassDock.java`（5 份，只换 package）。`UiFrame` 补
+`clipChildren(false)`、页面底部 92dp、去掉贴底硬分隔线。
 
-## ③ 为什么是 HTML？别的语言后端怎么办？
+## 校验与边界
 
-**HTML 只是零依赖示例，不是限制。隧道转发的是端口，不是文件。**
-
-后端用任何语言写、跑在手机 / Termux / 局域网电脑 / 服务器上都行，
-只要监听 `127.0.0.1:端口`，把同一端口填进隧道配置即可。
-本 App 内置只有 MiniWeb（静态 HTTP）和 `/system/bin/sh`，
-**不内置 Python / Node / JVM / Go / C 编译器 / Docker / MySQL**，
-也不联网下载二进制。
-
-新增 `BackendAdvisor.java`：按扩展名 + 14 种特征工程文件识别 30+ 语言 /
-工程类型，给出「识别依据 + 逐语言运行方案」（Python / Node / Go / Java /
-C / C++ / Rust / PHP / Ruby / C# / Shell / 静态前端）。
-新增「🔌 外部服务接入」：填端口 → 异步探测 → 生成该端口的隧道片段 → 复制 / 打开。
-**识别 ≠ 能执行**，App 不替你编译或运行。
-
-## ④ 创意功能与细节
-
-- 🔎 本机端口速扫（15 个常用端口，异步）
-- 📤 分享公网地址（`ACTION_SEND`，失败回退复制）
-- 📊 站点实时统计（请求 / 流量 / 错误 / 本机地址）
-- 🏷 站点 Tab「新」角标
-- `menuRow` 300ms 防连点；统计计时器随 Activity 销毁
-
-## ⑤ 三个仓库 / 5 个 APK
-
-| 仓库 | 版本 |
-| --- | --- |
-| unified-launcher | v4.1.0 → **v4.2.0** / code 13 |
-| chmlfrp-launcher | v3.4.0 → **v3.5.0** / code 23 |
-| cpolar-launcher | v1.5.0 → **v1.6.0** / code 11 |
-
-## ⑥ 校验与边界
-
-- 三仓库全量 javac：统一壳 **909 classes** / chm 323 / cpo 238
+- 三仓库全量 javac：统一壳 **993 classes** / chm **352** / cpo **267**
 - 5 个 APK 均 v1/v2/v3 签名；统一两包 dex 完全一致；权限 8 项不变
-- **没有真机验证**：完成本地编译、5 包签名与静态断言；4 Tab 切换、
-  Cpolar 4040 取地址、端口速扫仍建议装一次确认
-- 本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定
+- **没有真机验证**：本地编译、5 包签名与静态断言都过了；透镜冒出上缘
+  是否被 ROM 父容器裁剪、触摸拦截与过冲手感建议装一次确认
+- 本 App 不提供任何服务器、节点、域名或证书
 - 每轮同步 GitHub（三仓库 main + tag + 正式 Release + 归档），不用提醒

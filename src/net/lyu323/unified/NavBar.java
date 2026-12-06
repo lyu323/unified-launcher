@@ -8,15 +8,17 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * 【v4.2.0】底部导航栏（4 个 Tab）。
+ * 【v4.3.0】底部导航 = 液态玻璃 Dock（委托 {@link GlassDock} 实现）。
  *
- * 纯代码绘制、零依赖、不引 Fragment / BottomNavigationView：
- *   · 每个 Tab 是「图标 + 文字」的竖直胶囊，选中态用 Design.ACCENT +
- *     暗薄荷底 + 顶部 2dp 指示条，未选中完全透明
- *   · 提供 {@link #setBadge(int, String)} 让「工具」页显示待办数量
- *   · 点击只回调，不自己切页面（切页由 UiFrame 统一管）
+ * 这一版把用户给的「酷安液态玻璃底栏」五件事接进来了：
+ *  ① 悬浮胶囊（四周留空 / 半透明 / 内容透出 / 选中项浅灰小胶囊）
+ *  ② 按住冒出水滴玻璃透镜，松手缩回
+ *  ③ 透镜内放大图标 + RGB 错位彩边 + 高光 + 阴影
+ *  ④ 跟手移动、快速滑动拉长、松手过冲弹簧吸附到最近 Tab 并切页
+ *  ⑤ 胶囊上缘中间「＋」仅点击（快捷菜单），拖拽吸附时不在候选里
  *
- * 这是把 v4.1.0 那个「一屏堆 40 多个按钮」拆开的骨架之一。
+ * 保留 v4.2.0 的全部公开 API（Item / build / select / setBadge），
+ * 所以 UiFrame 与既有断言不用改结构。长按底栏可打开参数面板。
  */
 public final class NavBar {
     private NavBar() {}
@@ -34,24 +36,28 @@ public final class NavBar {
         }
     }
 
-    /** 生成整条导航栏；tabs 顺序即页码顺序。 */
+    /** 兼容旧调用的 5 参重载（无中间＋）。 */
     public static LinearLayout build(Context c, String[] icons, String[] labels,
-                                     View.OnClickListener[] acts, final Item[] out) {
-        LinearLayout bar = new LinearLayout(c);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setBackgroundColor(Design.NAV_BG);
-        bar.setPadding(dp(c, 8), dp(c, 8), dp(c, 8), dp(c, 10));
-        bar.setGravity(Gravity.CENTER_VERTICAL);
+                                     View.OnClickListener[] acts, Item[] out) {
+        return build(c, icons, labels, acts, out, null);
+    }
 
-        View topLine = new View(c);
-        topLine.setBackgroundColor(Design.BAR_LINE);
-        // 顶部分隔线由外层 FrameLayout 画（见 UiFrame），这里只做栏体
+    /** 生成整条液态玻璃 Dock；tabs 顺序即页码顺序。 */
+    public static LinearLayout build(Context c, String[] icons, String[] labels,
+                                     View.OnClickListener[] acts, final Item[] out,
+                                     View.OnClickListener onPlus) {
+        LinearLayout row = new LinearLayout(c);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setClipChildren(false);
+        final View[] roots = new View[labels.length];
 
         for (int i = 0; i < labels.length; i++) {
             LinearLayout item = new LinearLayout(c);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
             item.setPadding(dp(c, 4), dp(c, 6), dp(c, 4), dp(c, 5));
+            item.setClipChildren(false);
             LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, dp(c, 58), 1f);
             item.setLayoutParams(ilp);
 
@@ -93,25 +99,23 @@ public final class NavBar {
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT));
 
-            final int idx = i;
+            // 普通点击仍由子 View 处理；拖拽由 DockFrame 拦截后统一吸附
             item.setOnClickListener(acts[i]);
-            bar.addView(item);
+            row.addView(item);
+            roots[i] = item;
             out[i] = new Item(item, ic, lb, badge, ind);
         }
-        return bar;
+        return GlassDock.wrap(c, row, roots, acts, onPlus, null);
     }
 
-    /** 刷新选中态。 */
+    /** 刷新选中态：薄荷图标 + 浅灰小胶囊 + 顶部指示条。 */
     public static void select(Item[] items, int active) {
         for (int i = 0; i < items.length; i++) {
             Item it = items[i];
             if (it == null) continue;
             boolean on = i == active;
-            GradientDrawable g = new GradientDrawable();
-            g.setColor(on ? Design.NAV_ACTIVE : Design.NAV_IDLE);
-            float dens = it.root.getResources().getDisplayMetrics().density;
-            g.setCornerRadius((int) (14 * dens + 0.5f));
-            it.root.setBackground(g);
+            it.root.setBackground(on ? GlassDock.selectedPill(it.root.getContext())
+                                     : null);
             it.icon.setTextColor(on ? Design.ACCENT : Design.FAINT);
             it.label.setTextColor(on ? Design.ACCENT : Design.FAINT);
             it.label.setTypeface(null, on ? android.graphics.Typeface.BOLD

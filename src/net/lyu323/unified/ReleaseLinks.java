@@ -8,13 +8,13 @@ package net.lyu323.unified;
  * 常量类里，App 内下载中心、三个仓库的 README、Release 说明都引用同一份事实，
  * 不会出现某个链接还指向旧 tag 的情况。
  *
- * 五个产物（这一轮 v4.2.0 同步发的）：
+ * 五个产物（这一轮 v4.3.0 同步发的）：
  * <pre>
- *   统一隧道启动器   v4.2.0        主包（arm64）        ← 本 App
- *   统一隧道启动器   v4.2.0        -allabi 兼容包
- *   ChmlFrp 启动器   v3.5.0        arm64 版             ← 两个版本
- *   ChmlFrp 启动器   v3.5.0        allarch 全架构版
- *   Cpolar 启动器    v1.6.0        单包                 ← 一个仓库
+ *   统一隧道启动器   v4.3.0        主包（arm64）        ← 本 App
+ *   统一隧道启动器   v4.3.0        -allabi 兼容包
+ *   ChmlFrp 启动器   v3.6.0        arm64 版             ← 两个版本
+ *   ChmlFrp 启动器   v3.6.0        allarch 全架构版
+ *   Cpolar 启动器    v1.7.0        单包                 ← 一个仓库
  * </pre>
  *
  * 三个仓库互相在 README / Release / App 内下载页里交叉链接，
@@ -24,20 +24,20 @@ public final class ReleaseLinks {
 
     private ReleaseLinks() {}
 
-    public static final String UNI_TAG = "v4.2.0";
-    public static final String CHM_TAG = "v3.5.0";
-    public static final String CPO_TAG = "v1.6.0";
+    public static final String UNI_TAG = "v4.3.0";
+    public static final String CHM_TAG = "v3.6.0";
+    public static final String CPO_TAG = "v1.7.0";
 
     public static final String UNI_REPO = "https://github.com/lyu323/unified-launcher";
     public static final String CHM_REPO = "https://github.com/lyu323/chmlfrp-launcher";
     public static final String CPO_REPO = "https://github.com/lyu323/cpolar-launcher";
     public static final String ARCHIVE = UNI_REPO + "/releases/tag/archive";
 
-    public static final String UNI_APK = "UnifiedLauncher-v4.2.0.apk";
-    public static final String UNI_ALLABI = "UnifiedLauncher-v4.2.0-allabi.apk";
-    public static final String CHM_ARM = "ChmlFrpLauncher-v3.5.0-arm64.apk";
-    public static final String CHM_ALL = "ChmlFrpLauncher-v3.5.0-allarch.apk";
-    public static final String CPO_APK = "CpolarLauncher-v1.6.0.apk";
+    public static final String UNI_APK = "UnifiedLauncher-v4.3.0.apk";
+    public static final String UNI_ALLABI = "UnifiedLauncher-v4.3.0-allabi.apk";
+    public static final String CHM_ARM = "ChmlFrpLauncher-v3.6.0-arm64.apk";
+    public static final String CHM_ALL = "ChmlFrpLauncher-v3.6.0-allarch.apk";
+    public static final String CPO_APK = "CpolarLauncher-v1.7.0.apk";
 
     /** 一个下载条目。字段全 public final，界面直接读，新手不用写 getter。 */
     public static final class Item {

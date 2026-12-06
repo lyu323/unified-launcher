@@ -65,11 +65,14 @@ public final class UiFrame {
 
     public interface OnTab { void onTab(int index); }
 
-    public static Frame build(Context c, OnTab onTab) {
+    public static Frame build(Context c, OnTab onTab,
+                              View.OnClickListener onPlus) {
         final Frame f;
         LinearLayout root = new LinearLayout(c);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Design.BG);
+        // v4.3.0：允许水滴透镜冒出悬浮胶囊上缘（父容器不能裁剪子 View）
+        root.setClipChildren(false);
 
         // ---- 顶部 AppBar 槽 ----
         LinearLayout appBar = new LinearLayout(c);
@@ -96,7 +99,8 @@ public final class UiFrame {
             sv.setVisibility(i == TAB_HOME ? View.VISIBLE : View.GONE);
             LinearLayout page = new LinearLayout(c);
             page.setOrientation(LinearLayout.VERTICAL);
-            page.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 22));
+            // 底部留够空间：滚动内容可以从半透明玻璃胶囊下面透出来
+            page.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 92));
             sv.addView(page, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT));
@@ -107,11 +111,7 @@ public final class UiFrame {
         }
 
         // ---- 底部分隔线 + NavBar ----
-        View navLine = new View(c);
-        navLine.setBackgroundColor(Design.BAR_LINE);
-        root.addView(navLine, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(c, 1)));
-
+        // v4.3.0：悬浮胶囊不需要贴底硬分隔线
         final Frame holder = f;
         View.OnClickListener[] acts = new View.OnClickListener[4];
         for (int i = 0; i < 4; i++) {
@@ -120,10 +120,12 @@ public final class UiFrame {
                 @Override public void onClick(View v) { holder.select(idx); }
             };
         }
-        LinearLayout nav = NavBar.build(c, ICONS, LABELS, acts, f.items);
-        root.addView(nav, new LinearLayout.LayoutParams(
+        LinearLayout nav = NavBar.build(c, ICONS, LABELS, acts, f.items, onPlus);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        nlp.setMargins(0, 0, 0, 0);   // 胶囊自身带 14/6/14/12dp 外边距
+        root.addView(nav, nlp);
         holder.nav = nav;
         NavBar.select(f.items, TAB_HOME);
         return f;

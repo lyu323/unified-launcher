@@ -117,7 +117,16 @@ public class UnifiedActivity extends Activity {
         contentFrame = frame;
         uiFrame = UiFrame.build(this, new UiFrame.OnTab() {
             @Override public void onTab(int index) { switchTab(index); }
-        });
+        }, GlassDock.quickPlus(this,
+                new String[]{"🚀  一键部署", "🩺  访问排障", "📦  下载中心",
+                             "🫧  液态玻璃底栏参数"},
+                new Runnable[]{
+                    new Runnable() { @Override public void run() { deployHub(); } },
+                    new Runnable() { @Override public void run() { accessDoctor(); } },
+                    new Runnable() { @Override public void run() { downloadHub(); } },
+                    new Runnable() { @Override public void run() {
+                        GlassDock.showSettings(UnifiedActivity.this, null); } }
+                }));
         frame.addView(uiFrame.root,
                 new FrameLayout.LayoutParams(MATCH, MATCH));
         setContentView(frame);
@@ -448,17 +457,23 @@ public class UnifiedActivity extends Activity {
         }), lp(0, 14));
 
         p.addView(foldGroup(p, "toolLook", "外观与偏好", new String[]{
+            "🫧  液态玻璃底栏（五件事 / 参数面板）",
             "🎨  外观与易用性（字号 / 密度 / 动效）", "🎬  启动动画（样式 · 时长 · 跳过）",
             "🎨  强调色（4 色主题）", "✨  3D 启动特效 / 动画设置",
-            "🕘  本机使用记录", "📋  设置备份 / 恢复", "🔋  电池优化 / 权限引导"
+            "🕘  本机使用记录", "📋  设置备份 / 恢复", "🔋  电池优化 / 权限引导",
+        "🫧  液态玻璃底栏参数（长按底栏也可打开）"
         }, new Runnable[]{
+            new Runnable() { @Override public void run() {
+                GlassDock.showSettings(UnifiedActivity.this, null); } },
             new Runnable() { @Override public void run() { appearanceHub(); } },
             new Runnable() { @Override public void run() { splashSettings(); } },
             new Runnable() { @Override public void run() { accentSheet(); } },
             new Runnable() { @Override public void run() { splashSettings(); } },
             new Runnable() { @Override public void run() { usageHub(); } },
             new Runnable() { @Override public void run() { backupHub(); } },
-            new Runnable() { @Override public void run() { battery(); } }
+            new Runnable() { @Override public void run() { battery(); } },
+            new Runnable() { @Override public void run() {
+                GlassDock.showSettings(UnifiedActivity.this, null); } }
         }), lp(0, 14));
 
         p.addView(foldGroup(p, "toolAbout", "版本与关于", new String[]{

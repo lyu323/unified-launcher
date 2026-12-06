@@ -1,5 +1,53 @@
 # 更新日志
 
+## v4.3.0 · 液态玻璃底栏（酷安式五件事）· 5 个 APK 全量同步
+
+这一轮来自抖音短链 + 你补的文档拆解。**先说链接**：`v.douyin.com/DRn5mFFTgTc/`
+抓取只返回页面壳和 `Loading CSS chunk failed`，拿不到视频正文，所以
+**全部按你提供的文字文档实现**（五件事 + 开发规划 + 参数面板），没有凭空补细节。
+
+**技术边界也必须讲清**：文档里的 `backdrop-filter` / WebGL Shader / SVG 滤镜
+是前端方案，LSPosed / `UIGlassEffect` 是系统级方案。我们是纯 Java Canvas
+绘制的 Android View，**拿不到底层已绘制像素做实时折射**，做的是等价观感：
+半透明玻璃层 + RGB 三通道错位描边（彩边）+ 图标放大重绘 + 左上高光弧 +
+柔和阴影。不是系统级光学折射，不需要 Root / LSPosed / 系统 API，零第三方依赖。
+
+### 五件事逐条落地
+
+| # | 文档要求 | 实现 |
+| --- | --- | --- |
+| ① | 悬浮胶囊，四周留空，内容滚动可透出，选中项绿色图标 + 浅灰小胶囊 | 底栏改半透明 `0xCC101827` 圆角 26dp 胶囊，左右 14dp / 上下留白；页面底部 padding 加到 92dp，`clipChildren(false)`；选中项 `GlassDock.selectedPill()` 浅灰胶囊 + 薄荷图标 + 顶部指示条 |
+| ② | 按住冒出超出底栏高度的水滴玻璃透镜，松手缩回 | `LensView` 用贝塞尔 Path 画上尖下圆的水滴，中心略高于手指；DOWN 显示、UP/CANCEL 隐藏 |
+| ③ | 放大、折射、彩虹彩边 | 透镜内按 `zoom%` 放大重绘图标；红/绿/蓝三次错位描边模拟色散；`RadialGradient` 玻璃主体 + 高光弧 + 阴影 |
+| ④ | 跟手、快速滑动拉长、松手带过冲弹簧吸附到最近图标并切页 | `DockFrame.onInterceptTouchEvent` DOWN 不拦截（保住普通点击）、MOVE 超 12dp 接管；按速度 `stretch` 横向拉长；`ValueAnimator + OvershootInterpolator` 过冲吸附，结束触发 `acts[nearest]` 切页 |
+| ⑤ | 中间＋仅点击，拖拽时被跳过、吸附到两侧最近图标 | 胶囊上缘正中悬浮 `＋`，点击弹快捷菜单；**不在 `items[]` 吸附候选里**，拖拽天然跳过 |
+
+**参数面板**（长按底栏或设置/外观页进入，5 个 APK 通用）：5 个模块独立开关
++ 透镜大小 / 放大倍数 / 彩边强度 / 弹簧刚度 4 个 SeekBar + 恢复默认。
+`ActivityManager.isLowRamDevice()` 或 `maxMemory < 128MB` 时**默认关光学**，
+用户仍可手动开。文档提到「背景要有滚动图片文字才能完整呈现折射」——
+我们的页面内容会滚到胶囊下方透出，纯色背景下高光/阴影仍保留。
+
+### 覆盖范围（5 个 APK）
+
+| 包 | 仓库 | 版本 |
+| --- | --- | --- |
+| 统一主包 / 全 ABI 包 | unified-launcher | **v4.3.0 / 14** |
+| ChmlFrp arm64 / allarch | chmlfrp-launcher | **v3.6.0 / 24** |
+| Cpolar 单包 | cpolar-launcher | **v1.7.0 / 12** |
+
+统一壳 `NavBar` 委托 `GlassDock.wrap`；两个内嵌控制台与两个独立控制台
+各放一份同款 `GlassDock.java`（5 份，纯 package 替换，逻辑完全一致）。
+`UiFrame` 补 `clipChildren(false)`、页面底部 92dp、去掉贴底硬分隔线。
+
+### 校验与边界
+
+- 三仓库全量 javac：统一壳 **993 classes** / chm **352** / cpo **267**
+- 5 个 APK 均 v1/v2/v3 签名；统一两包 dex 完全一致；权限 8 项不变
+- **没有真机验证**：完成本地编译、5 包签名与静态断言；透镜冒出上缘是否
+  被 ROM 父容器裁剪、触摸拦截与过冲手感、4040 取地址仍建议装一次确认
+- 每轮同步 GitHub（三仓库 main + tag + 正式 Release + 归档），不用提醒
+
 ## v4.2.0 · 4 Tab 导航架构 + 公网网址 + 后端语言识别
 
 这一轮来自第二组真机截图（v4.1.0 装上去之后）：首屏还是太长、
