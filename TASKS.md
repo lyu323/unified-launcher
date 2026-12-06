@@ -1,4 +1,4 @@
-# 统一隧道启动器 · 可执行任务清单（v4.0.8）
+# 统一隧道启动器 · 可执行任务清单（v4.0.9）
 
 > 把两轮需求（7 条原始 + 4 条本轮）拆成可验收的任务。
 > 状态：✅ 已完成并交付 / ⚠️ 部分完成（有客观限制，见备注） / 📌 需你操作。
@@ -244,3 +244,34 @@
 | javac | 统一壳 764 / chm 312 / cpo 227 classes |
 | APK | 5 个，均 v1/v2/v3 签名；统一两包 dex 一致；权限 7 项无新增 |
 | GitHub | 三个仓库 releases/latest 分别为 v4.0.8 / v3.3.2 / v1.4.2；归档追加 |
+
+
+## P. 第七轮反馈（真机截图：下载 / UI / 启动与访问）· v4.0.9
+
+| # | 任务 | 状态 | 验收 |
+| --- | --- | --- | --- |
+| P1 | 下载显示实时网速 | ✅ | `ApkDownloader` 每 400ms `stats(speed,eta)`；弹窗显示百分比 / 已下 / 总大小 / 网速 / 剩余时间 / 阶段播报 |
+| P2 | 下载完成拉起安装 | ✅ | `ApkInstaller`：`canRequestPackageInstalls()` → 授权引导 → `ACTION_INSTALL_PACKAGE` → 降级 `ACTION_VIEW` → 复制路径；3 个 Manifest 补 `REQUEST_INSTALL_PACKAGES` |
+| P3 | 修白底白字输入框 | ✅ | `input()` 自绘深色背景，不再用系统 `edit_text` |
+| P4 | 修弹窗内容裁切 | ✅ | `MaxScroll.onMeasure` 改 `AT_MOST max` |
+| P5 | 主界面新手友好 | ✅ | 常用四宫格 + 高级功能默认折叠 + 首次 4 步引导 + 三档按钮 + 渐变 Sheet |
+| P6 | 三个仓库 UI 同步 | ✅ | chm / cpo 加新手引导、访问排障、`AccessTips` |
+| P7 | 启动功能串联 | ✅ | `quickStart()` 一键启动四步流程 + `PortProbe` 本地端口探测 |
+| P8 | 无法访问排障 | ✅ | `AccessDoctor` 5 症状（含「页面不存在」与「-159 证书名不匹配」）+ `forceHttp()` + 隧道片段 http 警告 |
+| P9 | 三仓库同时更新 | ✅ | v4.0.9 / v3.3.3 / v1.4.3，互链常量同步到新 tag |
+| P10 | 同步 GitHub | ✅ | 每轮必做 |
+
+## Q. 第七轮验收清单
+
+| 项 | 期望 |
+| --- | --- |
+| 下载器 | 4 份统一重写，`Callback` 含 `progress/stats/state/done/error`；ZipFile 校验 |
+| 安装 | 3 份 `ApkInstaller` + 3 份 `REQUEST_INSTALL_PACKAGES`；5 个下载弹窗显示网速 |
+| 输入框 | 统一壳 `input()` 深色自绘；独立仓库 `Ui.edit()` 主题自适应（本来就正常） |
+| 滚动 | `MaxScroll` 用 `AT_MOST`；`sheetBodyHeight()` 0.54 屏 |
+| 新手 | `bigCard()` 四宫格、`advanced` 折叠、`onboarding(0~3)`、sp 记忆 |
+| 排障 | `PortProbe` TCP+HTTP；`AccessDoctor.CASES` 5 条；`AccessTips` 4 条；`forceHttp` |
+| 文档 | CHANGELOG/HISTORY/README/FAQ/TASKS/CHECKLIST/RELEASE_NOTES/CODE_GUIDE 全含 v4.0.9 |
+| 互链 | `ReleaseLinks` / 两份 `RelatedLinks` 指向 v4.0.9 / v3.3.3 / v1.4.3 |
+| javac | 815 / 321 / 236 classes |
+| GitHub | 三仓库 main + tag + Release；统一 `releases/latest = v4.0.9`；归档 66 项 |

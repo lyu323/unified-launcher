@@ -24,6 +24,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.content.res.ColorStateList;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -108,6 +109,12 @@ public class UnifiedActivity extends Activity {
         contentFrame = frame;
 
         buildUi();
+        // v4.0.9：首次启动给 4 步引导，之后可从首屏 / 底部随时再看
+        h.post(new Runnable() {
+            @Override public void run() {
+                if (!sp.getBoolean("onboarded_v409", false)) onboarding(0);
+            }
+        });
         // v4.0.6 启动顺序（用户反馈）：打开 App 第一眼应该是 3D 品牌动画，
         // 不是一张免责声明弹窗。现在：
         //   全新安装 → 3D 播完并完全移除 → 再弹免责声明 → 同意 → 主界面
@@ -197,15 +204,37 @@ public class UnifiedActivity extends Activity {
         // v4.0.7：两个引擎的版本自动从各自的 EngineInfo 读取，不再写死
         root.addView(text(BuildInfo.engineLine(), 13, 0xFF8FA6BE, false), lp(0, 12));
 
-        // ---- v4.0.8 UI-①：渐变 hero 卡，把本轮创意功能提到首屏 ----
+        // ---- v4.0.9：新手 hero —— 一句话说清这是什么，先给引导 ----
         LinearLayout hero = gradientCard();
-        hero.addView(text("🚀  v4.0.8 创意功能", 15, Color.WHITE, true));
-        hero.addView(text("本地建站 · 一键部署到公网 · 代码速跑 · 全版本下载中心",
-                12, 0xFFCFE6FA, false), lp(0, 5));
-        hero.addView(btn("▶  打开「一键部署」", 0, new View.OnClickListener() {
-            @Override public void onClick(View v) { deployHub(); }
-        }), lp(0, 8));
+        hero.addView(text("👋  第一次用？3 分钟就能跑通", 16, Color.WHITE, true));
+        hero.addView(text("把手机上的网站/服务，通过 ChmlFrp 或 Cpolar 隧道发到公网。"
+                + "本 App 不提供服务器，账号和节点由官方提供。",
+                12, 0xFFCFE6FA, false), lp(0, 6));
+        hero.addView(btn("▶  看新手引导（4 步）", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) { onboarding(0); }
+        }), lp(0, 10));
         root.addView(hero, lp(0, 14));
+
+        // ---- v4.0.9：常用四宫格，新手不用在 30 个按钮里找 ----
+        root.addView(section("常用"), lp(0, 20));
+        LinearLayout grid1 = new LinearLayout(this);
+        grid1.setOrientation(LinearLayout.HORIZONTAL);
+        grid1.addView(bigCard("🚀", "一键启动", "预检 → 起站点 → 配隧道", new View.OnClickListener() {
+            @Override public void onClick(View v) { quickStart(); }
+        }), new LinearLayout.LayoutParams(0, dp(104), 1));
+        grid1.addView(bigCard("🌐", "本地建站", "起站点 / 预览 / 编辑", new View.OnClickListener() {
+            @Override public void onClick(View v) { deployHub(); }
+        }), new LinearLayout.LayoutParams(0, dp(104), 1));
+        root.addView(grid1, lp(0, 10));
+        LinearLayout grid2 = new LinearLayout(this);
+        grid2.setOrientation(LinearLayout.HORIZONTAL);
+        grid2.addView(bigCard("🩺", "访问排障", "页面不存在 / 证书报错", new View.OnClickListener() {
+            @Override public void onClick(View v) { accessDoctor(); }
+        }), new LinearLayout.LayoutParams(0, dp(104), 1));
+        grid2.addView(bigCard("📦", "下载中心", "5 个版本 / 3 个仓库", new View.OnClickListener() {
+            @Override public void onClick(View v) { downloadHub(); }
+        }), new LinearLayout.LayoutParams(0, dp(104), 1));
+        root.addView(grid2, lp(0, 8));
 
         // ---- 崩溃条（仅上次异常时出现） ----
         crashHolder = new LinearLayout(this);
@@ -255,8 +284,25 @@ public class UnifiedActivity extends Activity {
         }));
         root.addView(cr, lp(0, 10));
 
-        // ---- 快捷操作 ----
-        root.addView(section("快捷操作"), lp(0, 22));
+        // ---- v4.0.9：更多功能默认折叠，新手不再被 30 个按钮淹没 ----
+        final LinearLayout advanced = new LinearLayout(this);
+        advanced.setOrientation(LinearLayout.VERTICAL);
+        final boolean advOpen = sp.getBoolean("advancedOpen", false);
+        advanced.setVisibility(advOpen ? View.VISIBLE : View.GONE);
+        final View toggle = btn(advOpen ? "▲  收起全部功能" : "▼  展开全部功能（诊断 / 外观 / 关于）",
+                1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean open = advanced.getVisibility() == View.GONE;
+                advanced.setVisibility(open ? View.VISIBLE : View.GONE);
+                if (v instanceof android.widget.Button)
+                    ((android.widget.Button) v).setText(open
+                            ? "▲  收起全部功能" : "▼  展开全部功能（诊断 / 外观 / 关于）");
+                sp.edit().putBoolean("advancedOpen", open).apply();
+            }
+        });
+        root.addView(toggle, lp(0, 20));
+
+        advanced.addView(section("快捷操作"), lp(0, 14));
         LinearLayout q = card();
         q.addView(btn("🔍  启动前预检（两个引擎）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { showBothPrecheck(); }
@@ -339,13 +385,17 @@ public class UnifiedActivity extends Activity {
         q.addView(btn("🔋  电池优化 / 权限引导", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { battery(); }
         }));
-        root.addView(q, lp(0, 10));
+        advanced.addView(q, lp(0, 10));
+        root.addView(advanced, lp(0, 0));
 
         root.addView(text("v" + BuildInfo.VERSION + " · net.lyu323.unified"
                 + " · 轻量主包（仅 arm64-v8a）· 非官方第三方启动器 · 不提供任何服务器",
                 11, 0xFF5D7188, false), lp(0, 20));
         root.addView(text("内置 MiniWeb 仅监听本机 / 局域网；公网访问由你自己的 ChmlFrp / Cpolar 隧道提供",
                 10, 0xFF4A5D73, false), lp(0, 6));
+        root.addView(btn("❓  新手引导 / 常见问题", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { onboarding(0); }
+        }), lp(0, 12));
     }
 
     private LinearLayout engineCard(final boolean chm) {
@@ -844,15 +894,36 @@ public class UnifiedActivity extends Activity {
     // ============================================================ v4.0.8 创意功能
 
     /** 输入框小工具：统一壳里所有 EditText 都走这里，样式一致。 */
+    /**
+     * v4.0.9 UI 修复①：**白底白字输入框**。
+     * 原来用 android.R.drawable.edit_text（系统浅色九宫格），在深色主题里
+     * 变成纯白背景，而文字又是 0xFFE4F0FB 浅蓝白 —— 截图 66 / 67 里
+     * 端口 8080 和脚本模板几乎看不见。现在自己画深色圆角底 + 细描边。
+     */
     private EditText input(String hint, String value, boolean multi) {
         EditText e = new EditText(this);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF0A1728);
+        bg.setCornerRadius(dp(11));
+        bg.setStroke(dp(1), (ACCENT & 0x00FFFFFF) | 0x70000000);
+        e.setBackground(bg);
         e.setHint(hint);
         e.setText(value == null ? "" : value);
-        e.setTextSize(12);
-        e.setTextColor(0xFFE4F0FB);
-        e.setHintTextColor(0xFF6C839C);
-        e.setBackgroundResource(android.R.drawable.edit_text);
-        e.setPadding(dp(10), dp(8), dp(10), dp(8));
+        e.setTextSize(12.5f);
+        e.setTextColor(0xFFEAF4FF);
+        e.setHintTextColor(0xFF7791AC);
+        e.setHighlightColor((ACCENT & 0x00FFFFFF) | 0x60000000);
+        e.setPadding(dp(12), dp(11), dp(12), dp(11));
+        // API 29+ 直接给一个深色高亮的细光标；低版本靠深色背景 + 选中色兜底
+        if (Build.VERSION.SDK_INT >= 29) {
+            try {
+                GradientDrawable cur = new GradientDrawable();
+                cur.setColor(ACCENT); cur.setCornerRadius(dp(1));
+                cur.setSize(dp(2), dp(18));
+                e.setTextCursorDrawable(cur);
+                e.setTextSelectHandle(cur);
+            } catch (Throwable ignored) {}
+        }
         if (multi) {
             e.setSingleLine(false);
             e.setMinLines(6);
@@ -1250,6 +1321,219 @@ public class UnifiedActivity extends Activity {
                 h.post(new Runnable() { @Override public void run() { downloadHub(); } });
             }
         });
+        s.show();
+    }
+
+    // ============================================================ v4.0.9 新手与排障
+
+    /** 首次启动 4 步引导；也可从首屏 / 底部随时再看。 */
+    private void onboarding(final int step) {
+        final String[] titles = {"① 这个 App 是干什么的", "② 公网从哪来",
+                "③ 最快跑通一次", "④ 打不开时先查这两条"};
+        final String[] bodies = {
+            "它只是个「本地启动器」：帮你把手机上的服务（网站、端口）通过\n"
+                + "ChmlFrp 或 Cpolar 的隧道发出去。\n\n"
+                + "⚠️ 本 App 不提供任何服务器、节点、域名或证书。\n"
+                + "账号、令牌、节点、套餐、可用性都由官方决定。\n\n"
+                + "App 里自带一个零依赖的本地网站服务器（MiniWeb），\n"
+                + "能跑静态网站和 shell 脚本当轻量后端；\n"
+                + "跑不了 Node / Python / PHP / Docker / MySQL。",
+
+            "「一键部署」的真实链路：\n\n"
+                + "  手机上的服务  →  frpc/cpolar 隧道  →  官方节点  →  公网地址\n\n"
+                + "所以你必须有：\n"
+                + "  · 一个 ChmlFrp 或 Cpolar 账号与有效令牌\n"
+                + "  · 控制台里建好的一条隧道（本地端口要对得上）\n"
+                + "  · 浏览器访问时用控制台给的**完整地址**\n\n"
+                + "免费三级域名通常只有 HTTP，用 https:// 会报\n"
+                + "ERR_SSL_UNRECOGNIZED_NAME_ALERT（-159）。",
+
+            "推荐按这个顺序点（首屏「🚀 一键启动」也是这个流程）：\n\n"
+                + "  1. 「🌐 本地建站」→ 启动本地站点 → 本机预览能打开\n"
+                + "  2. 「🔌 探测本地端口」确认有服务在跑\n"
+                + "  3. 复制「📋 隧道配置片段」→ 填进控制台 → 启动隧道\n"
+                + "  4. 复制控制台给的 http:// 公网地址，在浏览器打开\n\n"
+                + "任何一步卡住，去「🩺 访问排障」按症状查。",
+
+            "两条占了绝大多数的情况：\n\n"
+                + "① 浏览器显示「页面不存在 / Powered by ChmlFrp」\n"
+                + "   → 隧道没连上，或本地端口上根本没有服务。\n"
+                + "   先点「🔌 探测本地端口」，再去控制台确认隧道「已连接」。\n\n"
+                + "② 出错 -159 / ERR_SSL_UNRECOGNIZED_NAME_ALERT\n"
+                + "   → 用 https:// 访问了只有 HTTP 的免费域名。\n"
+                + "   把地址改成 http://，关掉浏览器的「安全升级 HTTPS」。\n\n"
+                + "记住：先本机 127.0.0.1 能开，再谈公网。",
+        };
+        if (step >= titles.length) {
+            sp.edit().putBoolean("onboarded_v409", true).apply();
+            toast("引导完成，去首屏四个大卡片开始吧");
+            return;
+        }
+        Sheet s = sheet("👋 新手引导", titles[step] + "  ·  " + (step + 1) + "/4");
+        s.box.addView(mono(bodies[step], 12, 0xFFD3E3F2), lp(0, 4));
+        s.addButton(step == titles.length - 1 ? "✓  开始使用" : "下一步 →", 0,
+                new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                h.post(new Runnable() {
+                    @Override public void run() { onboarding(step + 1); }
+                });
+            }
+        });
+        s.addButton("跳过", 2, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                sp.edit().putBoolean("onboarded_v409", true).apply();
+            }
+        });
+        s.show();
+    }
+
+    /** 🚀 一键启动：把「预检 → 起站点 → 探测端口 → 隧道配置」串成一条线。 */
+    private void quickStart() {
+        Sheet s = sheet("🚀 一键启动", "按顺序做，四步把网站发到公网");
+        s.box.addView(mono(
+                "① 先让本地服务跑起来\n"
+              + "   「🌐 本地建站」→ ▶ 启动本地站点 → 本机预览能打开\n\n"
+              + "② 确认本地端口真的有服务\n"
+              + "   点下面的「🔌 探测本地端口」，必须看到 HTTP 响应\n\n"
+              + "③ 把本地端口填进隧道\n"
+              + "   复制「📋 隧道配置片段」→ 进 ChmlFrp / Cpolar 控制台 → 启动隧道\n\n"
+              + "④ 用控制台给的地址访问\n"
+              + "   免费三级域名用 http://，不要用 https://\n\n"
+              + "⚠️ 本 App 不提供服务器、节点、域名、证书；公网可用性由官方决定。",
+                12, 0xFFD3E3F2), lp(0, 4));
+        s.box.addView(mono("当前本地站点：" + (MiniWebServer.get().isRunning()
+                ? "● 运行中 · " + MiniWebServer.get().localUrl() : "○ 未运行（先去启动）")
+                + "\n当前端口：" + DeployStore.port(this), 11, 0xFF9AB4CC), lp(0, 10));
+        s.addButton("① 去启动本地站点", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                h.post(new Runnable() { @Override public void run() { deployHub(); } });
+            }
+        });
+        s.addButton("② 探测本地端口", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                h.post(new Runnable() { @Override public void run() { probePort(); } });
+            }
+        });
+        s.addButton("③ 复制隧道配置", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                copy("统一隧道 隧道配置片段", DeployStore.tunnelSnippets(DeployStore.port(UnifiedActivity.this)));
+            }
+        });
+        s.addButton("排障", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                h.post(new Runnable() { @Override public void run() { accessDoctor(); } });
+            }
+        });
+        s.addButton("关闭", 2, null);
+        s.show();
+    }
+
+    /** 🔌 本地端口探测：子线程跑，结果回主线程显示。 */
+    private void probePort() {
+        final int port = DeployStore.port(this);
+        Sheet s = sheet("🔌 探测本地端口", "127.0.0.1:" + port);
+        final TextView out = mono("探测中…", 11, 0xFFC6D6E8);
+        s.box.addView(out, lp(0, 4));
+        s.addButton("重新探测", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                h.post(new Runnable() { @Override public void run() { probePort(); } });
+            }
+        });
+        s.addButton("复制结果", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { copy("统一隧道 端口探测", out.getText().toString()); }
+        });
+        s.addButton("关闭", 2, null);
+        s.show();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final PortProbe.Result r = PortProbe.probe(port);
+                final String txt = PortProbe.report(port, r);
+                h.post(new Runnable() {
+                    @Override public void run() { out.setText(txt); }
+                });
+            }
+        }, "port-probe").start();
+    }
+
+    /** 🩺 公网访问排障：把两张真机截图做成可点选的诊断。 */
+    private void accessDoctor() {
+        Sheet s = sheet("🩺 公网访问排障", "按你看到的现象选一条");
+        s.box.addView(mono("先做一次本地端口探测，能排除一半的问题。\n"
+                + "免费三级域名请用 http://，不要用 https://。", 11, 0xFF9AB4CC), lp(0, 2));
+        for (int i = 0; i < AccessDoctor.CASES.length; i++) {
+            final int idx = i;
+            s.box.addView(btn(AccessDoctor.CASES[i].title, 1, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    h.post(new Runnable() {
+                        @Override public void run() { accessDoctorCase(idx); }
+                    });
+                }
+            }));
+        }
+        s.box.addView(mono("── 工具 ──", 11, 0xFF6CC4FF), lp(0, 12));
+        s.addButton("🔌 探测本地端口", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                h.post(new Runnable() { @Override public void run() { probePort(); } });
+            }
+        });
+        s.addButton("🔒 把 https 改成 http", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                h.post(new Runnable() { @Override public void run() { httpFixer(); } });
+            }
+        });
+        s.addButton("📋 复制综合报告", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                PortProbe.Result r = PortProbe.probe(DeployStore.port(UnifiedActivity.this));
+                copy("统一隧道 访问排障", AccessDoctor.report("", DeployStore.port(UnifiedActivity.this),
+                        false, r.tcp && r.http, "ChmlFrp / Cpolar"));
+            }
+        });
+        s.addButton("关闭", 2, null);
+        s.show();
+    }
+
+    private void accessDoctorCase(final int idx) {
+        final AccessDoctor.Case c = AccessDoctor.CASES[idx];
+        Sheet s = sheet("🩺 排障", c.title);
+        s.box.addView(mono(c.text(), 12, 0xFFD3E3F2), lp(0, 4));
+        s.addButton("🔌 探测本地端口", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                h.post(new Runnable() { @Override public void run() { probePort(); } });
+            }
+        });
+        s.addButton("📋 复制检查清单", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { copy("统一隧道 排障清单", c.text()); }
+        });
+        s.addButton("返回", 2, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                h.post(new Runnable() { @Override public void run() { accessDoctor(); } });
+            }
+        });
+        s.show();
+    }
+
+    /** 一键把 https:// 改成 http://，对应图 69 的 -159 报错。 */
+    private void httpFixer() {
+        Sheet s = sheet("🔒 改成 http 访问", "ERR_SSL_UNRECOGNIZED_NAME_ALERT / -159");
+        final EditText ed = input("粘贴你打不开的完整地址（https://…）", "https://ltw.frp.one/", false);
+        s.box.addView(mono("失败网址", 11, 0xFF8FD0FF), lp(0, 2));
+        s.box.addView(ed, lp(0, 4));
+        final TextView out = mono("", 11, 0xFFC6D6E8);
+        s.box.addView(out, lp(0, 10));
+        s.addButton("转换并复制", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String raw = ed.getText().toString().trim();
+                String txt = AccessDoctor.httpNote(raw);
+                out.setText(txt);
+                copy("统一隧道 访问地址", AccessDoctor.forceHttp(raw));
+            }
+        });
+        s.addButton("为什么", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                h.post(new Runnable() { @Override public void run() { accessDoctorCase(0); } });
+            }
+        });
+        s.addButton("关闭", 2, null);
         s.show();
     }
 
@@ -1966,36 +2250,110 @@ public class UnifiedActivity extends Activity {
         s.show();
     }
 
+    /**
+     * v4.0.9：下载弹窗重做。
+     *  · 实时网速 / 百分比 / 已下大小 / 预计剩余 / 阶段播报（原来只有一根光秃秃的进度条）
+     *  · 下载完成用 ApkInstaller 走 ACTION_INSTALL_PACKAGE + 未知来源授权引导，
+     *    真正确保「拉起系统安装界面」，失败给「重新安装」与「复制路径」兜底
+     */
     private void localDownload(String url) {
-        final ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        pb.setMax(100);
+        final Sheet[] holder = new Sheet[1];
         Sheet s = sheet("⬇ 本地下载", "从 GitHub Release 资产下载 APK");
-        s.box.addView(mono("只接受 github.com 与 GitHub 资产 CDN；下载完由你在系统界面确认安装。",
-                11, 0xFF9AB4CC), lp(0, 2));
-        s.box.addView(pb, lp(0, 12));
-        final Dialog dlg = s.show();
-        ApkDownloader.start(this, url, new ApkDownloader.Callback() {
-            @Override public void progress(long done, long total) {
-                pb.setProgress(total > 0 ? (int) (done * 100 / total) : 0);
+        holder[0] = s;
+
+        final TextView stat = text("准备下载…", 14, Color.WHITE, true);
+        s.box.addView(stat, lp(0, 2));
+
+        final ProgressBar pb = new ProgressBar(this, null,
+                android.R.attr.progressBarStyleHorizontal);
+        pb.setMax(1000);
+        pb.setIndeterminate(false);
+        try {
+            pb.setProgressTintList(ColorStateList.valueOf(ACCENT));
+            pb.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF243A55));
+        } catch (Throwable ignored) {}
+        LinearLayout.LayoutParams pbp = new LinearLayout.LayoutParams(MATCH, dp(8));
+        pbp.topMargin = dp(12);
+        s.box.addView(pb, pbp);
+
+        final TextView line1 = text("", 12, 0xFFD5E7F8, false);
+        final TextView line2 = text("", 11, 0xFF7FD8C0, false);
+        s.box.addView(line1, lp(0, 10));
+        s.box.addView(line2, lp(0, 4));
+        s.box.addView(tip("只接受 github.com 与 GitHub 资产 CDN；下载完由你在系统界面确认安装，"
+                + "不静默安装。若提示「允许安装未知应用」，打开开关后回来点「重新安装」。", 0), lp(0, 12));
+
+        final java.io.File[] apk = {null};
+        final long[] done = {0L}, total = {-1L}, speed = {0L}, eta = {-1L};
+        final Runnable refresh = new Runnable() {
+            @Override public void run() {
+                if (total[0] > 0) {
+                    int pct = (int) (done[0] * 100L / total[0]);
+                    pb.setProgress((int) (done[0] * 1000L / total[0]));
+                    line1.setText(pct + "%   ·   "
+                            + net.lyu323.unified.chm.ApkDownloader.size(done[0]) + " / "
+                            + net.lyu323.unified.chm.ApkDownloader.size(total[0]));
+                } else {
+                    line1.setText("已下载 " + net.lyu323.unified.chm.ApkDownloader.size(done[0])
+                            + "   ·   总大小未知（分块传输）");
+                }
+                line2.setText("⚡ " + net.lyu323.unified.chm.ApkDownloader.speed(speed[0])
+                        + "   ·   " + net.lyu323.unified.chm.ApkDownloader.eta(eta[0]));
             }
-            @Override public void done(File f) {
-                try { dlg.dismiss(); } catch (Throwable ignored) {}
-                try {
-                    Intent i = new Intent(Intent.ACTION_VIEW);
-                    i.setDataAndType(ApkProvider.uri(UnifiedActivity.this, f.getName()), ApkProvider.MIME);
-                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(i);
+        };
+        s.addButton("重新安装", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (apk[0] == null) { toast("还没有下载完成的文件"); return; }
+                String err = ApkInstaller.install(UnifiedActivity.this,
+                        net.lyu323.unified.chm.ApkProvider.uri(UnifiedActivity.this, apk[0].getName()),
+                        apk[0]);
+                toast(err == null ? "已再次拉起系统安装界面" : err);
+            }
+        });
+        s.addButton("复制路径", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (apk[0] != null) copy("统一隧道 APK 路径", apk[0].getAbsolutePath());
+                else toast("还没有下载完成的文件");
+            }
+        });
+        s.addButton("关闭", 2, null);
+        final Dialog dlg = s.show();
+
+        net.lyu323.unified.chm.ApkDownloader.start(this, url,
+                new net.lyu323.unified.chm.ApkDownloader.Callback() {
+            @Override public void progress(long d, long t) {
+                done[0] = d; total[0] = t; refresh.run();
+            }
+            @Override public void stats(long sp, long et) {
+                speed[0] = sp; eta[0] = et; refresh.run();
+            }
+            @Override public void state(String text) { stat.setText(text); }
+            @Override public void done(java.io.File f) {
+                apk[0] = f;
+                done[0] = f.length(); total[0] = f.length();
+                pb.setProgress(1000); refresh.run();
+                line2.setText("✅ 校验通过 · " + net.lyu323.unified.chm.ApkDownloader.size(f.length()));
+                String err = ApkInstaller.install(UnifiedActivity.this,
+                        net.lyu323.unified.chm.ApkProvider.uri(UnifiedActivity.this, f.getName()), f);
+                if (err == null) {
+                    stat.setText("✅ 已拉起系统安装界面");
                     toast("下载完成，是否安装由你确认");
-                } catch (Throwable t) {
-                    CrashLog.record(UnifiedActivity.this, "installIntent", t);
-                    toast("调起安装界面失败：" + t.getMessage());
+                } else {
+                    stat.setText("⚠ 安装界面未拉起");
+                    line1.setText(err);
+                    toast(err);
+                    // 权限没开时把 APK 路径先复制好，用户开完开关可直接用
+                    copy("统一隧道 APK 路径", f.getAbsolutePath());
                 }
             }
             @Override public void error(String m) {
-                try { dlg.dismiss(); } catch (Throwable ignored) {}
-                toast("下载失败：" + m);
+                stat.setText("❌ 下载失败");
+                line1.setText(m);
+                line2.setText("可改用「打开 Releases 下载页」，或换个网络重试");
             }
         });
+        // 用 holder 保留引用，避免编译器优化后弹窗被提前回收
+        if (holder[0] == null) try { dlg.dismiss(); } catch (Throwable ignored) {}
     }
 
     private void showDisclaimer() {
@@ -2164,9 +2522,12 @@ public class UnifiedActivity extends Activity {
             d.requestWindowFeature(Window.FEATURE_NO_TITLE);
             LinearLayout outer = new LinearLayout(UnifiedActivity.this);
             outer.setOrientation(LinearLayout.VERTICAL);
-            GradientDrawable g = new GradientDrawable();
-            g.setColor(0xFF142338); g.setCornerRadius(dp(20));
-            g.setStroke(dp(1), (ACCENT & 0x00FFFFFF) | 0x50000000);
+            // v4.0.9：渐变底 + 更柔的圆角，告别一块死板的深蓝方块
+            GradientDrawable g = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0xFF1B2E47, 0xFF101C2E});
+            g.setCornerRadius(dp(22));
+            g.setStroke(dp(1), (ACCENT & 0x00FFFFFF) | 0x66000000);
             outer.setBackground(g);
             outer.setPadding(dp(18), dp(18), dp(18), dp(16));
 
@@ -2175,8 +2536,15 @@ public class UnifiedActivity extends Activity {
             head.setOrientation(LinearLayout.HORIZONTAL);
             head.setGravity(Gravity.CENTER_VERTICAL);
             View dotV = dot(ACCENT, dp(9));
-            head.addView(dotV, new LinearLayout.LayoutParams(dp(9), dp(9)));
-            TextView t = text(title, 19, Color.WHITE, true);
+            // v4.0.9：小圆点换成渐变竖条，标题层级更清楚
+            GradientDrawable bar = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{ACCENT, (ACCENT & 0x00FFFFFF) | 0x40000000});
+            bar.setCornerRadius(dp(3));
+            View barV = new View(UnifiedActivity.this);
+            barV.setBackground(bar);
+            head.addView(barV, new LinearLayout.LayoutParams(dp(4), dp(21)));
+            TextView t = text(title, 18, Color.WHITE, true);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(WRAP, WRAP);
             tlp.leftMargin = dp(9);
             head.addView(t, tlp);
@@ -2206,9 +2574,16 @@ public class UnifiedActivity extends Activity {
             ms.addView(box, new FrameLayout.LayoutParams(MATCH, WRAP));
             outer.addView(ms, new LinearLayout.LayoutParams(MATCH, WRAP));
 
+            // v4.0.9：内容区与按钮栏之间加一条细分隔线，长弹窗也能看出边界
+            View sep = new View(UnifiedActivity.this);
+            sep.setBackgroundColor(0xFF2A405C);
+            outer.addView(sep, new LinearLayout.LayoutParams(MATCH, dp(1)));
+            LinearLayout.LayoutParams sepLp = (LinearLayout.LayoutParams) sep.getLayoutParams();
+            sepLp.topMargin = dp(10); sepLp.bottomMargin = dp(2); sep.setLayoutParams(sepLp);
+
             buttons = new LinearLayout(UnifiedActivity.this);
             buttons.setOrientation(LinearLayout.VERTICAL);   // 每行一个横向 LinearLayout
-            outer.addView(buttons, lp(0, 12));
+            outer.addView(buttons, lp(0, 8));
 
             // 不再套外层 ScrollView —— 这是「顶部被切半行」的根因
             d.setContentView(outer);
@@ -2303,8 +2678,9 @@ public class UnifiedActivity extends Activity {
      * 以前各处写死 dp(320)，小屏弹窗会顶出屏幕、大屏又留一大片空白。
      */
     private int sheetBodyHeight() {
-        int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.58f);
-        int lo = dp(180), hi = dp(430);
+        // v4.0.9：给标题/副标题/按钮栏多留一点余量，内容区按屏高自适应
+        int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.54f);
+        int lo = dp(180), hi = dp(440);
         return h < lo ? lo : (h > hi ? hi : h);
     }
 
@@ -2313,8 +2689,12 @@ public class UnifiedActivity extends Activity {
         private final int max;
         MaxScroll(android.content.Context c, int max) { super(c); this.max = max; setFillViewport(false); }
         @Override protected void onMeasure(int w, int h) {
-            super.onMeasure(w, h);
-            if (getMeasuredHeight() > max) setMeasuredDimension(getMeasuredWidth(), max);
+            // v4.0.9 关键修复：父容器是 WRAP 时传进来的 heightSpec 是 UNSPECIFIED，
+            // ScrollView 会把内容全部撑开 → 整个 Dialog 超高 → 底部内容被系统裁掉
+            // （截图 66 里「约束：不提权…」只剩半行，就是这个原因）。
+            // 改成显式 AT_MOST max，超过就由 ScrollView 自己滚，短内容仍贴合。
+            super.onMeasure(w, android.view.View.MeasureSpec.makeMeasureSpec(
+                    max, android.view.View.MeasureSpec.AT_MOST));
         }
     }
 
@@ -2415,6 +2795,34 @@ public class UnifiedActivity extends Activity {
         row.setPadding(0, dp(3), 0, dp(3));
         return row;
     }
+    /** v4.0.9：首屏「常用」大卡片 —— 图标 + 标题 + 一行人话说明。 */
+    private View bigCard(String icon, String title, String sub, View.OnClickListener l) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0xFF162940); g.setCornerRadius(dp(16));
+        g.setStroke(dp(1), (ACCENT & 0x00FFFFFF) | 0x40000000);
+        c.setBackground(g);
+        c.setPadding(dp(13), dp(14), dp(13), dp(14));
+        TextView ic = text(icon, 24, Color.WHITE, false);
+        c.addView(ic);
+        c.addView(text(title, 14, Color.WHITE, true), lp(0, 5));
+        c.addView(text(sub, 11, 0xFF8FA9C4, false), lp(0, 3));
+        c.setOnClickListener(l);
+        c.setClickable(true); c.setFocusable(true);
+        StateListDrawable sd = new StateListDrawable();
+        GradientDrawable pr = new GradientDrawable();
+        pr.setColor(0xFF1F3A5C); pr.setCornerRadius(dp(16));
+        pr.setStroke(dp(1), ACCENT);
+        sd.addState(new int[]{android.R.attr.state_pressed}, pr);
+        sd.addState(new int[]{}, g);
+        c.setBackground(sd);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MATCH, dp(104));
+        p.leftMargin = dp(3); p.rightMargin = dp(3);
+        c.setLayoutParams(p);
+        return c;
+    }
+
     /**
      * v4.0.8 UI-①：强调色渐变卡片。和纯色 card() 形成层级，
      * 用于「创意功能」这类需要被第一眼看到的分组。
@@ -2433,15 +2841,26 @@ public class UnifiedActivity extends Activity {
     }
 
     private View btn(String s, int style, View.OnClickListener l) {
-        final int fill = style == 0 ? ACCENT : style == 2 ? 0xFF3A2230 : 0xFF1C3049;
-        final int press = style == 0 ? shade(ACCENT) : style == 2 ? 0xFF552C3A : 0xFF2A4260;
-        GradientDrawable n = new GradientDrawable(); n.setColor(fill); n.setCornerRadius(dp(10));
-        GradientDrawable p = new GradientDrawable(); p.setColor(press); p.setCornerRadius(dp(10));
+        // v4.0.9：主按钮渐变 + 次按钮细描边，三档层级更清楚，不再是三个色块硬堆
+        GradientDrawable n = new GradientDrawable();
+        GradientDrawable p = new GradientDrawable();
+        n.setCornerRadius(dp(12)); p.setCornerRadius(dp(12));
+        if (style == 0) {
+            n.setColors(new int[]{ACCENT, shade(ACCENT)});
+            n.setOrientation(GradientDrawable.Orientation.TL_BR);
+            p.setColor(shade(shade(ACCENT)));
+        } else if (style == 2) {
+            n.setColor(0xFF3A2230); n.setStroke(dp(1), 0xFF6A3547);
+            p.setColor(0xFF552C3A);
+        } else {
+            n.setColor(0xFF1B2E46); n.setStroke(dp(1), 0xFF2C4A69);
+            p.setColor(0xFF284161);
+        }
         StateListDrawable sd = new StateListDrawable();
         sd.addState(new int[]{android.R.attr.state_pressed}, p);
         sd.addState(new int[]{}, n);
         android.widget.Button b = new android.widget.Button(this);
-        b.setText(s); b.setTextSize(12); b.setTextColor(Color.WHITE);
+        b.setText(s); b.setTextSize(12.5f); b.setTextColor(Color.WHITE);
         b.setAllCaps(false); b.setBackground(sd);
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(6), 0, dp(6), 0);
@@ -2457,7 +2876,7 @@ public class UnifiedActivity extends Activity {
                     catch (Throwable t) { CrashLog.record(UnifiedActivity.this, "onClick", t); }
             }
         });
-        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(MATCH, dp(42));
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(MATCH, dp(44));
         lp2.topMargin = dp(6);
         b.setLayoutParams(lp2);
         return b;

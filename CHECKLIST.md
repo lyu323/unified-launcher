@@ -1,4 +1,4 @@
-# v4.0.8 自检清单
+# v4.0.9 自检清单
 
 本文件记录交付前逐项核对的口径，便于复现与二次验证。全部为本机静态校验，
 **不代表真机联网起隧道已验证**。
@@ -190,3 +190,20 @@
 | 文档 | CHANGELOG/HISTORY/README/FAQ/TASKS/CHECKLIST/RELEASE_NOTES/CODE_GUIDE 全部含 v4.0.8 与 5 版本互链表 |
 | 能力边界 | 明确不提供 Node/Python/PHP/Docker/MySQL、不提供服务器、不承诺 7×24 保活 |
 | GitHub | 三个仓库 main + tag + 正式 Release；统一 `releases/latest = v4.0.8`；归档追加 7 项 |
+
+
+## v4.0.9 追加核对
+
+| 项 | 期望 |
+| --- | --- |
+| 版本 | 统一 4.0.9 / 10；chm 3.3.3 / 20；cpo 1.4.3 / 8；各自四处一致 |
+| 下载 | `Callback.stats()/state()` 存在；5 个弹窗显示网速与阶段；`ApkInstaller` 3 份 |
+| 权限 | 三个 Manifest 均有 `REQUEST_INSTALL_PACKAGES`（权限 8 项） |
+| 安装 | `ACTION_INSTALL_PACKAGE` 优先 + `canRequestPackageInstalls()` + 授权跳转 + 兜底复制路径 |
+| 输入框 | `input()` 不含 `android.R.drawable.edit_text`；深色 `GradientDrawable` |
+| 滚动 | `MaxScroll.onMeasure` 含 `MeasureSpec.AT_MOST` |
+| 新手 | `bigCard` / `advancedOpen` / `onboarded_v409` / 四宫格 / 折叠按钮 |
+| 排障 | `PortProbe.probe()`、`AccessDoctor.CASES.length==5`、`forceHttp()`、隧道片段含 http 警告 |
+| 独立仓库 | `AccessTips` + `showNewbieGuide()` / `showAccessDoctor()` / `showAccessCase()` |
+| 互链 | 5 个 APK 文件名与 tag 全为 v4.0.9 / v3.3.3 / v1.4.3 |
+| 边界 | FAQ 明确「页面不存在」与「-159」两种不同根因；不提供服务器/证书 |

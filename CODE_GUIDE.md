@@ -38,6 +38,9 @@
 | `src/net/lyu323/unified/DeployStore.java` | 部署配置 + 示例站点 + 隧道配置片段 | 改端口 / 目录 / 模板 |
 | `src/net/lyu323/unified/SnippetRunner.java` | 代码速跑 | 改脚本模板 / 超时 |
 | `src/net/lyu323/unified/ReleaseLinks.java` | 5 个 APK + 3 仓库互链单一来源 | 发新版时改 tag 与文件名 |
+| `src/net/lyu323/unified/ApkInstaller.java` | 下载完拉起系统安装界面 | 改安装 Intent / 授权引导 |
+| `src/net/lyu323/unified/PortProbe.java` | 本地端口 TCP + HTTP 探测 | 改排障第一步 |
+| `src/net/lyu323/unified/AccessDoctor.java` | 公网访问 5 类症状诊断 | 加新症状 / 改修法 |
 | `AndroidManifest.xml` | 包名、权限、版本、入口 Activity | 加权限 / 改版本 |
 
 另外三个 `package-info.java`（根包 / chm / cpo）是**包级说明书**，
@@ -134,6 +137,9 @@ App 内「📦 存储占用 / 内核」页会把四段数值实时读出来给�
 | `MiniWebServer` | 纯 Java ServerSocket 写的 HTTP 服务，看 `Handler.run()` | ⭐⭐ |
 | `DeployStore` | 部署配置 + 示例站点 + 隧道配置片段 | ⭐ |
 | `ReleaseLinks` | 5 个 APK / 3 仓库互链常量 | ⭐ |
+| `ApkInstaller` | ACTION_INSTALL_PACKAGE + 未知来源授权 | ⭐⭐ |
+| `PortProbe` | 两级端口探测，看 `probe()` | ⭐ |
+| `AccessDoctor` | 5 类症状诊断树，看 `CASES` | ⭐ |
 
 ---
 
@@ -218,3 +224,47 @@ $BT/aapt dump badging ../UnifiedLauncher-v4.0.7.apk | head -6
 能力边界要如实讲：**跑不了 Node / Python / PHP / Docker / MySQL**（没有对应二进制），
 也不承诺 7×24 保活（进程内普通线程，不是前台服务）。App 内「ℹ️ 能做什么 / 不能做什么」
 页和 FAQ 第十七问都写了，别在注释或文案里把它吹成全能后端。
+
+
+---
+
+## 10. v4.0.9 三个真机 bug 的根因（改代码前先读这段）
+
+**① 下载弹窗只有进度条、下载完不弹安装**
+
+```
+ApkDownloader.fetch()  每 256KB → progress(done,total)   ← 没有速度、没有阶段
+        ↓
+localDownload()  pb.setProgress(...)                     ← 只有一根条
+        ↓
+done(File) → Intent.ACTION_VIEW + content://             ← ROM 不认
+             且 Manifest 没 REQUEST_INSTALL_PACKAGES     ← 系统直接拒绝
+```
+
+修法：`stats()` 每 400 ms 采样速度、`state()` 播报阶段；
+`ApkInstaller` 走 `ACTION_INSTALL_PACKAGE` + `canRequestPackageInstalls()` +
+`ACTION_MANAGE_UNKNOWN_APP_SOURCES` 授权引导；三个 Manifest 补权限。
+
+**② 白底白字 + 弹窗底部裁半行**
+
+```
+input()  → android.R.drawable.edit_text（系统浅色九宫格）
+         + setTextColor(0xFFE4F0FB)（浅蓝白）  ⇒ 白底白字
+
+Sheet.MaxScroll 父容器 WRAP → 收到 heightSpec=UNSPECIFIED
+         → ScrollView 把内容全部撑开 → Dialog 超高 → 底部被系统裁掉
+```
+
+修法：`input()` 自绘深色 `GradientDrawable`；
+`MaxScroll.onMeasure()` 忽略传入 spec，改用
+`MeasureSpec.makeMeasureSpec(max, AT_MOST)`。**这一行是裁切的根治，别删。**
+
+**③ 公网打不开的两类根因（别混为一谈）**
+
+| 现象 | 层 | 根因 |
+| --- | --- | --- |
+| 页面不存在 / Powered by ChmlFrp | 转发层 | 隧道没连上，或 `127.0.0.1:port` 上根本没有服务 → 用 `PortProbe` |
+| -159 / `ERR_SSL_UNRECOGNIZED_NAME_ALERT` | 协议层 | 免费三级域名只有 HTTP，被用 `https://` 访问 → `AccessDoctor.forceHttp()` |
+
+「先本机 127.0.0.1 能开，再谈公网」是所有排障的第一原则。
+本 App 不提供服务器、节点、域名、证书，文案里别把它写成「一键公网部署免配置」。

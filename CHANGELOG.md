@@ -1,5 +1,99 @@
 # 更新日志
 
+## v4.0.9 · 真机反馈三连修：下载 / UI / 启动与访问
+
+这一轮是**真机截图驱动的修复**，不是凭空加功能。三张 App 截图 + 两张浏览器错误页
+分别对应三个真问题，逐条落地。
+
+### ① 下载：不显示实时网速 + 下载完没拉起安装
+
+**根因（三个叠加）**
+
+| # | 问题 | 原因 |
+| --- | --- | --- |
+| 1 | 只有一根光秃秃的进度条 | `ApkDownloader` 只在每 256 KB 回调一次 `progress(done,total)`，界面只 `setProgress`，没有网速、百分比、已下大小、剩余时间、阶段播报 |
+| 2 | 下载完没弹安装 | 用的是 `Intent.ACTION_VIEW` + `application/vnd.android.package-archive`，部分国产 ROM（OriginOS / vivo 等）只认 `ACTION_INSTALL_PACKAGE`，`ACTION_VIEW` 会静默失败或跳浏览器 |
+| 3 | 即使换了 action 也拉不起 | `targetSdk 35` 必须声明 `REQUEST_INSTALL_PACKAGES` 且用户开启「允许安装未知应用」；原来两样都没做，也没有授权引导 |
+
+**修复**
+
+- `ApkDownloader`（统一壳 2 份 + 独立仓库 2 份，共 4 份统一重写）：
+  每 400 ms 采样瞬时速度 `stats(speedBps, etaSec)`，新增 `state(String)` 播报
+  「连接中 / 开始下载 / 校验中 / 正在拉起安装」；下载完额外用 `ZipFile` 校验
+  `AndroidManifest.xml` 条目，避免把截断文件当 APK
+- 新增 `ApkInstaller`（3 份）：先 `canRequestPackageInstalls()` 检查 → 没授权跳
+  `ACTION_MANAGE_UNKNOWN_APP_SOURCES` 并给明确文案 → 有授权走
+  `ACTION_INSTALL_PACKAGE` → 失败降级 `ACTION_VIEW` → 再失败复制 APK 路径兜底
+- 三个 `AndroidManifest.xml` 补 `REQUEST_INSTALL_PACKAGES`
+- 下载弹窗重做（5 处）：`42% · 5.0 MB / 12.0 MB` + `⚡ 1.2 MB/s · 约剩 8 秒` +
+  阶段状态 + 进度条着色 +「重新安装 / 复制路径 / 关闭」按钮。拉起成功显示
+  「✅ 已拉起系统安装界面」，失败显示具体原因而不是一个 Toast 就没了
+
+### ② UI：白底白字、内容被裁、30 个按钮压脸
+
+**根因**
+
+| 截图 | 现象 | 原因 |
+| --- | --- | --- |
+| 代码速跑 / 部署设置 | 输入框是**纯白底 + 浅色字**，端口 `8080` 和脚本模板几乎看不见 | `input()` 用了 `android.R.drawable.edit_text`（系统浅色九宫格），却把 `setTextColor` 写死成 `0xFFE4F0FB` |
+| 代码速跑 | 底部「约束：不提权…」只剩半行 | `Sheet` 的 `MaxScroll` 在父容器 `WRAP` 下收到 `UNSPECIFIED`，ScrollView 把内容全部撑开 → Dialog 超高 → 底部被系统裁掉 |
+| 主界面 | 30+ 按钮平铺，新手不知道点哪 | 没有层级、没有引导、没有分组 |
+
+**修复**
+
+- `input()` 自绘深色圆角底 + 强调色描边 + 浅色文字 / hint / 选中色，
+  API 29+ 再给深色光标（`setTextCursorDrawable`）
+- **`MaxScroll.onMeasure` 改成显式 `AT_MOST max`** —— 这是内容裁切的根治，
+  短内容仍贴合，长内容自己滚，底部按钮栏永远可见
+- `Sheet` 渐变底 / 圆角 22 / 标题渐变竖条 / 副标题徽章 / 内容与按钮之间的分隔线
+- `btn()` 三档层级重做：主按钮渐变 + 次按钮细描边 + 危险按钮暗红描边，圆角 12、高度 44
+- **主界面新手重构**：
+  - hero 卡改成「👋 第一次用？3 分钟就能跑通」+ 一句话说清 App 边界 + 引导入口
+  - 首屏「常用」四宫格：`🚀 一键启动` / `🌐 本地建站` / `🩺 访问排障` / `📦 下载中心`
+  - 原来 30+ 个按钮收进「▼ 展开全部功能」，**默认折叠**，状态记在 sp
+  - 首次启动自动弹 4 步引导（可跳过、可随时再看）
+- 两个独立控制台同步加「📖 新手引导」「🩺 公网访问排障」入口与 `AccessTips`
+
+### ③ 启动功能 / 无法访问（两张浏览器错误页）
+
+| 截图 | 现象 | 诊断 |
+| --- | --- | --- |
+| 页面不存在 · Powered by ChmlFrp | 「请检查隧道是否正在运行，以及域名 DNS 设置和隧道配置是否正确后重试」 | 请求到了节点但找不到隧道/域名，或**隧道指向的本地端口上根本没有服务**。以前 App 不检查这一层 |
+| 出错 -159 · `ERR_SSL_UNRECOGNIZED_NAME_ALERT` · `https://ltw.frp.one/` | DNS 解析正常、Wi-Fi 信号强、云端加速已开，但 TLS 握手断开 | **免费三级域名只有 HTTP，被用 `https://` 访问了**。节点没为该域名签证书，浏览器发 SNI 时服务端不认这个名字。地址栏自动补 https 或云端加速强制升级都会触发。修法就一句：**改用 `http://`** |
+
+**修复**
+
+- 新增 `PortProbe`：TCP + HTTP 两级探测 `127.0.0.1:port`（600 ms 超时），
+  明确告诉用户「本地端口上有没有服务」，这是「页面不存在」最常见的原因
+- 新增 `AccessDoctor` / `AccessTips`：5 类症状可点选（证书名不匹配 / 页面不存在 /
+  本机通公网不通 / 超时 502 / DNS），每类给原因、逐条检查清单、具体做法、
+  「🔌 探测本地端口」「🔒 把 https 改成 http」「📋 复制综合报告」按钮
+- 新增「🚀 一键启动」串联页：预检 → 起站点 → 探测端口 → 复制隧道配置 → 提示用 http 访问
+- `DeployStore.tunnelSnippets()` 明确写 **⚠️ 免费三级域名请用 `http://`，不要用 `https://`**，
+  并解释 -159 不是隧道挂了
+- `AccessDoctor.forceHttp()` 一键把 `https://ltw.frp.one/` 转成 `http://ltw.frp.one/`
+
+### ④ 三个仓库同时更新
+
+| 仓库 | 版本 | 这轮 |
+| --- | --- | --- |
+| `unified-launcher` | v4.0.7 → **v4.0.9** / code 10 | 上述全部 |
+| `chmlfrp-launcher` | v3.3.2 → **v3.3.3** / code 20 | 下载修复 + 安装拉起 + 引导/排障 + 互链 |
+| `cpolar-launcher` | v1.4.2 → **v1.4.3** / code 8 | 同 chm |
+
+5 个 APK（统一 2 + chm 2 + cpo 1）与 3 个仓库互链常量同步更新到新 tag，
+`📦 全版本下载中心` / `📦 相关版本` 不会再指向旧版。
+
+### ⑤ 校验与边界
+
+- 三仓库全量 javac：统一壳 **815 classes** / chm 321 / cpo 236
+- 5 个 APK 均 v1/v2/v3 签名；统一两包 dex 完全一致；权限 8 项（新增 `REQUEST_INSTALL_PACKAGES`）
+- 版本 4.0.9 / code 10；包名、签名、`extractNativeLibs="true"` 不变
+- **没有真机验证**：完成本地编译、5 包签名、静态断言；安装拉起逻辑按 Android 官方
+  `ACTION_INSTALL_PACKAGE` + `canRequestPackageInstalls()` 实现，仍需你在自己机型上确认一次
+- 本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定
+- 每轮都会同步 GitHub（三个仓库 main + tag + 正式 Release + 归档），不用提醒
+
 ## v4.0.8 · 创意功能（本地建站 / 一键部署 / 代码速跑）+ 三处 UI 优化 + 三仓库互链
 
 ### ① 加其他功能和创意：能落地的都做了，跑不了的也如实写清楚
