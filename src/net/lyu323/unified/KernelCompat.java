@@ -9,8 +9,11 @@ import java.io.FileInputStream;
 /**
  * v4.0.2「设备兼容报告」：如实判定两个引擎在当前手机上能不能跑。
  *
+ * 【新手导读 ⑤】v4.0.7 起报告里的 ABI 数量是**运行时读 APK** 得到的，
+ * 不再写死「3 个目录」——主包只带 1 个，写死会和用户看到的事实矛盾。
+ *
  * 关键事实（不粉饰）：
- *  - libfrpc.so 按 ABI 分别编译，arm64-v8a / armeabi-v7a / x86_64 三个目录各一份正确架构；
+ *  - libfrpc.so 按 ABI 分别编译，各 ABI 目录各一份正确架构（主包只带其中一份）；
  *  - libcpolar.so 只有一份 **ELF32 / ARM** 的官方客户端，被复制进每个 ABI 目录，
  *    因此 x86_64 设备、以及不再提供 32 位兼容层的纯 64 位 ROM 上无法执行。
  *  - 这不是代码 bug，是第三方闭源二进制的限制；唯一正解是「导入自定义内核」。
@@ -91,9 +94,21 @@ public final class KernelCompat {
         b.append(r.cpo.ok ? "✓ 可能可执行  " : "✗ 不可直接执行  ").append(r.cpo.detail).append('\n');
         b.append("  建议  ").append(r.cpo.advice).append("\n\n");
         b.append("── 系统限制等级 ──\n").append(r.level).append("\n\n");
+        // v4.0.7：不再写死「3 个 ABI 目录」。主包只带 1 个 ABI，
+        // 旧文案会自相矛盾（用户截图里就指出了这点）。改为运行时打开 APK 数目录。
+        java.util.List<String> abis = VersionScan.abis(c);
+        StringBuilder ab = new StringBuilder();
+        for (int i = 0; i < abis.size(); i++) {
+            if (i > 0) ab.append(" / ");
+            ab.append(abis.get(i));
+        }
+        if (ab.length() == 0) ab.append("未识别");
         b.append("如实说明\n")
-         .append("  · APK 内含 3 个 ABI 目录（arm64-v8a / armeabi-v7a / x86_64），")
-         .append("libfrpc.so 各目录架构正确；\n")
+         .append("  · 当前 APK 内含 ").append(abis.size()).append(" 个 ABI 目录（")
+         .append(ab).append("）—— 运行时实测，非写死；\n")
+         .append("  · ").append(abis.size() <= 1
+                 ? "这是轻量主包，只带本设备用得上的那套内核；其它架构设备请下 -allabi 包。\n"
+                 : "这是全 ABI 兼容包，多带的内核在当前设备上永远不会被读取。\n")
          .append("  · libcpolar.so 只有 32 位 ARM 版，被复制进每个 ABI 目录，")
          .append("这是第三方闭源二进制的限制，改代码绕不过去；\n")
          .append("  · 「适配所有手机」不能靠一个 APK 承诺：32 位 ARM 程序在 x86 / 纯 64 位 ROM 上")

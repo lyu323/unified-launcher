@@ -1,4 +1,4 @@
-# 统一隧道启动器 · 可执行任务清单（v4.0.6）
+# 统一隧道启动器 · 可执行任务清单（v4.0.7）
 
 > 把两轮需求（7 条原始 + 4 条本轮）拆成可验收的任务。
 > 状态：✅ 已完成并交付 / ⚠️ 部分完成（有客观限制，见备注） / 📌 需你操作。
@@ -190,3 +190,32 @@
 | 声明不丢 | `fx3d=false` / 初始化异常 / 看门狗 均会调 `showPendingDisclaimer()` |
 | 创意 | `MODE_MIN`、可配 `durationMs`、`storageInfo()`、`splashSettings()`、`accentSheet()`、`uptimeOf()` |
 | GitHub | `releases/latest = v4.0.6`，4 个资产；归档 Release 追加 4 资产 |
+
+
+## L. 第五轮反馈（UI / 引擎 / 注释 / 包型 / 同步 / 版本识别）· v4.0.7
+
+| # | 任务 | 状态 | 验收 |
+| --- | --- | --- | --- |
+| L1 | 优化 UI | ✅ | Sheet 去外层 ScrollView 修顶部裁切、按钮按屏宽自动换行修断句、动态限高、标题色点、引擎卡片状态胶囊 + 3 个快捷按钮 |
+| L2 | 统一壳里 chm/cpo 优化 + 加功能 | ✅ | 引擎能力对比 / 实时详情 / 版本自检三页；两个控制台设置页同步加入口 |
+| L3 | 源码加注释让新手看懂 | ✅ | `CODE_GUIDE.md` + `package-info.java`×3 + 8 个核心文件「【新手导读】」注释；三个仓库都有 |
+| L4 | 讲清 allabi 与普通版区别 | ✅ | FAQ 第十二问 + App 内「🔍 版本与包型自检」运行时数 ABI 目录自动判断 |
+| L5 | cpo / chm 两个独立启动器同步 | ✅ | `chmlfrp-launcher` v3.3.1 / `cpolar-launcher` v1.4.1，各加 `AppInfo` + 自检 + 注释；修 Cpolar 版本号不一致 |
+| L6 | 自动识别 chm/cpo 当前版本 | ✅ | `EngineInfo`×2 + `BuildInfo.engineLine()/repoLabels()` + `VersionScan` + `EnginePanel`；兼容报告 ABI 数量动态化 |
+| L7 | 同步 GitHub | ✅ | 每轮必做：main + tag + 正式 Release + 归档 Release + 两个独立仓库 |
+
+## M. 第五轮验收清单
+
+| 项 | 期望 |
+| --- | --- |
+| 版本 | 4.0.7 / versionCode 8；`BuildInfo` 单一来源；4 处一致 |
+| 界面无写死版本 | 副标题 / 仓库列表 / 兼容报告全部运行时读取 |
+| 包型识别 | `VersionScan.abis()` 打开 APK 数 `lib/` 目录；主包=1 / allabi=3 |
+| ELF 实测 | 读前 20 字节判断 32/64 位与 AArch64 / ARM / x86_64 |
+| 弹窗不裁切 | `Sheet` 无外层 ScrollView；`MaxScroll` 限高；内容从顶部开始 |
+| 按钮不断句 | `reflow()` 贪心分组；单行 + ellipsize |
+| 三个新页面 | `versionScanSheet()` / `engineCompare()` / `engineDetail()` |
+| 四个自检入口 | 统一壳 + chm/cpo 控制台 + 两个独立仓库 |
+| 新手注释 | `CODE_GUIDE.md`、`package-info.java`×3、8 处「【新手导读】」 |
+| 独立仓库 | javac 通过；版本号 Manifest / build.sh / AppInfo / UpdateChecker 四处一致 |
+| GitHub | `releases/latest = v4.0.7`；归档 Release 追加；两个独立仓库 pushed |

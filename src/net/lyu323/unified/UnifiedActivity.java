@@ -193,8 +193,8 @@ public class UnifiedActivity extends Activity {
         sub.addView(chip("双引擎", 0xFF123B5E, 0xFF8FD0FF));
         sub.addView(chip("MIT", 0xFF1B3A2A, 0xFF9BE8B8));
         root.addView(sub, lp(0, 12));
-        root.addView(text("ChmlFrp v3.3.0  ×  Cpolar v1.4.0  ·  两套完整控制台，一个 APK",
-                13, 0xFF8FA6BE, false), lp(0, 12));
+        // v4.0.7：两个引擎的版本自动从各自的 EngineInfo 读取，不再写死
+        root.addView(text(BuildInfo.engineLine(), 13, 0xFF8FA6BE, false), lp(0, 12));
 
         // ---- 崩溃条（仅上次异常时出现） ----
         crashHolder = new LinearLayout(this);
@@ -247,6 +247,12 @@ public class UnifiedActivity extends Activity {
         }));
         q.addView(btn("🕘  版本历史 · 归档下载", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { versionHistory(); }
+        }));
+        q.addView(btn("🔍  版本与包型自检（自动识别）", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { versionScanSheet(); }
+        }));
+        q.addView(btn("🧩  引擎能力对比 / 详情", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { engineCompare(); }
         }));
         q.addView(btn("💾  复制脱敏配置摘要", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { copy("统一隧道 配置摘要", configDigest()); }
@@ -332,8 +338,16 @@ public class UnifiedActivity extends Activity {
         inner.addView(top);
         if (chm) chmDot = d; else cpoDot = d;
 
-        TextView st = text("读取中…", 13, chm ? 0xFF8FC7FF : 0xFF8FE8B8, false);
-        inner.addView(st, lp(0, 10));
+        // v4.0.7 UI：状态从裸文字改成圆角胶囊，运行中/未运行一眼可分
+        TextView st = text("读取中…", 12, chm ? 0xFF8FC7FF : 0xFF8FE8B8, true);
+        GradientDrawable stBg = new GradientDrawable();
+        stBg.setColor(chm ? 0xFF173B63 : 0xFF174A36);
+        stBg.setCornerRadius(dp(9));
+        st.setBackground(stBg);
+        st.setPadding(dp(10), dp(5), dp(10), dp(5));
+        LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(WRAP, WRAP);
+        stlp.topMargin = dp(10);
+        inner.addView(st, stlp);
         TextView det = text("", 11, 0xFF8FA6BE, false);
         inner.addView(det, lp(0, 5));
         if (chm) { chmState = st; chmDetail = det; } else { cpoState = st; cpoDetail = det; }
@@ -360,6 +374,31 @@ public class UnifiedActivity extends Activity {
         });
         b2.setLayoutParams(cc); row.addView(b2);
         inner.addView(row, lp(0, 12));
+
+        // v4.0.7 新功能：三个高频操作直接放卡片上，不用再点「⋯」翻菜单
+        LinearLayout quick = new LinearLayout(this);
+        quick.setOrientation(LinearLayout.HORIZONTAL);
+        quick.setPadding(0, dp(2), 0, 0);
+        String[] qs = {"⚡ 预检启动", "📄 日志", "ℹ️ 详情"};
+        for (int i = 0; i < qs.length; i++) {
+            final int qi = i;
+            View qb = btn(qs[i], 1, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (qi == 0) precheckThenStart(chm ? 1 : 0);
+                    else if (qi == 1) logCenter(chm ? 1 : 2);
+                    else engineDetail(chm);
+                }
+            });
+            LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(0, dp(36), 1);
+            qlp.leftMargin = dp(2); qlp.rightMargin = dp(2);
+            qb.setLayoutParams(qlp);
+            if (qb instanceof android.widget.Button) {
+                ((android.widget.Button) qb).setTextSize(10.5f);
+                ((android.widget.Button) qb).setSingleLine(true);
+            }
+            quick.addView(qb);
+        }
+        inner.addView(quick, lp(0, 6));
 
         // 左侧色条
         LinearLayout wrap = new LinearLayout(this);
@@ -634,17 +673,144 @@ public class UnifiedActivity extends Activity {
         } catch (Throwable t) { CrashLog.record(this, "conflictAudit", t); toast("自检失败"); }
     }
 
+    // ============================================================ v4.0.7 自动识别 / 能力对比
+
+    /**
+     * 🔍 版本与包型自检。
+     * 需求 ④（主包 vs allabi 有什么区别）和 ⑥（自动识别 chm/cpo 当前版本）
+     * 都在这个页面里回答：所有数字都是 {@link VersionScan} 运行时实测的，
+     * 不是写死的文案，所以换成哪个包、覆盖安装到哪个版本都不会说谎。
+     */
+    private void versionScanSheet() {
+        try {
+            final VersionScan.Info i = VersionScan.run(this);
+            Sheet s = sheet("🔍 版本与包型自检", i.variant + " · 全部运行时实测");
+            ScrollView scr = new ScrollView(this);
+            scr.addView(mono(i.report, 11, 0xFFC6D6E8));
+            s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, sheetBodyHeight()));
+            s.addButton("复制报告", 0, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    copy("统一隧道 版本与包型", i.report);
+                }
+            });
+            s.addButton("存储占用", 1, new View.OnClickListener() {
+                @Override public void onClick(View v) { storageInfo(); }
+            });
+            s.addButton("关闭", 2, null);
+            s.show();
+        } catch (Throwable t) { CrashLog.record(this, "versionScanSheet", t); toast("读取失败"); }
+    }
+
+    /**
+     * 🧩 两个引擎的能力对比。
+     * 能力清单全部读自各自的 EngineInfo.FEATURES —— 以后给某个引擎加了功能，
+     * 只要在数组里加一行，这个页面自动多一条，不用改布局代码。
+     */
+    private void engineCompare() {
+        try {
+            String[] a = net.lyu323.unified.chm.EngineInfo.FEATURES;
+            String[] b = net.lyu323.unified.cpo.EngineInfo.FEATURES;
+            StringBuilder x = new StringBuilder();
+            x.append("🧩 引擎能力对比 · 自动读自两个模块的 EngineInfo\n\n");
+            x.append("── ").append(net.lyu323.unified.chm.EngineInfo.line()).append(" ──\n");
+            x.append("  内核  ").append(net.lyu323.unified.chm.EngineInfo.KERNEL).append('\n');
+            x.append("  配置  ").append(net.lyu323.unified.chm.EngineInfo.CONFIG_HINT).append("\n");
+            for (String s : a) x.append("  ✓ ").append(s).append('\n');
+            x.append("\n── ").append(net.lyu323.unified.cpo.EngineInfo.line()).append(" ──\n");
+            x.append("  内核  ").append(net.lyu323.unified.cpo.EngineInfo.KERNEL).append('\n');
+            x.append("  配置  ").append(net.lyu323.unified.cpo.EngineInfo.CONFIG_HINT).append("\n");
+            for (String s : b) x.append("  ✓ ").append(s).append('\n');
+            x.append("\n── 共同底座 ──\n")
+             .append("  ✓ 免 Root · 前台服务保活 · 通知栏启停 · 开机自启\n")
+             .append("  ✓ 令牌 / 配置 / 日志只存本机，卸载即清除\n")
+             .append("  ✓ 两套 SharedPreferences / 通知 ID / 日志文件互相隔离，可同时运行\n")
+             .append("\n点下面按钮可查看单个引擎的实时详情（内核路径 / 架构 / 运行状态）。");
+            final String report = x.toString();
+            Sheet s = sheet("🧩 引擎能力对比", "两边功能清单自动读取，不写死");
+            ScrollView scr = new ScrollView(this);
+            scr.addView(mono(report, 11, 0xFFC6D6E8));
+            s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, sheetBodyHeight()));
+            s.addButton("ChmlFrp 详情", 1, new View.OnClickListener() {
+                @Override public void onClick(View v) { engineDetail(true); }
+            });
+            s.addButton("Cpolar 详情", 1, new View.OnClickListener() {
+                @Override public void onClick(View v) { engineDetail(false); }
+            });
+            s.addButton("复制对比", 0, new View.OnClickListener() {
+                @Override public void onClick(View v) { copy("统一隧道 引擎能力对比", report); }
+            });
+            s.show();
+        } catch (Throwable t) { CrashLog.record(this, "engineCompare", t); toast("读取失败"); }
+    }
+
+    /**
+     * ℹ️ 单个引擎的实时详情：版本号、内核路径、ELF 架构、运行状态、运行时长。
+     * 全部运行时读取，专门用来回答「现在到底装的是哪个版本」。
+     */
+    private void engineDetail(final boolean chm) {
+        try {
+            final VersionScan.Info vi = VersionScan.run(this);
+            String ei = chm ? net.lyu323.unified.chm.EngineInfo.KERNEL
+                            : net.lyu323.unified.cpo.EngineInfo.KERNEL;
+            boolean running = chm ? net.lyu323.unified.chm.FrpService.isRunning()
+                                  : net.lyu323.unified.cpo.CpolarService.isRunning();
+            String up = uptimeOf(chm);
+            java.io.File k = new java.io.File(getApplicationInfo().nativeLibraryDir, ei);
+            StringBuilder b = new StringBuilder();
+            b.append(chm ? "ChmlFrp 引擎" : "Cpolar 引擎").append(" · 实时详情\n\n");
+            b.append("  模块版本    v").append(chm
+                    ? net.lyu323.unified.chm.EngineInfo.VERSION
+                    : net.lyu323.unified.cpo.EngineInfo.VERSION).append('\n');
+            b.append("  显示名      ").append(chm
+                    ? net.lyu323.unified.chm.EngineInfo.NAME
+                    : net.lyu323.unified.cpo.EngineInfo.NAME).append('\n');
+            b.append("  运行状态    ").append(running ? "● 运行中" : "○ 未运行")
+             .append(up.length() > 0 ? up.replace("  ·  ", " · ") : "").append('\n');
+            b.append("  内核文件    ").append(ei).append('\n');
+            b.append("  内核路径    ").append(k.getAbsolutePath()).append('\n');
+            b.append("  文件存在    ").append(k.exists() ? "✓ 已解压" : "✗ 缺失（需导入）").append('\n');
+            b.append("  文件大小    ").append(k.exists()
+                    ? String.format("%.2f MB", k.length() / 1048576.0) : "—").append('\n');
+            b.append("  配置说明    ").append(chm
+                    ? net.lyu323.unified.chm.EngineInfo.CONFIG_HINT
+                    : net.lyu323.unified.cpo.EngineInfo.CONFIG_HINT).append("\n\n");
+            b.append("── 当前包 / 设备 ──\n");
+            b.append("  包型        ").append(vi.variant).append('\n');
+            b.append("  已装版本    ").append(vi.apkVersion).append('\n');
+            b.append("  系统        ").append(vi.android).append('\n');
+            b.append("  设备 ABI    ").append(vi.deviceAbis).append("\n\n");
+            b.append("── 实测内核 ──\n");
+            for (String s : vi.kernels) b.append("  · ").append(s).append('\n');
+            final String report = b.toString();
+            Sheet s = sheet(chm ? "ℹ️ ChmlFrp 引擎详情" : "ℹ️ Cpolar 引擎详情",
+                    "版本号 / 内核 / 状态全部运行时读取");
+            ScrollView scr = new ScrollView(this);
+            scr.addView(mono(report, 11, 0xFFC6D6E8));
+            s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, sheetBodyHeight()));
+            s.addButton("进入控制台", 0, new View.OnClickListener() {
+                @Override public void onClick(View v) { enterConsole(chm); }
+            });
+            s.addButton("内核体检", 1, new View.OnClickListener() {
+                @Override public void onClick(View v) { kernelCheck(); }
+            });
+            s.addButton("复制详情", 2, new View.OnClickListener() {
+                @Override public void onClick(View v) { copy("统一隧道 引擎详情", report); }
+            });
+            s.show();
+        } catch (Throwable t) { CrashLog.record(this, "engineDetail", t); toast("读取失败"); }
+    }
+
     private void compatReport() {
         try {
             final KernelCompat.Result r = KernelCompat.run(this);
             Sheet sh = sheet("📱 设备兼容报告", "如实判定，不承诺「所有手机」");
             ScrollView scr = new ScrollView(this);
             scr.addView(mono(r.report, 11, 0xFFC6D6E8));
-            sh.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(320)));
-            sh.addButton("进 ChmlFrp 控制台", 1, new View.OnClickListener() {
+            sh.box.addView(scr, new LinearLayout.LayoutParams(MATCH, sheetBodyHeight()));
+            sh.addButton("ChmlFrp 控制台", 1, new View.OnClickListener() {
                 @Override public void onClick(View v) { enterConsole(true); }
             });
-            sh.addButton("进 Cpolar 控制台", 1, new View.OnClickListener() {
+            sh.addButton("Cpolar 控制台", 1, new View.OnClickListener() {
                 @Override public void onClick(View v) { enterConsole(false); }
             });
             sh.addButton("复制报告", 0, new View.OnClickListener() {
@@ -672,9 +838,9 @@ public class UnifiedActivity extends Activity {
                     String[] q = VersionHistory.ENTRIES[n - 1 - i].split("\\|", 4);
                     out[i] = q[0] + "  ·  " + q[1];
                 }
-                out[show] = "📜 查看全部 " + n + " 条版本时间线";
-                out[show + 1] = "⬇ 打开归档 Release（历史 APK + 全部源码）";
-                out[show + 2] = "📄 查看仓库 HISTORY.md";
+                out[show] = "📜 查看全部 " + n + " 条时间线";
+                out[show + 1] = "⬇ 归档 Release（历史 APK + 源码）";
+                out[show + 2] = "📄 仓库 HISTORY.md";
                 return out;
             }
             @Override public void onClick(int i) {
@@ -689,9 +855,18 @@ public class UnifiedActivity extends Activity {
         };
         Sheet sh = sheet("🕘 版本历史", VersionHistory.ENTRIES.length + " 个版本 · 最近 " + recent + " 条");
         holder[0] = sh;
-        ScrollView scr = new ScrollView(this);
-        scr.addView(mono(VersionHistory.text(), 10, 0xFF9AB4CC));
-        sh.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(150)));
+        // v4.0.7 UI：这里原来放整份时间线在 150dp 的滚动框里，
+        // 外层再滚一次就把顶部切掉半行（用户截图）。改成静态「最近 6 条」摘要，
+        // 完整时间线交给「查看全部」那个可滚动页面。
+        StringBuilder recentText = new StringBuilder();
+        int n0 = VersionHistory.ENTRIES.length;
+        for (int i = 0; i < Math.min(recent, n0); i++) {
+            String[] q = VersionHistory.ENTRIES[n0 - 1 - i].split("\\|", 4);
+            recentText.append("· ").append(q[0]).append("  ").append(q[1]).append('\n');
+        }
+        TextView preview = mono(recentText.toString().trim(), 10, 0xFF9AB4CC);
+        preview.setPadding(dp(4), dp(4), dp(4), dp(8));
+        sh.box.addView(preview, lp(0, 2));
         String[] items = it.items();
         for (int i = 0; i < items.length; i++) {
             final int idx = i;
@@ -1194,12 +1369,12 @@ public class UnifiedActivity extends Activity {
                 + "targetSdk 29+ 禁止执行二进制，所以不能改成运行时自己解压。\n"
                 + "占用 = 压缩的 APK + 一份解压出来的内核，是系统标准行为，\n"
                 + "不是重复安装、不是垃圾缓存，清缓存也清不掉内核。\n\n"
-                + "v4.0.6 做了什么\n"
+                + "v4.0.6 起做了什么\n"
                 + "主包只带 arm64-v8a 一套内核，去掉了另外两个 ABI 目录\n"
-                + "（它们在 APK 里白占 17.12 MB，这台设备永远用不到）：\n"
-                + "  下载包 29.03 MB → 约 11.9 MB\n"
-                + "  安装后 62.35 MB → 约 43 MB\n"
-                + "其它架构设备请用同版本 -allabi 包，或在「🔬 内核体检」里导入对应客户端。\n\n"
+                + "（它们在 APK 里白占约 17 MB，这台设备永远用不到）：\n"
+                + "  下载包 30 MB → 约 12 MB，安装后 62 MB → 约 43 MB。\n"
+                + "其它架构设备请用同版本 -allabi 包，或在「🔬 内核体检」里导入对应客户端。\n"
+                + "当前装的是哪个包，去「🔍 版本与包型自检」自动识别。\n\n"
                 + "清缓存只会清掉日志/临时文件，不会删除内核或配置。";
             Sheet s = sheet("📦 存储占用 / 内核", "下载 " + fmtSize(apk)
                     + " · 合计 " + fmtSize(apk + lib + data + cache));
@@ -1424,9 +1599,11 @@ public class UnifiedActivity extends Activity {
     }
 
     private void repos() {
-        final String[] items = {"统一隧道（本仓库 · v" + BuildInfo.VERSION + "）",
-                "ChmlFrp 启动器（v3.3.0）", "Cpolar 启动器（v1.4.0）"};
-        final String[] urls = {REPO_URL, CHM_REPO, CPO_REPO};
+        // v4.0.7：标签与地址都从 EngineInfo 自动读，升级模块不会过期
+        final String[] items = BuildInfo.repoLabels();
+        final String[] urls = {REPO_URL,
+                net.lyu323.unified.chm.EngineInfo.REPO,
+                net.lyu323.unified.cpo.EngineInfo.REPO};
         sheet("三个开源仓库 · public / MIT", "点条目打开", new SheetItems() {
             @Override public String[] items() { return items; }
             @Override public void onClick(int i) { open(urls[i]); }
@@ -1502,25 +1679,57 @@ public class UnifiedActivity extends Activity {
         s.show();
     }
 
-    /** 深色玻璃风底部面板，替代系统白底 AlertDialog。 */
+    /**
+     * 【新手导读 ⑥】深色玻璃风底部面板，替代系统白底 AlertDialog。
+     *
+     * 这是全 App 最常用的一个容器：任何页面想弹个窗，只要
+     * {@code Sheet s = sheet("标题","副标题")} → 往 s.box 塞内容 →
+     * s.addButton(...) → s.show()，不用自己碰 Dialog。
+     *
+     * v4.0.7 UI 修复（对照用户截图）：
+     *  ① 原来整个弹窗套在一层 ScrollView 里，内容一长，系统把外层滚动一点，
+     *     内部列表顶部就被切掉半行（截图里「ChmlFrp v2.0」上面那半截字）。
+     *     现在**标题和按钮固定不动**，只有中间内容区能滚，且一律从顶部开始。
+     *  ② 原来 3 个按钮无条件三等分，长标签被挤成两行断句
+     *     （截图里「进 ChmlFrp 控制 / 台」）。
+     *     现在 show() 时按屏幕宽度贪心分组，装不下就自动换行，文字保持单行。
+     *  ③ 内容区最大高度按屏幕高度动态算（{@link #sheetBodyHeight()}），
+     *     不再写死 dp(320)，小屏不会顶出屏幕。
+     */
     private final class Sheet {
         Dialog d;
         LinearLayout box, buttons;
+
+        /** 待排布的按钮：平行数组存 View 和标签，避免再建一个小类。 */
+        private final java.util.ArrayList<View> pending = new java.util.ArrayList<View>();
+        private final java.util.ArrayList<String> labels = new java.util.ArrayList<String>();
+        private final java.util.ArrayList<Boolean> wide = new java.util.ArrayList<Boolean>();
+
         Sheet(String title, String sub) {
             d = new Dialog(UnifiedActivity.this);
             d.requestWindowFeature(Window.FEATURE_NO_TITLE);
             LinearLayout outer = new LinearLayout(UnifiedActivity.this);
             outer.setOrientation(LinearLayout.VERTICAL);
             GradientDrawable g = new GradientDrawable();
-            g.setColor(0xFF142338); g.setCornerRadius(dp(18));
-            g.setStroke(dp(1), 0xFF2C4664);
+            g.setColor(0xFF142338); g.setCornerRadius(dp(20));
+            g.setStroke(dp(1), (ACCENT & 0x00FFFFFF) | 0x50000000);
             outer.setBackground(g);
             outer.setPadding(dp(18), dp(18), dp(18), dp(16));
 
+            // 标题行：强调色小圆点 + 标题，比原来光秃秃一行更精致
+            LinearLayout head = new LinearLayout(UnifiedActivity.this);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            View dotV = dot(ACCENT, dp(9));
+            head.addView(dotV, new LinearLayout.LayoutParams(dp(9), dp(9)));
             TextView t = text(title, 19, Color.WHITE, true);
-            outer.addView(t);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(WRAP, WRAP);
+            tlp.leftMargin = dp(9);
+            head.addView(t, tlp);
+            outer.addView(head);
             if (sub != null && sub.length() > 0)
                 outer.addView(text(sub, 12, 0xFF8FA6BE, false), lp(0, 5));
+
             View line = new View(UnifiedActivity.this);
             line.setBackgroundColor(0xFF2A405C);
             outer.addView(line, new LinearLayout.LayoutParams(MATCH, dp(1)));
@@ -1529,14 +1738,17 @@ public class UnifiedActivity extends Activity {
 
             box = new LinearLayout(UnifiedActivity.this);
             box.setOrientation(LinearLayout.VERTICAL);
-            outer.addView(box, new LinearLayout.LayoutParams(MATCH, WRAP));
+            // 关键：只让内容区滚动，并且限制最大高度，标题与按钮永远可见
+            MaxScroll ms = new MaxScroll(UnifiedActivity.this, sheetBodyHeight());
+            ms.addView(box, new FrameLayout.LayoutParams(MATCH, WRAP));
+            outer.addView(ms, new LinearLayout.LayoutParams(MATCH, WRAP));
+
             buttons = new LinearLayout(UnifiedActivity.this);
-            buttons.setOrientation(LinearLayout.HORIZONTAL);
+            buttons.setOrientation(LinearLayout.VERTICAL);   // 每行一个横向 LinearLayout
             outer.addView(buttons, lp(0, 12));
 
-            ScrollView sv2 = new ScrollView(UnifiedActivity.this);
-            sv2.addView(outer);
-            d.setContentView(sv2);
+            // 不再套外层 ScrollView —— 这是「顶部被切半行」的根因
+            d.setContentView(outer);
             Window w = d.getWindow();
             if (w != null) {
                 w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
@@ -1545,40 +1757,101 @@ public class UnifiedActivity extends Activity {
             }
             d.setCancelable(true);
         }
+
         void addButton(String label, int style, View.OnClickListener l) {
+            add(label, style, l, false);
+        }
+
+        /** 整行一个按钮：标签特别长时用，永远独占一行。 */
+        void addWideButton(String label, int style, View.OnClickListener l) {
+            add(label, style, l, true);
+        }
+
+        private void add(String label, int style, View.OnClickListener l, boolean isWide) {
             final View.OnClickListener real = l != null ? l : new View.OnClickListener() {
                 @Override public void onClick(View v) { d.dismiss(); }
             };
             View b = btn(label, style, new View.OnClickListener() {
                 @Override public void onClick(View v) { real.onClick(v); d.dismiss(); }
             });
-            // v4.0.3：三个按钮平分宽度时「打开归档 Release」会被挤成两行难看的断句。
-            // 统一缩小字号、允许两行并给足高度，文字垂直居中。
             if (b instanceof android.widget.Button) {
                 android.widget.Button bb = (android.widget.Button) b;
-                bb.setSingleLine(false);
-                bb.setMaxLines(2);
-                bb.setTextSize(11);
-                bb.setLineSpacing(0, 0.92f);
+                bb.setSingleLine(true);                 // 不再出现两行断句
+                bb.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                bb.setTextSize(label.length() > 10 ? 10.5f : 12f);
+                bb.setMaxLines(1);
             }
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1);
-            p.leftMargin = dp(3); p.rightMargin = dp(3);
-            b.setLayoutParams(p);
-            buttons.addView(b);
+            pending.add(b); labels.add(label); wide.add(isWide);
         }
-        /** 整行一个按钮：标签长时不再被三等分挤压。 */
-        void addWideButton(String label, int style, View.OnClickListener l) {
-            final View.OnClickListener real = l != null ? l : new View.OnClickListener() {
-                @Override public void onClick(View v) { d.dismiss(); }
-            };
-            View b = btn(label, style, new View.OnClickListener() {
-                @Override public void onClick(View v) { real.onClick(v); d.dismiss(); }
-            });
-            b.setLayoutParams(new LinearLayout.LayoutParams(MATCH, dp(44)));
-            buttons.addView(b);
+
+        /** show() 时按屏宽贪心分组：一行放不下就自动换到下一行。 */
+        private void reflow() {
+            buttons.removeAllViews();
+            int avail = getResources().getDisplayMetrics().widthPixels - dp(52);
+            java.util.ArrayList<View> row = new java.util.ArrayList<View>();
+            int used = 0;
+            for (int i = 0; i < pending.size(); i++) {
+                View v = pending.get(i);
+                if (wide.get(i)) {
+                    if (!row.isEmpty()) { flushRow(row); row = new java.util.ArrayList<View>(); used = 0; }
+                    LinearLayout ln = new LinearLayout(UnifiedActivity.this);
+                    ln.setOrientation(LinearLayout.HORIZONTAL);
+                    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MATCH, dp(46));
+                    p.topMargin = dp(3); p.bottomMargin = dp(3);
+                    v.setLayoutParams(p);
+                    ln.addView(v);
+                    buttons.addView(ln, new LinearLayout.LayoutParams(MATCH, WRAP));
+                    continue;
+                }
+                // 估算最小宽度：中文按 11dp/字，英文数字按 6dp/字，再加左右内边距
+                int w = dp(28);
+                String s = labels.get(i);
+                for (int k = 0; k < s.length(); k++)
+                    w += dp(s.charAt(k) > 127 ? 11f : 6.5f);
+                if (w < dp(88)) w = dp(88);
+                if (w > dp(230)) w = dp(230);
+                if (!row.isEmpty() && used + w > avail) { flushRow(row); row = new java.util.ArrayList<View>(); used = 0; }
+                row.add(v); used += w;
+            }
+            if (!row.isEmpty()) flushRow(row);
         }
+
+        private void flushRow(java.util.ArrayList<View> row) {
+            LinearLayout ln = new LinearLayout(UnifiedActivity.this);
+            ln.setOrientation(LinearLayout.HORIZONTAL);
+            for (View v : row) {
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(46), 1);
+                p.leftMargin = dp(3); p.rightMargin = dp(3);
+                v.setLayoutParams(p);
+                ln.addView(v);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
+            lp.topMargin = dp(3); lp.bottomMargin = dp(3);
+            buttons.addView(ln, lp);
+        }
+
         void dismiss() { try { d.dismiss(); } catch (Throwable ignored) {} }
-        Dialog show() { d.show(); return d; }
+        Dialog show() { reflow(); d.show(); return d; }
+    }
+
+    /**
+     * 内容区最大高度 = 屏幕高的 58%，再夹在 dp(180) ~ dp(430) 之间。
+     * 以前各处写死 dp(320)，小屏弹窗会顶出屏幕、大屏又留一大片空白。
+     */
+    private int sheetBodyHeight() {
+        int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.58f);
+        int lo = dp(180), hi = dp(430);
+        return h < lo ? lo : (h > hi ? hi : h);
+    }
+
+    /** 有最大高度的 ScrollView：超过就自己滚，不超过就贴合内容。 */
+    private final class MaxScroll extends ScrollView {
+        private final int max;
+        MaxScroll(android.content.Context c, int max) { super(c); this.max = max; setFillViewport(false); }
+        @Override protected void onMeasure(int w, int h) {
+            super.onMeasure(w, h);
+            if (getMeasuredHeight() > max) setMeasuredDimension(getMeasuredWidth(), max);
+        }
     }
 
     private Sheet sheet(String t, String s) { return new Sheet(t, s); }

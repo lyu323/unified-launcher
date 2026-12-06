@@ -1,4 +1,4 @@
-# v4.0.6 自检清单
+# v4.0.7 自检清单
 
 本文件记录交付前逐项核对的口径，便于复现与二次验证。全部为本机静态校验，
 **不代表真机联网起隧道已验证**。
@@ -155,3 +155,21 @@
 | 强调色 | `ACCENTS` 4 色、`applyAccent()`、`accentSheet()`、`card()`/`btn()`/chip 跟随 |
 | 运行时长 | `uptimeOf()` 接入 `refreshStates()` 两个 detail |
 | GitHub | `releases/latest = v4.0.6`；归档 Release 追加 4 资产 |
+
+
+## v4.0.7 追加核对
+
+| 项 | 期望 |
+| --- | --- |
+| 版本 | `BuildInfo.VERSION=4.0.7` / versionCode 8 / versionName 4.0.7 / build.sh 一致 |
+| EngineInfo×2 | 版本 / 名称 / 内核 / 配置 / FEATURES 齐全；`BuildInfo.engineLine()` 读取它们 |
+| VersionScan | 读 PackageInfo、APK zip 的 ABI 目录、SUPPORTED_ABIS、ELF 头；`abis()` 公开 |
+| EnginePanel | `report(Context,boolean)` 生成报告，四个页面共用 |
+| Sheet | 无外层 ScrollView；`MaxScroll` + `sheetBodyHeight()`；`reflow()` 按钮自动换行 |
+| 版本历史 | 最近 6 条改静态摘要，不再嵌 150dp 滚动长文 |
+| 三新页面 | `versionScanSheet` / `engineCompare` / `engineDetail` 均在快捷区有入口 |
+| 引擎卡片 | 状态胶囊 +「⚡ 预检启动 / 📄 日志 / ℹ️ 详情」快捷行 |
+| 兼容报告 | ABI 数量运行时读，不写死「3 个目录」 |
+| 新手注释 | `CODE_GUIDE.md` + 3 个 `package-info.java` + 8 处「【新手导读】」 |
+| 独立仓库 | `AppInfo` / `package-info.java` / `CODE_GUIDE.md`；`APP_VERSION = AppInfo.VERSION`；javac 通过 |
+| GitHub | `releases/latest = v4.0.7`；归档追加；两个独立仓库 pushed |

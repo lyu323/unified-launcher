@@ -1,0 +1,178 @@
+# 新手读码指南 · CODE_GUIDE
+
+> 目标：**没写过 Android、也没看过这个仓库的人，照着这份文档能在 20 分钟内
+> 找到「我想改的地方」并安全地改掉。** 全文不讲术语黑话，每节都有「改哪里」。
+
+---
+
+## 0. 先建立一个整体印象
+
+这是一个**纯 Java、零第三方依赖、界面全部用代码画**的安卓 App。
+没有 XML 布局、没有 Gradle、没有 Kotlin、没有 Jetpack。
+`TextView`、`Button`、`LinearLayout` 都是在 Java 里 `new` 出来再 `addView` 的。
+
+所以它看起来文件很多，其实套路非常统一：
+
+```
+找一个 xxx() 方法
+  → Sheet s = sheet("标题", "副标题");     // 建一个深色弹窗
+  → s.box.addView(mono("正文...", 12, ...)); // 往弹窗里塞文字
+  → s.addButton("按钮", 0, 点击回调);       // 塞按钮
+  → s.show();                              // 显示
+```
+
+**想加一个新功能页？照抄上面四行就够了**，不用懂 Dialog、不用懂 XML。
+
+---
+
+## 1. 目录地图（只记这 6 个）
+
+| 路径 | 是什么 | 什么时候改它 |
+| --- | --- | --- |
+| `src/net/lyu323/unified/UnifiedActivity.java` | 打开 App 的「大厅」 | 加大厅按钮、弹窗、卡片、启动流程 |
+| `src/net/lyu323/unified/BuildInfo.java` | **全 App 唯一版本号** | 每次发新版 |
+| `src/net/lyu323/unified/chm/` | ChmlFrp 控制台 + 后台服务 | 改 ChmlFrp 功能 |
+| `src/net/lyu323/unified/cpo/` | Cpolar 控制台 + 后台服务 | 改 Cpolar 功能 |
+| `src/net/lyu323/unified/*Info.java` | 版本号 / 能力清单字典 | 改引擎介绍、版本 |
+| `AndroidManifest.xml` | 包名、权限、版本、入口 Activity | 加权限 / 改版本 |
+
+另外三个 `package-info.java`（根包 / chm / cpo）是**包级说明书**，
+用 IDE 打开对应包时会自动显示，比翻 README 快。
+
+---
+
+## 2. 一次启动到底发生了什么（时序）
+
+```
+点图标
+  ↓
+UnifiedActivity.onCreate()                    ← 【入口，从这行开始读】
+  ├─ CrashLog.install(this)                  第一行：装崩溃捕获，后面出错才记得到
+  ├─ prefs() / applyAccent()                 读配置与主题色
+  ├─ 用代码搭出 FrameLayout + ScrollView     ← 主界面骨架
+  ├─ buildUi()                              把卡片、按钮一个个加进去
+  ├─ maybePlaySplash(after)                  ← 先播 3D，播完回调 after
+  │     └─ UnionSplash → SplashStage        纯 Canvas 动画，播完自己移除
+  ├─ after.run() → showDisclaimer()          ← 3D 完全消失后才弹免责声明
+  └─ h.post(refresher)                      每 2 秒刷一次两张卡片的状态
+```
+
+**为什么是这个顺序？** 用户反馈过「一打开就是一张声明弹窗，后面才跟 3D，
+观感割裂」。v4.0.6 起改成 3D 先行。历史上有过一次事故：3D 容器播完没被
+移除，留下一层全屏黑 FrameLayout，点完同意就黑屏（不闪退）。
+所以现在 `UnionSplash` 带**两个保险**：结束回调移除自己 + 超时看门狗强制移除。
+**任何时候都不要删掉那两个兜底。**
+
+两个控制台（chm/cpo 的 `MainActivity`）用的是同一套顺序，
+对应方法叫 `attachSplash()` / `showPendingDisclaimer()`。
+
+---
+
+## 3. 最常改的 8 件事
+
+| 我想… | 去改哪里 |
+| --- | --- |
+| 发新版本 | `BuildInfo.VERSION` + `VERSION_CODE` + `AndroidManifest.xml` + `build.sh` 四处保持 4.0.7 / 8 |
+| 改大厅某个按钮文字 | `UnifiedActivity.buildUi()` 里搜按钮字符串 |
+| 加一个新弹窗页 | 在 `buildUi()` 加 `q.addView(btn(...))`，再照第 0 节写一个 `xxx()` 方法 |
+| 改引擎版本号显示 | `chm/EngineInfo.VERSION` 或 `cpo/EngineInfo.VERSION`（**不要**在界面里写死） |
+| 给引擎加一条能力说明 | 对应 `EngineInfo.FEATURES` 加一行，对比页自动出现 |
+| 改 3D 动画 | `SplashStage.java`（画）、`UnionSplash.java`（容器）、`splashSettings()`（开关） |
+| 改主题色 | `UnifiedActivity.ACCENTS` 数组 / `chm/Ui.java` / `cpo/Ui.java` 的色板 |
+| 改构建出的包 | `build.sh` 的 `UNIFIED_LIBS_ABI` / `OUT_SUFFIX` 两个环境变量 |
+
+---
+
+## 4. 两个包是怎么来的（重要，别搞混）
+
+同一份源码，用不同参数跑两次 `build.sh`，出两个 APK：
+
+```bash
+bash build.sh                                             # 主包：只带 arm64-v8a
+UNIFIED_LIBS_ABI=all OUT_SUFFIX=-allabi bash build.sh      # 兼容包：带全部 ABI
+```
+
+- **主包**：下载约 12 MB、安装后约 43 MB，给 2020 年后的 arm64 手机
+- **`-allabi`**：下载约 30 MB、安装后约 62 MB，给 32 位 / x86_64 设备
+- 两者 **代码、dex、功能、签名、权限完全相同**，只有多带几份内核的区别
+
+内核是第三方闭源二进制，**不随源码分发**，构建时从
+`UNIFIED_LIBS_DIR`（默认 `/data/workspace/unified_libs`）取 `lib/<abi>/`。
+
+### 为什么安装后一定比下载包大？
+
+APK 里的内核是 deflate 压缩的，但它们是**可执行 ELF**，
+启动隧道时用 `ProcessBuilder` 跑 `nativeLibraryDir` 里的真实文件。
+Manifest 写了 `extractNativeLibs="true"`，系统安装时必须解压一份出来。
+应用私有目录在 targetSdk 29+ 被 W^X 禁止执行二进制，
+`extractNativeLibs="false"` 只对 `System.loadLibrary` 的 JNI 库有效。
+**这份解压省不掉，清缓存也清不掉** —— 这是系统行为，不是 bug。
+App 内「📦 存储占用 / 内核」页会把四段数值实时读出来给你看。
+
+---
+
+## 5. 关键类速查（按阅读顺序）
+
+| 类 | 一句话 | 新手友好度 |
+| --- | --- | --- |
+| `BuildInfo` | 版本号单一来源，30 行 | ⭐ 先读这个 |
+| `chm/EngineInfo` / `cpo/EngineInfo` | 两个引擎的身份证 | ⭐ 先读这个 |
+| `VersionScan` | 运行时自动识别版本 / 包型 / ABI / ELF | ⭐⭐ 有逐行注释 |
+| `UnifiedActivity` | 大厅；内部类 `Sheet` 是万能弹窗容器 | ⭐⭐⭐ 大但套路统一 |
+| `SplashStage` | 纯 Canvas 画 3D，看 `onDraw()` 就行 | ⭐⭐⭐ 数学多，可跳过 |
+| `UnionSplash` | 3D 的容器，负责「播完把自己摘掉」 | ⭐⭐ |
+| `Transition` | 页面切换的淡入动画 | ⭐ |
+| `chm/FrpService` / `cpo/CpolarService` | 真正跑内核的前台服务 | ⭐⭐⭐ 涉及进程，最后读 |
+| `KernelInspector` / `KernelCompat` | 读 ELF 头判断架构、生成兼容报告 | ⭐⭐ |
+| `VersionHistory` | 版本时间线，纯字符串数组 | ⭐ |
+
+---
+
+## 6. 代码里几条「别踩」的规矩
+
+1. **版本号只写在一个地方。** 界面里出现 `"v3.3.0"` 这种字面量就是 bug，
+   一律读 `EngineInfo.VERSION`。`VersionScan` 会去核对系统实际装的版本。
+2. **全屏覆盖层一定要有移除兜底。** 历史上黑屏就是这么来的。
+   新增任何 `MATCH_PARENT` 的 overlay，都要写「结束回调 + 超时 postDelayed」两道。
+3. **弹窗别叠弹窗。** `Sheet.addButton` 会自动 dismiss；
+   要开子页先在回调里 `holder[0].dismiss()` 再开，否则两层遮罩叠成全黑。
+4. **主线程不许联网。** `NetworkOnMainThreadException` 曾导致启动即闪退，
+   网络请求一律丢线程 / 用缓存。
+5. **别把密钥、内核二进制提交进仓库。** 源码包里只有 `.java` / `.md` / 图标。
+6. **所有 IO 都要 try/catch。** 国产 ROM 各种不给读，失败要退化成「未知」而不是崩。
+
+---
+
+## 7. 构建与自检（照抄即可）
+
+```bash
+cd /data/workspace/unified_build
+bash build.sh                                             # 主包
+UNIFIED_LIBS_ABI=all OUT_SUFFIX=-allabi bash build.sh      # 兼容包
+
+# 看签名 / 版本 / 权限
+$BT/apksigner verify --verbose ../UnifiedLauncher-v4.0.7.apk
+$BT/aapt dump badging ../UnifiedLauncher-v4.0.7.apk | head -6
+```
+
+构建脚本做了什么（顺序固定）：
+`make_icon.py 画图标 → aapt2 compile 资源 → javac 编全部 java → d8 转 dex
+→ aapt2 link 成 base.apk → 塞内核 → zipalign → apksigner v1/v2/v3 签名`。
+
+---
+
+## 8. 我改坏了怎么办
+
+- 编译报错：先跑 `javac -bootclasspath android.jar -d /tmp/classes $(find src -name '*.java')`
+  单独看 Java 语法错，比跑完整构建快得多。
+- 界面黑屏 / 点不动：99% 是某层 overlay 没移除，搜 `addView(...MATCH, MATCH)`
+  检查有没有对应的 `removeView` 和超时兜底。
+- 弹窗文字被切：看 `Sheet` 的内容区高度是不是写死了 `dp(320)`，
+  v4.0.7 起改成按屏幕高度动态算。
+- 版本号对不上：读 `VersionScan.run(this).report`，它会把代码版本、
+  系统已装版本、两个模块版本并排列出来。
+
+---
+
+*这份指南和 `package-info.java`、源码里的「【新手导读】」注释是一套。
+改了架构记得顺手更新这里。*
