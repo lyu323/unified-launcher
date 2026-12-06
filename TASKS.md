@@ -378,3 +378,16 @@
 | 接线 | `NavBar` 调 `GlassDock.wrap`；4 个 MainActivity 调 `wrap` + `quickPlus` |
 | 架构 | `UiFrame` clipChildren=false / 92dp / 传 onPlus |
 | 文档 | 8 份全含 v4.3.0；FAQ 第 40~43 问 |
+
+
+## Z. 第十二轮（真机截图反馈 · 布局修复）· v4.3.1
+
+| # | 任务 | 状态 | 验收 |
+| --- | --- | --- | --- |
+| Z1 | 排查底栏置顶 / 内容空白 / 巨型水滴 | ✅ | 根因：LensView MATCH_PARENT 撑高 WRAP_CONTENT 父 |
+| Z2 | LensView 移 decor overlay + 坐标换算 | ✅ | `decorXY()` / `decorX()` / `decor.addView` |
+| Z3 | 透镜基准固定 58dp | ✅ | `dp(getContext(), 58)`，不再 `getHeight()` |
+| Z4 | 外层容器保住 14dp 留白 | ✅ | `outer.addView(built, slp)` |
+| Z5 | AppBar 避开状态栏 | ✅ | `status_bar_height` |
+| Z6 | 独立控制台副标题动态版本 | ✅ | `AppInfo.VERSION` |
+| Z7 | 5 APK / 三仓库 / 文档同轮发布 | ✅ | v4.3.1 / v3.6.1 / v1.7.1 |

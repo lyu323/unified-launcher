@@ -3786,7 +3786,7 @@ public class MainActivity extends Activity {
         box.addView(Ui.osRow(this, "③ 选择隧道", "「所有隧道」可多选，一次启动多条", "", true), Ui.match());
         box.addView(Ui.osRow(this, "④ 拉取配置并启动", "到日志页看「映射启动成功」", "", false), Ui.match());
 
-        box.addView(Ui.section(this, "v3.3.0 新增（本版）"));
+        box.addView(Ui.section(this, "当前版本新增"));
         box.addView(Ui.osTip(this,
                 "· 更新弹窗新增「⬇ 本地下载」：直接在 App 内从 GitHub Release 拉取 APK，不跳浏览器；"
                 + "下载完调起系统安装界面，是否安装由你确认，不静默安装\n"
@@ -3799,7 +3799,7 @@ public class MainActivity extends Activity {
                 + "· 免责声明与域名清单如实补充自动检查、资产 CDN 与本地下载（需你确认安装）", 0),
                 Ui.gap(this, 10));
 
-        box.addView(Ui.section(this, "v3.3.0 新增"));
+        box.addView(Ui.section(this, "历史更新"));
         box.addView(Ui.osTip(this,
                 "· 修复 Cpolar 启动器「装了 QQ 却跳浏览器」：移植 QQ 官方直达通道（两个 App 现已一致）\n"
                 + "· 两个 App 统一改用 net.lyu323.* 包名，与开源仓库归属一致\n"
@@ -3810,7 +3810,7 @@ public class MainActivity extends Activity {
                 + "· 联系作者弹窗统一：本机检测、可选 QQ 号、独立「用浏览器打开」、不自动复制", 0),
                 Ui.gap(this, 10));
 
-        box.addView(Ui.section(this, "v3.3.0 新增"));
+        box.addView(Ui.section(this, "历史更新"));
         box.addView(Ui.osTip(this,
                 "· 新增「检查更新」：连接本项目 GitHub Releases，手动点击才联网，只读取版本信息\n"
                 + "· 设置页「版本更新」卡片：检查更新 / 项目地址 / GitHub Star / 更新日志\n"

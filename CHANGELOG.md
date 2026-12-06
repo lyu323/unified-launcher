@@ -1,5 +1,50 @@
 # 更新日志
 
+## v4.3.1 · 液态玻璃底栏布局修复（5 个 APK 统一）
+
+**这次是真机截图反馈驱动的修复**，不是新功能堆料。
+
+### 根因（一个错误引发三个现象）
+
+v4.3.0 把 `LensView` 当作 `MATCH_PARENT × MATCH_PARENT` 的子 View 放进了
+`WRAP_CONTENT` 的 `DockFrame`（FrameLayout）。测量时父是 `AT_MOST 全屏`，
+子 `MATCH_PARENT` 把父撑到**整屏高度**，于是：
+
+| 现象 | 原因 |
+| --- | --- |
+| 底栏"跑到顶部"、下面一大片空 | 底栏容器占满全屏，Tab 条画在它顶部 |
+| 内容区全空 | `weight=1` 的内容区被撑满的底栏挤成 0 高 |
+| 水滴透镜拉成贯穿屏幕的巨柱 | `itemH = getHeight()` 拿到的是全屏高，`baseRy = itemH * 0.62` |
+
+### 修了什么
+
+1. **LensView 移到 Activity decor 的全屏 overlay**：能冒出胶囊上缘、
+   能跟手画到任何位置，却完全不参与底栏测量。触摸点统一经
+   `decorXY()` / `decorX()` 换算成 decor 坐标（含弹簧吸附目标点）。
+2. **透镜基准固定 58dp**，不再读 `getHeight()`，任何父容器异常都不会
+   再把它放大成巨柱。
+3. **外层透明容器保住悬浮留白**：调用处 `root.addView(view)` 会用默认
+   LayoutParams 覆盖子 View 自带的 margin，导致 14dp 四周留空失效；
+   现在 margin 挂在 `outer → shell` 这一层，调用处覆盖的是 outer。
+4. **AppBar 避开状态栏**：按 `status_bar_height` 加顶部 padding，
+   Android 15+ edge-to-edge 下标题不再压到挖孔/状态栏上。
+5. **独立控制台副标题动态化**：`v3.3.0` / `v1.3.0` 是写死的字面量，
+   现在读 `AppInfo.VERSION`；内嵌控制台读 `EngineInfo.VERSION`。
+   「v3.3.0 新增（本版）」这类历史标题改成中性文案。
+
+### 覆盖 5 个 APK
+
+统一主包 + 全 ABI 包（**v4.3.1 / 15**）、ChmlFrp arm64 + allarch
+（**v3.6.1 / 25**）、Cpolar 单包（**v1.7.1 / 13**）。
+`GlassDock.java` 五份同步重生成，`UiFrame` 与互链同步。
+
+### 校验与边界
+
+- 三仓库全量 javac + 5 个 APK v1/v2/v3 签名
+- 静态断言覆盖：decor overlay / 固定 58dp / outer 容器 / 动态副标题 /
+  AppBar 状态栏留白 / 五份类一致
+- **依然没有真机验证**：底栏高度、透镜冒出上缘、拖拽吸附手感请装一次确认
+
 ## v4.3.0 · 液态玻璃底栏（酷安式五件事）· 5 个 APK 全量同步
 
 这一轮来自抖音短链 + 你补的文档拆解。**先说链接**：`v.douyin.com/DRn5mFFTgTc/`

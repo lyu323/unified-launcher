@@ -753,3 +753,35 @@ View，拿不到「底层已经画好的像素」做实时折射，所以做的�
 **共 5 个 APK**。统一壳 `NavBar` 委托 `GlassDock.wrap`；两个内嵌控制台 +
 两个独立控制台各带一份同款 `GlassDock.java`（5 份，只换 package）。
 版本：统一 v4.3.0 / chm v3.6.0 / cpo v1.7.0，三仓库同一轮发布。
+
+
+## 四十四、v4.3.0 装上后为什么底栏跑到顶部、页面一片空白、水滴拉成一根巨柱？
+
+**一个测量错误引发的三个现象，v4.3.1 已修。**
+
+`LensView` 当时是 `MATCH_PARENT × MATCH_PARENT` 的子 View，放进
+`WRAP_CONTENT` 的 `DockFrame`（FrameLayout）。父测量规格是
+`AT_MOST 全屏`，子 `MATCH_PARENT` 反过来把父撑到**整屏高度**：
+
+- 底栏容器占满全屏，Tab 条画在它顶部 → 看起来"底栏跑到顶部"；
+- `weight=1` 的内容区被挤成 0 高 → 页面一片空白；
+- `itemH = getHeight()` 拿到整屏高，`baseRy = itemH * 0.62` → 水滴变成
+  从屏幕顶拉到底的巨柱。
+
+修复：透镜改挂 **Activity decor 的全屏 overlay**（不参与底栏测量），
+触摸点经 `decorXY()` / `decorX()` 换算；透镜基准固定 **58dp** 不再读
+`getHeight()`；另外用外层透明容器保住 14dp 悬浮留白（调用处
+`addView` 不带 params 会覆盖子 View 自带 margin）。
+
+顺带修了：标题压到状态栏（AppBar 加 `status_bar_height`）、独立控制台
+副标题写死 `v3.3.0` / `v1.3.0`（改为读 `AppInfo.VERSION`）。
+
+## 四十五、五个 APK 是不是都修了？
+
+是。`GlassDock.java` 五份（统一壳 / 2 个内嵌控制台 / 2 个独立控制台）
+从同一模板重生成，只换 package；`UiFrame` 的状态栏留白作用于统一壳
+两个包；副标题动态化作用于两个独立控制台。版本统一为
+**v4.3.1 / v3.6.1 / v1.7.1**，三仓库同轮发布。
+
+**如实边界**：仍是本地编译 + 静态断言，没有真机跑过。装上先看底栏
+是不是回到屏幕底部、内容区有没有内容，再按住拖一下看透镜大小。

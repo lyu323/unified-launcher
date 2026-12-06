@@ -269,3 +269,15 @@
 | 4 控制台 | 各含 `GlassDock.wrap(this, tabBar(), tabs, ...)` 与 `quickPlus` |
 | 选中态 | 4 份 switchPage 用 `GlassDock.selectedPill(this)` |
 | 入口 | 长按 DockFrame / 统一壳外观页 / 工具页 / ＋ 快捷菜单 |
+
+
+## v4.3.1 布局修复核对
+
+| 项 | 期望 |
+| --- | --- |
+| 5 份 GlassDock | 均含 `decor.addView(lens` / `decorXY` / `decorX` / `dp(getContext(), 58)` |
+| 无 MATCH_PARENT 透镜子项 | 不含 `dock.addView(lens` |
+| 外层留白 | `outer.addView(built, slp)` 且 `slp.setMargins(dp(c, 14)` |
+| AppBar | `status_bar_height` 出现在 `UiFrame.java` |
+| 副标题 | 独立 chm/cpo 不含写死的 `v3.3.0` / `v1.3.0` 于副标题 |
+| 版本 | 统一 4.3.1/15；chm 3.6.1/25；cpo 1.7.1/13 |

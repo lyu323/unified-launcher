@@ -1,3 +1,53 @@
+# v4.3.1 · 液态玻璃底栏布局修复（5 个 APK 统一）
+
+## 真机截图反馈
+
+统一壳与 ChmlFrp 独立控制台装上 v4.3.0 后：底栏"跑到顶部"、
+页面主体一片空白、按住拖出的水滴透镜被拉成贯穿屏幕的巨柱。
+
+## 根因
+
+`LensView` 是 `MATCH_PARENT × MATCH_PARENT` 子 View，放进
+`WRAP_CONTENT` 的 `DockFrame`（FrameLayout）→ 父被撑到整屏高：
+
+| 现象 | 原因 |
+| --- | --- |
+| 底栏看似置顶 + 大圆角空框 | 底栏容器占满全屏，Tab 条画在其顶部 |
+| 内容区全空 | `weight=1` 的内容区被挤成 0 高 |
+| 水滴巨柱 | `itemH = getHeight()` 是整屏高，`baseRy = itemH*0.62` |
+
+## 修复
+
+1. LensView 挂 **Activity decor 全屏 overlay**，不参与底栏测量；
+   触摸点用 `decorXY()` / `decorX()` 换算（含弹簧吸附目标点）。
+2. 透镜基准**固定 58dp**，不再读 `getHeight()`。
+3. **外层透明容器**保住 14dp 悬浮留白（`addView` 不带 params 会覆盖
+   子 View 自带 margin）。
+4. AppBar 按 `status_bar_height` 加顶部 padding，避开挖孔/状态栏。
+5. 独立控制台副标题写死 `v3.3.0` / `v1.3.0` → 改读 `AppInfo.VERSION`；
+   历史 section 标题中性化。
+
+## 覆盖
+
+| APK | 版本 |
+| --- | --- |
+| 统一主包 / 全 ABI 包 | **v4.3.1 / 15** |
+| ChmlFrp arm64 / allarch | **v3.6.1 / 25** |
+| Cpolar 单包 | **v1.7.1 / 13** |
+
+5 份 `GlassDock.java` 从同一模板重生成（只换 package）；
+`UiFrame` 状态栏留白作用于统一壳两包；副标题动态化作用于两个独立控制台。
+
+## 校验与边界
+
+- 三仓库全量 javac + 5 个 APK v1/v2/v3 签名
+- 静态断言：decor overlay / 固定 58dp / outer 容器 / 动态副标题 /
+  AppBar 状态栏留白 / 五份类一致
+- **仍无真机验证**：装上先确认底栏回到屏幕底部、内容区有内容，
+  再按住拖一下看透镜大小与吸附手感
+- 液态玻璃本身仍是 **Canvas 近似**，不是系统级 backdrop 折射，
+  不需要 Root / LSPosed；抖音短链只返回页面壳，实现依据是你给的文档
+- 每轮同步 GitHub（三仓库 main + tag + 正式 Release + 归档）
 # 统一隧道启动器 v4.3.0 · 液态玻璃底栏（5 个 APK 全量同步）
 
 ## 先说链接

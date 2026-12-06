@@ -77,7 +77,13 @@ public final class UiFrame {
         // ---- 顶部 AppBar 槽 ----
         LinearLayout appBar = new LinearLayout(c);
         appBar.setOrientation(LinearLayout.VERTICAL);
-        appBar.setPadding(dp(c, 18), dp(c, 14), dp(c, 18), dp(c, 10));
+        // v4.3.1：Android 15+ 强制 edge-to-edge，标题不能再压到状态栏/挖孔上
+        int sbH = 0;
+        try {
+            int rid = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
+            if (rid > 0) sbH = c.getResources().getDimensionPixelSize(rid);
+        } catch (Throwable ignored) {}
+        appBar.setPadding(dp(c, 18), sbH + dp(c, 8), dp(c, 18), dp(c, 10));
         root.addView(appBar, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));

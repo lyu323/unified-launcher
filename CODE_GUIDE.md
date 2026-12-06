@@ -424,3 +424,28 @@ LSPosed / 系统 API。文档、README、FAQ、UI 文案都不许写成「真实
 `UiFrame` 的 `root`、4 个控制台的 `root`、外壳 `shell`、`DockFrame`
 都设了 `setClipChildren(false)`，页面底部留白 92dp。新增页面时别把
 这些去掉，否则水滴透镜冒不出胶囊上缘。
+
+
+---
+
+## 15. v4.3.1 布局修复（改玻璃 Dock 前必读）
+
+**透镜为什么挂在 decor 上，而不是 DockFrame 里？**
+
+FrameLayout 里放一个 `MATCH_PARENT × MATCH_PARENT` 子 View，而父是
+`WRAP_CONTENT` 时，测量规格是 `AT_MOST 全屏`，子会把父**撑成整屏高**。
+v4.3.0 就是这么把底栏撑爆的：内容区被挤成 0 高、Tab 看似置顶、
+`getHeight()` 拿到整屏高让水滴变成巨柱。
+
+现在 `LensView` 由 `wrap()` 加到 `Activity.getWindow().getDecorView()`
+的全屏 overlay，不参与底栏测量；触摸点用 `decorXY()` / `decorX()`
+从 DockFrame 局部坐标换算过去。改代码时**不要把 lens 再 addView 回
+DockFrame**。
+
+**另外两个容易踩的坑**
+
+- 调用处 `root.addView(view)` 不带 LayoutParams 时，会用默认 params
+  **覆盖** view 自己设的 margin。所以 14dp 悬浮留白挂在 `outer → shell`
+  这一层，别直接设到会被 addView 的那个 View 上。
+- 透镜半径基准固定 58dp，**永远不要**用 `getHeight()` 之类随父容器
+  浮动的数值去算，否则任何布局异常都会把它放大成巨柱。
