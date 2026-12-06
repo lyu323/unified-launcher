@@ -41,6 +41,10 @@
 | `src/net/lyu323/unified/ApkInstaller.java` | 下载完拉起系统安装界面 | 改安装 Intent / 授权引导 |
 | `src/net/lyu323/unified/PortProbe.java` | 本地端口 TCP + HTTP 探测 | 改排障第一步 |
 | `src/net/lyu323/unified/AccessDoctor.java` | 公网访问 5 类症状诊断 | 加新症状 / 改修法 |
+| `src/net/lyu323/unified/UiPrefs.java` | 全局字号 / 密度 / 动效 / 语义色 | 加新观感开关 |
+| `src/net/lyu323/unified/BackupStore.java` | 设置备份恢复白名单 | 加新导出字段（脱敏边界别放宽） |
+| `src/net/lyu323/unified/SiteTemplates.java` | 4 套站点模板 | 加新模板 |
+| `src/net/lyu323/unified/UsageStore.java` | 本机使用记录 | 加新埋点 |
 | `AndroidManifest.xml` | 包名、权限、版本、入口 Activity | 加权限 / 改版本 |
 
 另外三个 `package-info.java`（根包 / chm / cpo）是**包级说明书**，
@@ -140,6 +144,10 @@ App 内「📦 存储占用 / 内核」页会把四段数值实时读出来给�
 | `ApkInstaller` | ACTION_INSTALL_PACKAGE + 未知来源授权 | ⭐⭐ |
 | `PortProbe` | 两级端口探测，看 `probe()` | ⭐ |
 | `AccessDoctor` | 5 类症状诊断树，看 `CASES` | ⭐ |
+| `UiPrefs` | 全局观感，看 `load()` / `sp()` / `density()` | ⭐⭐ |
+| `BackupStore` | 备份白名单与脱敏边界 | ⭐⭐ |
+| `SiteTemplates` | 模板正文在 `content(int)` | ⭐ |
+| `UsageStore` | 事件时间线，看 `add()` | ⭐ |
 
 ---
 
@@ -268,3 +276,31 @@ Sheet.MaxScroll 父容器 WRAP → 收到 heightSpec=UNSPECIFIED
 
 「先本机 127.0.0.1 能开，再谈公网」是所有排障的第一原则。
 本 App 不提供服务器、节点、域名、证书，文案里别把它写成「一键公网部署免配置」。
+
+
+---
+
+## 11. v4.0.10 的两条设计约束（改代码前先读）
+
+**① 观感不要再写死**
+
+所有文字必须经过 `text()` / `mono()`（内部调 `UiPrefs.sp()`），
+所有间距必须经过 `dp()` / `lp()`（内部调 `UiPrefs.density()`），
+动效入口统一 `pulse()`（内部查 `UiPrefs.motion()`）。
+新增页面时如果直接 `new TextView(this).setTextSize(14)`，
+大字号模式在这一页就会失效——别这么写。
+
+语义色用 `UiPrefs.OK / WARN / ERR / INFO`，不要用「成功也是蓝、警告也是蓝」。
+
+**② 隐私边界不要放宽**
+
+`BackupStore` 是**白名单导出**，新增字段前先问：它含令牌、配置内容、
+日志正文、站点文件或用户私人路径吗？含就不导。
+`UsageStore` 只记动作与结论，别把 `text` 参数换成日志正文。
+`SiteTemplates` 的模板不许引用外部 CDN，离线也要能开。
+
+**③ 断点续传的坏文件必须删**
+
+`ApkDownloader.fetch()` 里三处校验失败都调了 `part.delete()`。
+如果只抛异常不删，下次重试会带着坏断点继续 append，永远校验不过、
+永远下不完。改这段时别把 `delete()` 优化掉。

@@ -1,4 +1,4 @@
-# v4.0.9 自检清单
+# v4.0.10 自检清单
 
 本文件记录交付前逐项核对的口径，便于复现与二次验证。全部为本机静态校验，
 **不代表真机联网起隧道已验证**。
@@ -192,7 +192,7 @@
 | GitHub | 三个仓库 main + tag + 正式 Release；统一 `releases/latest = v4.0.8`；归档追加 7 项 |
 
 
-## v4.0.9 追加核对
+## v4.0.10 追加核对（含上轮）
 
 | 项 | 期望 |
 | --- | --- |
@@ -207,3 +207,20 @@
 | 独立仓库 | `AccessTips` + `showNewbieGuide()` / `showAccessDoctor()` / `showAccessCase()` |
 | 互链 | 5 个 APK 文件名与 tag 全为 v4.0.9 / v3.3.3 / v1.4.3 |
 | 边界 | FAQ 明确「页面不存在」与「-159」两种不同根因；不提供服务器/证书 |
+
+
+## v4.0.10 核对
+
+| 项 | 期望 |
+| --- | --- |
+| 新类 | `UiPrefs` / `BackupStore` / `SiteTemplates` / `UsageStore` 四个 |
+| 全局观感 | `text()/mono()/btn()` 含 `UiPrefs.sp`；`dp()` 含 `UiPrefs.density()`；`pulse()` 含 `UiPrefs.motion()` |
+| 分区/步骤 | `section()` 返回 View 且含 `GradientDrawable`；`Sheet.step()` 存在；引导 `5 步` / `titles.length` |
+| 状态总览 | `statusOverview()` 被 buildUi 调用，含 `UiPrefs.OK` 与 `FrpService.isRunning()` |
+| 新页面 | `appearanceHub` / `backupHub` / `templatesHub` / `usageHub` / `portCheatSheet` 各 1 |
+| 断点续传 | 4 份下载器含 `bytes=" + resume`、`code != 200 && code != 206`、`new FileOutputStream(part, appending)`、`part.delete()` |
+| 备份 | 白名单 11 bool / 5 int / 2 long；`PREFIX`；`note()` 明确不含令牌 |
+| 模板 | `NAMES.length == 4`；`backupFile` / `restore` |
+| 记录 | `MAX == 60`；`add/text/clear` |
+| 独立仓库 | `showWhatsNew410()` + 设置页入口 |
+| 归档 | 追加 7 项（5 APK + source + notes） |

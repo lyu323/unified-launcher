@@ -94,6 +94,7 @@ public class UnifiedActivity extends Activity {
         CrashLog.install(this);            // 必须第一行：捕获后续所有异常
         sp = prefs();
         applyAccent();
+        UiPrefs.load(sp);       // v4.0.10：字号 / 密度 / 动效，一处设置全 App 生效
         migrateLegacyLog();
 
         FrameLayout frame = new FrameLayout(this);
@@ -210,10 +211,13 @@ public class UnifiedActivity extends Activity {
         hero.addView(text("把手机上的网站/服务，通过 ChmlFrp 或 Cpolar 隧道发到公网。"
                 + "本 App 不提供服务器，账号和节点由官方提供。",
                 12, 0xFFCFE6FA, false), lp(0, 6));
-        hero.addView(btn("▶  看新手引导（4 步）", 0, new View.OnClickListener() {
+        hero.addView(btn("▶  看新手引导（5 步）", 0, new View.OnClickListener() {
             @Override public void onClick(View v) { onboarding(0); }
         }), lp(0, 10));
         root.addView(hero, lp(0, 14));
+
+        // ---- v4.0.10 UI-③：状态总览 —— 一屏看清「差在哪一步」 ----
+        root.addView(statusOverview(), lp(0, 14));
 
         // ---- v4.0.9：常用四宫格，新手不用在 30 个按钮里找 ----
         root.addView(section("常用"), lp(0, 20));
@@ -235,6 +239,28 @@ public class UnifiedActivity extends Activity {
             @Override public void onClick(View v) { downloadHub(); }
         }), new LinearLayout.LayoutParams(0, dp(104), 1));
         root.addView(grid2, lp(0, 8));
+
+        // ---- v4.0.10 新功能直达（不用翻到折叠区） ----
+        LinearLayout nw = gradientCard();
+        nw.addView(text("🎁  v4.0.10 新增", 14, Color.WHITE, true));
+        nw.addView(text("观感可调 · 设置可带走 · 站点模板 · 本机记录 · 断点续传",
+                11, 0xFFCFE6FA, false), lp(0, 4));
+        nw.addView(btn("🎨  外观与易用性（字号 / 密度 / 动效）", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { appearanceHub(); }
+        }));
+        nw.addView(btn("📋  设置备份 / 恢复", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { backupHub(); }
+        }));
+        nw.addView(btn("📑  站点模板库（4 套零依赖页面）", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { templatesHub(); }
+        }));
+        nw.addView(btn("🕘  本机使用记录", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { usageHub(); }
+        }));
+        nw.addView(btn("🔢  端口速查 / 改端口", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { portCheatSheet(); }
+        }));
+        root.addView(nw, lp(0, 12));
 
         // ---- 崩溃条（仅上次异常时出现） ----
         crashHolder = new LinearLayout(this);
@@ -1329,7 +1355,7 @@ public class UnifiedActivity extends Activity {
     /** 首次启动 4 步引导；也可从首屏 / 底部随时再看。 */
     private void onboarding(final int step) {
         final String[] titles = {"① 这个 App 是干什么的", "② 公网从哪来",
-                "③ 最快跑通一次", "④ 打不开时先查这两条"};
+                "③ 最快跑通一次", "④ 打不开时先查这两条", "⑤ 进阶功能在哪"};
         final String[] bodies = {
             "它只是个「本地启动器」：帮你把手机上的服务（网站、端口）通过\n"
                 + "ChmlFrp 或 Cpolar 的隧道发出去。\n\n"
@@ -1363,13 +1389,24 @@ public class UnifiedActivity extends Activity {
                 + "   → 用 https:// 访问了只有 HTTP 的免费域名。\n"
                 + "   把地址改成 http://，关掉浏览器的「安全升级 HTTPS」。\n\n"
                 + "记住：先本机 127.0.0.1 能开，再谈公网。",
+
+            "主界面从上到下是这样排的：\n\n"
+                + "  · 顶部「👋 新手引导」+「📊 当前状态」：一眼看差在哪一步\n"
+                + "  · 「常用」四宫格：一键启动 / 本地建站 / 访问排障 / 下载中心\n"
+                + "  · 「🎁 v4.0.10 新增」：外观、备份、站点模板、使用记录、端口速查\n"
+                + "  · 再往下是引擎总览、本机环境、创意功能\n"
+                + "  · 30 多个诊断/设置按钮收在「▼ 展开全部功能」，默认折叠\n\n"
+                + "看不清字：去「🎨 外观与易用性」调大字号或切紧凑布局。\n"
+                + "换手机：用「📋 设置备份 / 恢复」把偏好带走。\n"
+                + "不知道写什么网页：用「📑 站点模板库」一键换页。",
         };
         if (step >= titles.length) {
             sp.edit().putBoolean("onboarded_v409", true).apply();
             toast("引导完成，去首屏四个大卡片开始吧");
             return;
         }
-        Sheet s = sheet("👋 新手引导", titles[step] + "  ·  " + (step + 1) + "/4");
+        Sheet s = sheet("👋 新手引导", titles[step]);
+        s.step(step + 1, titles.length);
         s.box.addView(mono(bodies[step], 12, 0xFFD3E3F2), lp(0, 4));
         s.addButton(step == titles.length - 1 ? "✓  开始使用" : "下一步 →", 0,
                 new View.OnClickListener() {
@@ -1389,6 +1426,7 @@ public class UnifiedActivity extends Activity {
 
     /** 🚀 一键启动：把「预检 → 起站点 → 探测端口 → 隧道配置」串成一条线。 */
     private void quickStart() {
+        UsageStore.add(this, "一键启动", "打开四步流程");
         Sheet s = sheet("🚀 一键启动", "按顺序做，四步把网站发到公网");
         s.box.addView(mono(
                 "① 先让本地服务跑起来\n"
@@ -1431,6 +1469,7 @@ public class UnifiedActivity extends Activity {
     /** 🔌 本地端口探测：子线程跑，结果回主线程显示。 */
     private void probePort() {
         final int port = DeployStore.port(this);
+        UsageStore.add(this, "端口探测", "127.0.0.1:" + port);
         Sheet s = sheet("🔌 探测本地端口", "127.0.0.1:" + port);
         final TextView out = mono("探测中…", 11, 0xFFC6D6E8);
         s.box.addView(out, lp(0, 4));
@@ -1531,6 +1570,262 @@ public class UnifiedActivity extends Activity {
         s.addButton("为什么", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 h.post(new Runnable() { @Override public void run() { accessDoctorCase(0); } });
+            }
+        });
+        s.addButton("关闭", 2, null);
+        s.show();
+    }
+
+    // ============================================================ v4.0.10 UI 与新增功能
+
+    /** 状态行：语义色圆点 + 标签 + 值，用于首屏总览。 */
+    private View statusRow(String label, String value, boolean ok) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, dp(3), 0, dp(3));
+        r.addView(dot(ok ? UiPrefs.OK : UiPrefs.WARN, dp(8)),
+                new LinearLayout.LayoutParams(dp(8), dp(8)));
+        TextView a = text(label, 11, 0xFF9AB4CC, false);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(0, WRAP, 1);
+        alp.leftMargin = dp(8);
+        r.addView(a, alp);
+        TextView b = text(value, 11, ok ? UiPrefs.OK : UiPrefs.WARN, true);
+        r.addView(b, new LinearLayout.LayoutParams(WRAP, WRAP));
+        return r;
+    }
+
+    /** v4.0.10 UI-③：首屏「一眼看全貌」，把「我到底差在哪」写成四行状态。 */
+    private View statusOverview() {
+        LinearLayout c = card();
+        c.addView(text("📊  当前状态", 14, Color.WHITE, true));
+        boolean site = MiniWebServer.get().isRunning();
+        boolean chm = FrpService.isRunning();
+        boolean cpo = CpolarService.isRunning();
+        int port = DeployStore.port(this);
+        c.addView(statusRow("本地站点", site ? "● 运行中 :" + port : "○ 未运行", site), lp(0, 8));
+        c.addView(statusRow("隧道进程", (chm ? "ChmlFrp " : "") + (cpo ? "Cpolar" : ""),
+                chm || cpo), lp(0, 2));
+        c.addView(statusRow("本地端口", String.valueOf(port), true), lp(0, 2));
+        c.addView(statusRow("访问协议", "http://（不是 https）", true), lp(0, 2));
+        String next = !site
+                ? "👉 下一步：去「🌐 本地建站」启动本地站点，本机预览能打开再谈公网。"
+                : !(chm || cpo)
+                    ? "👉 下一步：回控制台启动隧道，确认状态变成「已连接」。"
+                    : "👉 本地与隧道都在跑；公网打不开就去「🩺 访问排障」按症状查。";
+        c.addView(tip(next, 0), lp(0, 10));
+        return c;
+    }
+
+    /** 🎨 外观与易用性：字号 / 密度 / 动效 / 强调色，一处设置全 App 生效。 */
+    private void appearanceHub() {
+        UsageStore.add(this, "外观", "打开外观设置");
+        Sheet s = sheet("🎨 外观与易用性", "一处设置，全 App 生效");
+        s.box.addView(mono("看不清字就调「大字号」；按钮太散就切「紧凑」；"
+                + "嫌动画晃眼就关「动效」。改完点「立即重绘」，主界面会按新设置重建。",
+                12, 0xFFD3E3F2), lp(0, 4));
+
+        final int[] fs = {sp.getInt("fontScale", 0)};
+        final int[] ds = {sp.getInt("density", 0)};
+        final boolean[] mo = {sp.getBoolean("motion", true)};
+
+        final android.widget.Button bFs = (android.widget.Button)
+                btn("🔤 字号：" + UiPrefs.fontLabel(fs[0]) + "（点按切换）", 1, null);
+        bFs.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                fs[0] = (fs[0] + 1) % 3;
+                sp.edit().putInt("fontScale", fs[0]).apply();
+                UiPrefs.load(sp);
+                bFs.setText("🔤 字号：" + UiPrefs.fontLabel(fs[0]) + "（点按切换）");
+                bFs.setTextSize(UiPrefs.sp(12.5f));
+                toast("字号：" + UiPrefs.fontLabel(fs[0]));
+            }
+        });
+        s.box.addView(bFs);
+
+        final android.widget.Button bDs = (android.widget.Button)
+                btn("📐 布局：" + UiPrefs.densityLabel(ds[0]) + "（点按切换）", 1, null);
+        bDs.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ds[0] = (ds[0] + 1) % 2;
+                sp.edit().putInt("density", ds[0]).apply();
+                UiPrefs.load(sp);
+                bDs.setText("📐 布局：" + UiPrefs.densityLabel(ds[0]) + "（点按切换）");
+                toast("布局：" + UiPrefs.densityLabel(ds[0]));
+            }
+        });
+        s.box.addView(bDs);
+
+        final android.widget.Button bMo = (android.widget.Button)
+                btn((mo[0] ? "☑" : "☐") + "  界面动效（呼吸灯 / 过渡）", 1, null);
+        bMo.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                mo[0] = !mo[0];
+                sp.edit().putBoolean("motion", mo[0]).apply();
+                UiPrefs.load(sp);
+                bMo.setText((mo[0] ? "☑" : "☐") + "  界面动效（呼吸灯 / 过渡）");
+                toast(mo[0] ? "动效已开" : "动效已关，更省电");
+            }
+        });
+        s.box.addView(bMo);
+
+        s.box.addView(mono("── 强调色（4 色主题）──", 11, 0xFF6CC4FF), lp(0, 12));
+        final int[] ai = {sp.getInt("accentIdx", 0)};
+        final android.widget.Button bAc = (android.widget.Button)
+                btn("🎨 当前：" + ACCENT_NAMES[Math.max(0, Math.min(3, ai[0]))]
+                        + "（点按切换）", 1, null);
+        bAc.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                ai[0] = (ai[0] + 1) % ACCENTS.length;
+                sp.edit().putInt("accentIdx", ai[0]).apply();
+                applyAccent();
+                bAc.setText("🎨 当前：" + ACCENT_NAMES[ai[0]] + "（点按切换）");
+                toast("已切到 " + ACCENT_NAMES[ai[0]] + "，重绘后生效");
+            }
+        });
+        s.box.addView(bAc);
+
+        s.addButton("立即重绘", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                UsageStore.add(UnifiedActivity.this, "外观", "重绘界面");
+                try { recreate(); } catch (Throwable t) { toast("请重新打开 App 生效"); }
+            }
+        });
+        s.addButton("恢复默认", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                sp.edit().putInt("fontScale", 0).putInt("density", 0)
+                        .putBoolean("motion", true).putInt("accentIdx", 0).apply();
+                UiPrefs.load(sp); applyAccent();
+                toast("已恢复默认，点「立即重绘」生效");
+            }
+        });
+        s.addButton("关闭", 2, null);
+        s.show();
+    }
+
+    /** 📋 设置备份 / 恢复：剪贴板文本，脱敏、零权限、零联网。 */
+    private void backupHub() {
+        UsageStore.add(this, "备份", "打开备份/恢复");
+        Sheet s = sheet("📋 设置备份 / 恢复", "换机 / 重装前把偏好带走");
+        s.box.addView(mono(BackupStore.note(), 11, 0xFF9AB4CC), lp(0, 4));
+        final EditText ed = input("粘贴备份文本（UNIBAK1: 开头）", "", true);
+        ed.setMinLines(3);
+        s.box.addView(mono("导入框", 11, 0xFF8FD0FF), lp(0, 10));
+        s.box.addView(ed, lp(0, 3));
+        s.addButton("📤 导出并复制", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String t = BackupStore.export(UnifiedActivity.this, sp);
+                if (t.length() == 0) { toast("导出失败"); return; }
+                ed.setText(t);
+                copy("统一隧道 设置备份", t);
+                UsageStore.add(UnifiedActivity.this, "备份", "导出设置（已复制）");
+                toast("已复制到剪贴板，粘到备忘录或发给自己的另一台设备");
+            }
+        });
+        s.addButton("📥 导入并恢复", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String err = BackupStore.apply(UnifiedActivity.this, sp,
+                        ed.getText().toString());
+                if (err.length() > 0) { toast(err); return; }
+                applyAccent();
+                UsageStore.add(UnifiedActivity.this, "备份", "导入设置成功");
+                toast("已恢复；点外观里的「立即重绘」让观感生效");
+            }
+        });
+        s.addButton("清空导入框", 2, new View.OnClickListener() {
+            @Override public void onClick(View v) { ed.setText(""); }
+        });
+        s.show();
+    }
+
+    /** 📑 站点模板库：4 套零依赖页面一键写入 app_www，自动备份旧页。 */
+    private void templatesHub() {
+        UsageStore.add(this, "模板", "打开站点模板库");
+        Sheet s = sheet("📑 站点模板库", "不用会写 HTML 也能换个能跑的页面");
+        s.box.addView(mono("写入前会把当前 index.html 备份成 index.html.bak，随时能换回来。\n"
+                + "模板零外部依赖，离线也能打开；静态页之外跑不了 Node / Python / PHP。",
+                11, 0xFF9AB4CC), lp(0, 4));
+        s.box.addView(mono("当前站点目录：" + DeployStore.siteDir(this).getAbsolutePath(),
+                10, 0xFF7E94AC), lp(0, 6));
+        for (int i = 0; i < SiteTemplates.NAMES.length; i++) {
+            final int idx = i;
+            s.box.addView(btn(SiteTemplates.NAMES[i] + "  ·  " + SiteTemplates.DESCS[i], 1,
+                    new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    boolean ok = SiteTemplates.apply(UnifiedActivity.this, idx);
+                    UsageStore.add(UnifiedActivity.this, "模板",
+                            (ok ? "写入 " : "写入失败 ") + SiteTemplates.NAMES[idx]);
+                    toast(ok ? "已写入 " + SiteTemplates.NAMES[idx]
+                            + "，本机预览可看效果" : "写入失败，请检查存储权限");
+                }
+            }));
+        }
+        s.addButton("↩ 恢复上一版", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean ok = SiteTemplates.restore(UnifiedActivity.this);
+                toast(ok ? "已恢复备份页" : "没有找到备份（先写过一次模板才有）");
+            }
+        });
+        s.addButton("🌐 本机预览", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                open(MiniWebServer.get().isRunning()
+                        ? MiniWebServer.get().localUrl() : "http://127.0.0.1:" + DeployStore.port(UnifiedActivity.this));
+            }
+        });
+        s.addButton("关闭", 2, null);
+        s.show();
+    }
+
+    /** 🕘 本机使用记录：时间线，只记动作与结论。 */
+    private void usageHub() {
+        Sheet s = sheet("🕘 本机使用记录", "只在本机 · 不联网 · 最多 60 条");
+        s.box.addView(mono(UsageStore.text(this), 11, 0xFFD3E3F2), lp(0, 4));
+        s.addButton("📋 复制全部", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { copy("统一隧道 使用记录", UsageStore.text(UnifiedActivity.this)); }
+        });
+        s.addButton("🧹 清空记录", 2, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                UsageStore.clear(UnifiedActivity.this);
+                toast("已清空");
+            }
+        });
+        s.addButton("关闭", 1, null);
+        s.show();
+    }
+
+    /** 🔢 端口速查 + 一键改端口：新手最常问「我该填哪个端口」。 */
+    private void portCheatSheet() {
+        UsageStore.add(this, "端口", "打开端口速查");
+        Sheet s = sheet("🔢 端口速查 / 改端口", "隧道里的本地端口要和这里一致");
+        s.box.addView(mono(
+                "常用端口\n"
+              + "  8080   本 App 内置站点默认（推荐）\n"
+              + "  8000   自己起的静态服务常见端口\n"
+              + "  3000   Node 开发服务（本 App 跑不了，仅作对照）\n"
+              + "  80     需要 root，普通手机用不了\n"
+              + "  4040   Cpolar 本机管理页（别拿它当网站端口）\n"
+              + "  9200   ChmlFrp 相关本机端口\n\n"
+              + "规则：1024~65535 都能用，挑一个没被占的；\n"
+              + "改完这里，还要去控制台把隧道的本地端口改成同一个，并重启隧道。",
+                11, 0xFFD3E3F2), lp(0, 4));
+        final EditText ep = input("新端口（1024~65535）", String.valueOf(DeployStore.port(this)), false);
+        ep.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        s.box.addView(mono("当前端口：" + DeployStore.port(this), 11, 0xFF8FD0FF), lp(0, 10));
+        s.box.addView(ep, lp(0, 3));
+        s.addButton("保存端口", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    int p = Integer.parseInt(ep.getText().toString().trim());
+                    if (p < 1024 || p > 65535) { toast("端口要在 1024~65535 之间"); return; }
+                    DeployStore.setPort(UnifiedActivity.this, p);
+                    UsageStore.add(UnifiedActivity.this, "端口", "改为 " + p);
+                    toast("已改为 " + p + "；记得同步改控制台隧道配置并重启隧道");
+                } catch (Throwable t) { toast("请输入数字"); }
+            }
+        });
+        s.addButton("🔌 探测当前端口", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                h.post(new Runnable() { @Override public void run() { probePort(); } });
             }
         });
         s.addButton("关闭", 2, null);
@@ -2329,6 +2624,8 @@ public class UnifiedActivity extends Activity {
             }
             @Override public void state(String text) { stat.setText(text); }
             @Override public void done(java.io.File f) {
+                UsageStore.add(UnifiedActivity.this, "下载",
+                        f.getName() + " · " + net.lyu323.unified.chm.ApkDownloader.size(f.length()));
                 apk[0] = f;
                 done[0] = f.length(); total[0] = f.length();
                 pb.setProgress(1000); refresh.run();
@@ -2511,6 +2808,7 @@ public class UnifiedActivity extends Activity {
     private final class Sheet {
         Dialog d;
         LinearLayout box, buttons;
+        TextView stepBadge;   // v4.0.10：多步流程显示「2/5」
 
         /** 待排布的按钮：平行数组存 View 和标签，避免再建一个小类。 */
         private final java.util.ArrayList<View> pending = new java.util.ArrayList<View>();
@@ -2548,6 +2846,14 @@ public class UnifiedActivity extends Activity {
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(WRAP, WRAP);
             tlp.leftMargin = dp(9);
             head.addView(t, tlp);
+            View spacer = new View(UnifiedActivity.this);
+            head.addView(spacer, new LinearLayout.LayoutParams(0, 0, 1));
+            stepBadge = text("", 10, 0xFF9EC4E4, true);
+            GradientDrawable sb2 = new GradientDrawable();
+            sb2.setColor(0xFF1B3450); sb2.setCornerRadius(dp(7));
+            stepBadge.setBackground(sb2);
+            stepBadge.setPadding(dp(7), dp(3), dp(7), dp(3));
+            head.addView(stepBadge, new LinearLayout.LayoutParams(WRAP, WRAP));
             outer.addView(head);
             if (sub != null && sub.length() > 0) {
                 // v4.0.8 UI-②：副标题改圆角徽章，不再是一行灰字
@@ -2617,7 +2923,7 @@ public class UnifiedActivity extends Activity {
                 if (style == 0) bb.setTypeface(null, android.graphics.Typeface.BOLD); // 主按钮分级
                 bb.setSingleLine(true);                 // 不再出现两行断句
                 bb.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                bb.setTextSize(label.length() > 10 ? 10.5f : 12f);
+                bb.setTextSize(UiPrefs.sp(label.length() > 10 ? 10.5f : 12f));
                 bb.setMaxLines(1);
             }
             pending.add(b); labels.add(label); wide.add(isWide);
@@ -2669,6 +2975,10 @@ public class UnifiedActivity extends Activity {
             buttons.addView(ln, lp);
         }
 
+        /** v4.0.10：多步流程在标题右侧显示「当前/总数」。 */
+        void step(int cur, int total) {
+            if (stepBadge != null) stepBadge.setText(cur + "/" + total);
+        }
         void dismiss() { try { d.dismiss(); } catch (Throwable ignored) {} }
         Dialog show() { reflow(); d.show(); return d; }
     }
@@ -2701,7 +3011,8 @@ public class UnifiedActivity extends Activity {
     private Sheet sheet(String t, String s) { return new Sheet(t, s); }
 
     private int dp(float v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+        // v4.0.10：紧凑模式整体收紧间距；字号另由 UiPrefs.sp() 处理
+        return (int) (v * UiPrefs.density() * getResources().getDisplayMetrics().density + 0.5f);
     }
     private LinearLayout.LayoutParams lp(int top, int extra) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MATCH, WRAP);
@@ -2710,24 +3021,49 @@ public class UnifiedActivity extends Activity {
     }
     private TextView text(String s, int size, int color, boolean bold) {
         TextView t = new TextView(this);
-        t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        t.setText(s); t.setTextSize(UiPrefs.sp(size)); t.setTextColor(color);
         t.setTypeface(null, bold ? Typeface.BOLD : Typeface.NORMAL);
         return t;
     }
     private TextView mono(String s, int size, int color) {
         TextView t = new TextView(this);
-        t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        t.setText(s); t.setTextSize(UiPrefs.sp(size)); t.setTextColor(color);
         t.setTypeface(Typeface.MONOSPACE);
         t.setLineSpacing(dp(3), 1f);
         t.setTextIsSelectable(true);
         return t;
     }
-    /** v4.0.8 UI-①：分区标题加左侧色条，层级一眼可分（全局生效）。 */
-    private TextView section(String s) {
-        TextView t = text("▎ " + s, 15, 0xFF6CC4FF, true);
+    /**
+     * v4.0.10 UI-②：分区标题重做。
+     * 原来只有一个「▎」字符 + 一行蓝字，分组之间没有边界。
+     * 现在是「渐变色竖条 + 标题 + 一条细分隔线」，长列表滚到哪都能看出分组。
+     * 返回 View 即可，所有调用点都是 addView(section(...), lp(...))。
+     */
+    private View section(String s) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{ACCENT, (ACCENT & 0x00FFFFFF) | 0x30000000});
+        bg.setCornerRadius(dp(3));
+        View bar = new View(this);
+        bar.setBackground(bg);
+        row.addView(bar, new LinearLayout.LayoutParams(dp(4), dp(17)));
+        TextView t = text(s, 15, 0xFFB9D9FF, true);
         t.setLetterSpacing(0.03f);
-        t.setPadding(0, dp(1), 0, 0);
-        return t;
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(WRAP, WRAP);
+        tlp.leftMargin = dp(9);
+        row.addView(t, tlp);
+        box.addView(row);
+        View line = new View(this);
+        line.setBackgroundColor(0xFF223A55);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(MATCH, dp(1));
+        llp.topMargin = dp(7);
+        box.addView(line, llp);
+        return box;
     }
 
     private TextView chip(String s, int fill, int fg) {
@@ -2747,6 +3083,7 @@ public class UnifiedActivity extends Activity {
         return v;
     }
     private void pulse(View v) {
+        if (!UiPrefs.motion()) return;   // v4.0.10：减少动效开关
         try {
             ObjectAnimator a = ObjectAnimator.ofFloat(v, "alpha", 1f, 0.35f, 1f);
             a.setDuration(2200); a.setRepeatCount(ObjectAnimator.INFINITE); a.start();
@@ -2860,7 +3197,7 @@ public class UnifiedActivity extends Activity {
         sd.addState(new int[]{android.R.attr.state_pressed}, p);
         sd.addState(new int[]{}, n);
         android.widget.Button b = new android.widget.Button(this);
-        b.setText(s); b.setTextSize(12.5f); b.setTextColor(Color.WHITE);
+        b.setText(s); b.setTextSize(UiPrefs.sp(12.5f)); b.setTextColor(Color.WHITE);
         b.setAllCaps(false); b.setBackground(sd);
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(6), 0, dp(6), 0);

@@ -1,4 +1,4 @@
-# 统一隧道启动器 · 可执行任务清单（v4.0.9）
+# 统一隧道启动器 · 可执行任务清单（v4.0.10）
 
 > 把两轮需求（7 条原始 + 4 条本轮）拆成可验收的任务。
 > 状态：✅ 已完成并交付 / ⚠️ 部分完成（有客观限制，见备注） / 📌 需你操作。
@@ -275,3 +275,32 @@
 | 互链 | `ReleaseLinks` / 两份 `RelatedLinks` 指向 v4.0.9 / v3.3.3 / v1.4.3 |
 | javac | 815 / 321 / 236 classes |
 | GitHub | 三仓库 main + tag + Release；统一 `releases/latest = v4.0.9`；归档 66 项 |
+
+
+## R. 第八轮（UI 系统化 + 五项随身功能）· v4.0.10
+
+| # | 任务 | 状态 | 验收 |
+| --- | --- | --- | --- |
+| R1 | 全局观感可配置 | ✅ | `UiPrefs`；`text/mono/btn` 用 `sp()`，`dp/lp` 用 `density()`，`pulse` 用 `motion()` |
+| R2 | 分区标题 / 弹窗步骤重做 | ✅ | `section()` 返回带渐变竖条+分隔线的 View；`Sheet.step(cur,total)` |
+| R3 | 首屏状态总览 | ✅ | `statusOverview()` 四行语义状态灯 + 下一步建议 |
+| R4 | 外观设置页 | ✅ | `appearanceHub()` 字号/密度/动效/强调色 + 立即重绘 + 恢复默认 |
+| R5 | 下载断点续传 | ✅ | 4 份 `ApkDownloader`：`Range`/`206`/append/坏 part 删除 |
+| R6 | 设置备份恢复 | ✅ | `BackupStore` 白名单导出、`UNIBAK1:` 前缀、脱敏 |
+| R7 | 站点模板库 | ✅ | `SiteTemplates` 4 套 + `.bak` 备份 + 恢复 |
+| R8 | 本机使用记录 | ✅ | `UsageStore` 60 条时间线 + `usageHub()` |
+| R9 | 端口速查与改端口 | ✅ | `portCheatSheet()` 6 个端口说明 + 范围校验 |
+| R10 | 引导扩到 5 步 | ✅ | 新增「进阶功能在哪」，Sheet 显示「n/5」 |
+| R11 | 三仓库同步 | ✅ | v4.0.10 / v3.3.4 / v1.4.4；独立仓库断点续传 + 新功能说明 |
+| R12 | 同步 GitHub | ✅ | 每轮必做 |
+
+## S. 第八轮验收清单
+
+| 项 | 期望 |
+| --- | --- |
+| 版本 | 统一 4.0.10 / 11；chm 3.3.4 / 21；cpo 1.4.4 / 9；各自四处一致 |
+| 观感 | 4 个新类齐全；javac 841 / 322 / 237 |
+| 续传 | 4 份下载器含 `Range`、`206`、`part.delete()` |
+| 文档 | CHANGELOG/HISTORY/README/FAQ/TASKS/CHECKLIST/CODE_GUIDE/RELEASE_NOTES 全含 v4.0.10 |
+| 互链 | 5 个 APK 文件名与 tag 全为 v4.0.10 / v3.3.4 / v1.4.4 |
+| 边界 | 备份不含令牌/日志；模板零外部依赖；记录只记动作与结论 |
