@@ -9,7 +9,7 @@
 > 非官方项目，与 ChmlFrp、Cpolar 官方无隶属关系。采用 [MIT](LICENSE) 许可。
 > 仓库只收录本 App 自己写的 Java 代码与资源；**第三方内核二进制与签名密钥不随源码分发**。
 
-**当前版本 v4.0.4** · 包名 `net.lyu323.unified` · public / MIT
+**当前版本 v4.0.5** · 包名 `net.lyu323.unified` · public / MIT
 
 ## 下载
 
@@ -17,9 +17,9 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `UnifiedLauncher-v4.0.4.apk` | 合体版安装 APK（含两套内核） |
-| `UnifiedLauncher-v4.0.4-source.zip` | 与本仓库一致的源码快照 |
-| `UnifiedLauncher-v4.0.4-notes.md` | 交付说明与已知限制 |
+| `UnifiedLauncher-v4.0.5.apk` | 合体版安装 APK（含两套内核） |
+| `UnifiedLauncher-v4.0.5-source.zip` | 与本仓库一致的源码快照 |
+| `UnifiedLauncher-v4.0.5-notes.md` | 交付说明与已知限制 |
 
 
 ## v4.0.1 · 修复启动闪退（当前版本）
@@ -37,7 +37,7 @@
 详见 [CHANGELOG.md](CHANGELOG.md)。v4.0.0 用户装上新包后，App 内检查更新会提示本版。
 
 
-## v4.0.4 · 修通知正文越界（当前版本）
+## v4.0.5 · 修通知正文越界（当前版本）
 
 用户日志里的 `ArrayIndexOutOfBoundsException: length=0; index=0/1` 已定位修复：
 `Traffic.history()` 返回 `{上行序列, 下行序列}`，v4.0.1 的 Cpolar 通知却把它当
@@ -110,7 +110,7 @@ ABI 目录，所以在每个目录都放一份，保证 64 位设备也能读到
 
 | 项目 | 地址 | 最后版本 |
 | --- | --- | --- |
-| 统一隧道（本仓库） | https://github.com/lyu323/unified-launcher | v4.0.4 |
+| 统一隧道（本仓库） | https://github.com/lyu323/unified-launcher | v4.0.5 |
 | ChmlFrp 启动器 | https://github.com/lyu323/chmlfrp-launcher | v3.3.0 |
 | Cpolar 启动器 | https://github.com/lyu323/cpolar-launcher | v1.4.0 |
 

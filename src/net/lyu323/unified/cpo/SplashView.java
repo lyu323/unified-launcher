@@ -8,16 +8,15 @@ import net.lyu323.unified.BuildInfo;
 import net.lyu323.unified.SplashStage;
 
 /**
- * v4.0.4：启动特效统一到 {@link SplashStage}。
- * 这里只保留旧构造签名与 start(Runnable)，让 MainActivity 零改动接入新渲染核心。
- * 旧版此处有 300+ 行纯 Canvas 3D 代码，与统一壳 / cpo 各重复一份，已删除。
+ * v4.0.5：启动特效薄包装（渲染核心在 {@link SplashStage}）。
+ * 不设黑底 —— 夜空由 stage 自己铺满绘制；再加超时兜底，保证覆盖层
+ * 一定会被 MainActivity 的 ov 淡出移除，不会留下全屏黑层。
  */
 public final class SplashView extends FrameLayout {
     private final SplashStage stage;
 
     public SplashView(Context c, String appName, String version, int accent) {
         super(c);
-        setBackgroundColor(0xFF04070F);
         stage = new SplashStage(c, SplashStage.MODE_CPO, appName,
                 "本地启动 cpolar 官方客户端 · 免 Root",
                 "统一 v" + BuildInfo.VERSION, accent,
@@ -25,6 +24,10 @@ public final class SplashView extends FrameLayout {
         addView(stage, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
+        // 双保险：外部 onDone 没走到时，舞台自己也会收尾
+        postDelayed(new Runnable() {
+            @Override public void run() { stage.skip(); }
+        }, 2400L);
     }
 
     public void start(Runnable onDone) { stage.start(onDone); }

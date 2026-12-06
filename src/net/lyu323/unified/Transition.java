@@ -27,6 +27,16 @@ public final class Transition {
              .setDuration(320)
              .setInterpolator(new DecelerateInterpolator())
              .start();
+            // v4.0.5 黑屏兜底：decorView 一开始被设成 alpha=0，若 animate 被
+            // 免责声明 Dialog / 权限弹窗 / 生命周期打断而没跑完，整个界面会
+            // 全透明露出 window 黑底。700ms 后无条件复位一次。
+            v.postDelayed(new Runnable() {
+                @Override public void run() {
+                    v.setAlpha(1f);
+                    v.setScaleX(1f); v.setScaleY(1f);
+                    v.setTranslationY(0f);
+                }
+            }, 700L);
         } catch (Throwable ignored) {}
     }
 

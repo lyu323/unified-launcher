@@ -94,21 +94,57 @@ public class UnifiedActivity extends Activity {
         sv.addView(root, new FrameLayout.LayoutParams(MATCH, MATCH));
         frame.addView(sv, new FrameLayout.LayoutParams(MATCH, MATCH));
         setContentView(frame);
+        contentFrame = frame;
 
         buildUi();
-        // v4.0.2：低端机自动降级，不强制跑 3D（设置里仍可手动开）
-        if (sp.getBoolean("fx3d", true) && !lowEnd()) {
-            UnionSplash s = new UnionSplash(this);
-            frame.addView(s, new FrameLayout.LayoutParams(MATCH, MATCH));
+        // v4.0.5：首次启动「免责声明」与「3D 启动特效」不再同时出现。
+        // 之前两者叠在一起，弹窗盖住动画；更糟的是 3D 容器播完没被移除，
+        // 点完同意就剩一层全屏黑 FrameLayout（用户截图，无闪退）。
+        // 现在：未同意 → 只弹声明，同意后 dialog 已消失再补播 3D；
+        //       已同意 → 直接播 3D。两条路径都走 maybePlaySplash()。
+        if (!sp.getBoolean("disclaimerAgreed", false)) {
+            showDisclaimer();
+        } else {
+            maybePlaySplash();
         }
-        if (!sp.getBoolean("disclaimerAgreed", false)) showDisclaimer();
         h.post(refresher);
         h.postDelayed(new Runnable() { @Override public void run() { autoCheck(); } }, 3200);
         refreshStates();
     }
 
+    /**
+     * v4.0.5：3D 启动层唯一入口。容器 UnionSplash 现在会自行淡出并移除，
+     * 加超时兜底；即使动画异常也不会留下全屏黑层。
+     */
+    private void maybePlaySplash() {
+        try {
+            if (!sp.getBoolean("fx3d", true) || lowEnd()) return;
+            if (contentFrame == null) return;
+            // 延迟到免责声明 Dialog 完全 dismiss 之后再挂启动层，
+            // 杜绝「弹窗还没关、3D 已经盖上」的叠加。
+            h.postDelayed(new Runnable() {
+                @Override public void run() {
+                    try {
+                        // 用户点完同意立刻退出时不再挂启动层
+                        if (isFinishing() || isDestroyed()) return;
+                        if (contentFrame != null)
+                            contentFrame.addView(new UnionSplash(UnifiedActivity.this),
+                                    new FrameLayout.LayoutParams(MATCH, MATCH));
+                    } catch (Throwable t) {
+                        CrashLog.record(UnifiedActivity.this, "maybePlaySplash", t);
+                    }
+                }
+            }, 140L);
+        } catch (Throwable t) {
+            CrashLog.record(this, "maybePlaySplash", t);
+        }
+    }
+
     @Override protected void onResume() { super.onResume(); refreshStates(); refreshCrashBar(); }
     @Override protected void onDestroy() { h.removeCallbacks(refresher); super.onDestroy(); }
+
+    /** v4.0.5：内容根容器，免责声明同意后补播 3D 用（避免 findViewById 强转风险）。 */
+    private FrameLayout contentFrame;
 
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -1161,7 +1197,8 @@ public class UnifiedActivity extends Activity {
                 + "权利归各自原作者，不随本仓库源码分发。\n\n"
                 + "⑤ 前台服务、通知、开机自启、电池优化白名单仅用于维持隧道；不申请定位 / 通讯录 / 电话 / 存储 / 相机 / 短信等隐私权限。\n\n"
                 + "⑥ v4.0.1 会记录本机崩溃 / 异常日志（crash.log，已脱敏）用于排障，只存本机、不上传，可在日志中心清空。";
-        Sheet s = sheet("免责声明", "v4.0.1 · 一次同意覆盖两个引擎");
+        Sheet s = sheet("免责声明", "v" + BuildInfo.VERSION
+                + " · 一次同意覆盖两个引擎");
         ScrollView scr = new ScrollView(this);
         scr.addView(mono(msg, 12, 0xFFC6D6E8));
         s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(320)));
@@ -1171,6 +1208,8 @@ public class UnifiedActivity extends Activity {
                 try { Disclaimer.agree(UnifiedActivity.this); } catch (Throwable ignored) {}
                 try { net.lyu323.unified.cpo.Disclaimer.agree(UnifiedActivity.this); } catch (Throwable ignored) {}
                 toast("已同意；两个引擎的声明不再重复弹出");
+                // v4.0.5：声明弹窗消失后再播 3D，两者不再互相覆盖
+                maybePlaySplash();
             }
         });
         s.addButton("查看域名清单", 1, new View.OnClickListener() {
@@ -1187,13 +1226,23 @@ public class UnifiedActivity extends Activity {
                 + "Cpolar:  dashboard.cpolar.com / www.cpolar.com / 本机 4040、9200\n"
                 + "GitHub:  api.github.com / github.com / *.githubusercontent.com\n"
                 + "QQ:      qm.qq.com（官方公开短链）", 12, 0xFFC6D6E8), lp(0, 4));
-        s.addButton("知道了", 0, null);
+        s.addButton("知道了", 0, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                // Sheet.addButton 会在回调后 dismiss 自己；延迟一点再弹声明，
+                // 避免两个 Sheet 叠在一起（v4.0.3 修过的双层遮罩问题）。
+                h.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        if (!sp.getBoolean("disclaimerAgreed", false)) showDisclaimer();
+                    }
+                }, 140L);
+            }
+        });
         s.show();
     }
 
     private void repos() {
-        final String[] items = {"统一隧道（本仓库 · v4.0.1）", "ChmlFrp 启动器（v3.3.0）",
-                "Cpolar 启动器（v1.4.0）"};
+        final String[] items = {"统一隧道（本仓库 · v" + BuildInfo.VERSION + "）",
+                "ChmlFrp 启动器（v3.3.0）", "Cpolar 启动器（v1.4.0）"};
         final String[] urls = {REPO_URL, CHM_REPO, CPO_REPO};
         sheet("三个开源仓库 · public / MIT", "点条目打开", new SheetItems() {
             @Override public String[] items() { return items; }

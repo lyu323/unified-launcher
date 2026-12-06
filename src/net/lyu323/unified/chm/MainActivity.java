@@ -145,8 +145,14 @@ public class MainActivity extends Activity {
         updateLoginBadge();
         renderDevice();
         Privacy.applyRecents(this);
-        if (!Disclaimer.agreed(this)) showDisclaimer(true);
-        attachSplash();
+        // v4.0.5：首次启动时只弹免责声明，不叠 3D；同意后由声明回调补播
+        boolean firstDisclaimer = !Disclaimer.agreed(this);
+        if (firstDisclaimer) {
+            pendingFirstSplash = true;      // v4.0.5：同意后才补播 3D
+            showDisclaimer(true);
+        } else {
+            attachSplash();
+        }
         net.lyu323.unified.Transition.enter(this);   // v4.0.4 切换过渡
         h.postDelayed(new Runnable() {
             @Override public void run() { autoCheckUpdate(); }
@@ -314,7 +320,11 @@ public class MainActivity extends Activity {
                 .setPositiveButton("我已阅读并同意", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         Disclaimer.agree(MainActivity.this);
-                        if (first) { toast("感谢确认 · 可到设置页随时重看"); log("[声明] 已阅读并同意免责声明"); }
+                        if (first) {
+                            toast("感谢确认 · 可到设置页随时重看");
+                            log("[声明] 已阅读并同意免责声明");
+                            playSplashOnce();     // v4.0.5 声明消失后补播 3D
+                        }
                     }
                 });
         b.setNeutralButton("查看完整条款", new DialogInterface.OnClickListener() {
@@ -347,6 +357,7 @@ public class MainActivity extends Activity {
                     @Override public void onClick(DialogInterface d, int w) {
                         Disclaimer.agree(MainActivity.this);
                         toast("已记录");
+                        playSplashOnce();
                     }
                 })
                 .setNeutralButton("复制条款", new DialogInterface.OnClickListener() {
@@ -3366,6 +3377,17 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** v4.0.5：声明同意后补播 3D，幂等；设置页重看声明不会触发。 */
+    private boolean splashPlayed, pendingFirstSplash;
+    private void playSplashOnce() {
+        if (splashPlayed || !pendingFirstSplash) return;
+        splashPlayed = true;
+        // 等免责声明 Dialog 完全消失再挂启动层，避免弹窗盖住 3D
+        h.postDelayed(new Runnable() {
+            @Override public void run() { attachSplash(); }
+        }, 160L);
+    }
+
     /** v3.3.0：3D 动态启动特效覆盖层，设置页可关闭；失败不影响主流程。 */
     private void attachSplash() {
         if (!sp.getBoolean("splashEnabled", true)) return;
@@ -3396,6 +3418,18 @@ public class MainActivity extends Activity {
                     }, 470L);
                 }
             });
+            // v4.0.5 看门狗：ov 是 clickable 的全屏覆盖层，一旦 onDone 因任何
+            // 原因没走到，它会永远留在 decorView 里挡住界面（黑屏 / 点不动）。
+            // 2.6s 后无条件摘掉，removeView 对已移除的 View 是安全的。
+            ov.postDelayed(new Runnable() {
+                @Override public void run() {
+                    try {
+                        android.view.ViewGroup parent =
+                                (android.view.ViewGroup) ov.getParent();
+                        if (parent != null) parent.removeView(ov);
+                    } catch (Throwable ignored) {}
+                }
+            }, 2600L);
         } catch (Exception ignored) { }
     }
 

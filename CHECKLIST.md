@@ -1,4 +1,4 @@
-# v4.0.4 自检清单
+# v4.0.5 自检清单
 
 本文件记录交付前逐项核对的口径，便于复现与二次验证。全部为本机静态校验，
 **不代表真机联网起隧道已验证**。
@@ -119,3 +119,21 @@
 | 自动快照 | `Config.write` / `CpolarConfig.write` 写入前各存一份 |
 | 文档 | CHANGELOG / HISTORY / README / FAQ / TASKS / ICON_COMPATIBILITY / RELEASE_NOTES 全更新 |
 | GitHub | main 推送 + `v4.0.4` tag + 正式 Release + 归档 Release 追加（每轮必做） |
+
+
+## v4.0.5 追加核对
+
+| 项 | 期望 |
+| --- | --- |
+| 版本号 | `BuildInfo.VERSION=4.0.5` / versionCode 6 / versionName 4.0.5 |
+| UnionSplash | **无 `setBackgroundColor`**；`s.start(removeSelf)`；2400ms 兜底；`removeSelf()` 幂等 |
+| SplashStage | `finish()` 不自己淡出/GONE；`start()` 有 `DURATION+600` 超时；`onDone==null` 走 `dismissSelf()`；有 `skip()` |
+| 薄包装 | `UnionSplash` / 两个 `SplashView` 均无黑底、均有超时兜底 |
+| 统一壳首次 | `disclaimerAgreed=false` → 只 `showDisclaimer()`，**不加载 3D**；同意回调 `maybePlaySplash()` |
+| 统一壳已同意 | 直接 `maybePlaySplash()`；用 `contentFrame` 字段，延迟 140ms 挂层 |
+| chm/cpo 首次 | `pendingFirstSplash=true` + `showDisclaimer(true)`，**不 attachSplash**；同意回调 `playSplashOnce()` |
+| 幂等 | `splashPlayed` + `pendingFirstSplash` 双标志，设置页重看声明不补播 |
+| 看门狗 | chm/cpo `ov.postDelayed(removeView, 2600)`；`Transition.enter` 700ms 复位 |
+| 流程漏洞 | `hosts()` 的「知道了」延迟 140ms 重新弹声明 |
+| 文案 | 声明标题 / 仓库列表无写死 `v4.0.1` |
+| GitHub | `releases/latest = v4.0.5`；归档 Release 追加 3 资产 |

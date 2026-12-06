@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-统一隧道启动器 v4.0.4 —— 图标重设计（更细腻）
+统一隧道启动器 —— 图标（更细腻 · 当前版沿用）
 
 设计语言：
   · 深空蓝玻璃圆盘，径向微光 + 极细网格，不再是「一张平涂方底」
@@ -16,7 +16,7 @@ import os, math
 
 BASE = 1536
 OUT = os.environ.get('ICON_OUT', '.')
-PREVIEW = '/data/workspace/UnifiedLauncher-icon-v4.0.4.png'
+PREVIEW = '/data/workspace/UnifiedLauncher-icon.png'
 
 C0 = (10, 22, 42)          # 底色深
 C1 = (28, 62, 106)         # 底色亮
@@ -219,7 +219,7 @@ def main():
         open(os.path.join(v26, name), 'w', encoding='utf-8').write(xml)
 
     square.resize((512, 512), Image.LANCZOS).save(PREVIEW)
-    print('icon v4.0.4 written ->', os.path.join(OUT, 'res'), '| preview', PREVIEW)
+    print('icon written ->', os.path.join(OUT, 'res'), '| preview', PREVIEW)
 
 
 if __name__ == '__main__':

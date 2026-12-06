@@ -9,8 +9,8 @@ package net.lyu323.unified;
  */
 public final class BuildInfo {
     private BuildInfo() {}
-    public static final String VERSION = "4.0.4";
-    public static final int VERSION_CODE = 5;
+    public static final String VERSION = "4.0.5";
+    public static final int VERSION_CODE = 6;
     public static final String BUILD_DATE = "2026-12-06";
 
     /** 引擎标签，用于副标题区分两套控制台。 */

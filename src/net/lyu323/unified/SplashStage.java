@@ -107,22 +107,42 @@ public final class SplashStage extends View {
             @Override public void onAnimationEnd(Animator a) { finish(); }
         });
         anim.start();
+        // v4.0.5 双保险：ValueAnimator 的 onAnimationEnd 在窗口失焦 / 被 Dialog
+        // 覆盖 / 硬件加速异常时可能不回调。超时强制收尾，绝不把启动层留在屏上。
+        postDelayed(new Runnable() {
+            @Override public void run() { finish(); }
+        }, DURATION + 600L);
     }
 
+    /** 外部（点击跳过 / 超时兜底）主动收尾。幂等。 */
+    public void skip() { finish(); }
+
+    /**
+     * v4.0.5：舞台不再自己淡出 / GONE。
+     * 原因：v4.0.4 里 stage 先淡出 300ms 再 GONE，父容器（黑底 FrameLayout）
+     * 却还在，瞬间露出纯黑；统一壳那个父容器更是永远没被移除，导致点完
+     * 免责声明后全屏黑屏。现在统一交给「容器」淡出 + 移除，一步到位。
+     */
     private void finish() {
         if (done) return;
         done = true;
         if (anim != null) anim.cancel();
-        setClickable(false);          // 关键：淡出后不能再拦截点击
-        animate().alpha(0f).setDuration(300).setInterpolator(
-                new DecelerateInterpolator()).setListener(new AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(Animator a) {
-                setVisibility(GONE);
-                if (onDone != null) {
-                    try { onDone.run(); } catch (Throwable ignored) {}
-                }
-            }
-        }).start();
+        setClickable(false);
+        if (onDone != null) {
+            try { onDone.run(); } catch (Throwable ignored) { dismissSelf(); }
+        } else {
+            // 兜底：没人管容器时至少把自己摘掉，绝不留全屏绘制层
+            dismissSelf();
+        }
+    }
+
+    private void dismissSelf() {
+        try {
+            setVisibility(GONE);
+            android.view.ViewParent p = getParent();
+            if (p instanceof android.view.ViewGroup)
+                ((android.view.ViewGroup) p).removeView(this);
+        } catch (Throwable ignored) {}
     }
 
     @Override protected void onSizeChanged(int x, int y, int ox, int oy) {

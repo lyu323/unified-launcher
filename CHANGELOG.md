@@ -1,5 +1,75 @@
 # 更新日志
 
+## v4.0.5 · 修「点完免责声明后全屏黑屏」（不闪退）
+
+### 现象
+
+安装新版本首次打开：免责声明弹出来，同时把 3D 启动界面盖住；点「我已阅读并同意」
+之后弹窗消失，屏幕变成一片深蓝黑，什么都没有，状态栏还在 —— **进程没崩、没闪退**。
+
+### 根因（确定性，不是玄学）
+
+v4.0.4 统一 3D 启动层时把 `UnionSplash` 从 `extends View` 改成了
+`extends FrameLayout` 薄包装，内部放 `SplashStage`，同时留下三个叠加问题：
+
+| # | 问题 |
+| --- | --- |
+| ① | `UnionSplash` 自己 `setBackgroundColor(0xFF04070F)`，是 `MATCH_PARENT` 的**全屏黑底** |
+| ② | 构造里 `s.start(null)` —— 播放结束回调传了 **null**，没人移除这个容器 |
+| ③ | `SplashStage.finish()` 只把自己 `setVisibility(GONE)`，不动父容器 |
+
+结果：1.5 秒动画播完，内部舞台隐藏，但那个黑色 FrameLayout **永远留在统一壳
+`frame` 里，盖住 ScrollView 主界面**。免责声明是另一个 Window 的 Dialog，层级更高，
+所以能显示在黑层之上；点「同意」后 Dialog dismiss，剩下的就是那层黑底 —— 正是截图。
+它没有抛异常，所以不闪退、崩溃日志里也查不到。
+
+同类隐患还有两处：
+- `SplashStage.finish()` 自己先淡出 300ms 再 GONE，父容器黑底会先露出来，
+  chm/cpo 虽然会 `removeView(ov)`，中间仍有一瞬黑闪；
+- `Transition.enter()` 把 `decorView` 设成 `alpha=0` 再动画回 1，若动画被
+  免责声明 Dialog / 权限弹窗 / 生命周期打断停在 0，整个界面全透明 → 也是黑屏。
+
+### 修复
+
+**① 启动层不再自己淡出，改由容器统一收尾**
+`SplashStage.finish()` 去掉自身的 300ms 淡出 + `GONE`，改成直接回调 `onDone`，
+由外层容器淡出并**把自己整个从 parent 移除**。`onDone == null` 时走
+`dismissSelf()` 兜底。`start()` 额外挂 `DURATION+600ms` 超时强制 `finish()`，
+防止 `AnimatorListenerAdapter.onAnimationEnd` 因窗口失焦没回调。
+
+**② `UnionSplash` 去掉黑底 + 自移除 + 双保险**
+不再设背景色（夜空由 `SplashStage.onDraw` 铺满绘制）；`s.start(removeSelf)`
+在结束时摘掉自己；再加 2400ms `postDelayed` 兜底。即使所有回调都失效，
+也不会留下任何全屏绘制层。
+
+**③ 免责声明与 3D 不再同时出现**（你明确抱怨的那点）
+首次启动改为：**先只弹免责声明，不加载 3D**；点同意、Dialog 完全消失后
+（延迟 140ms）再补播 3D。已同意过的启动则直接播 3D。
+两条路径都走同一个 `maybePlaySplash()`，3D 仍然保留，但不会再被弹窗盖住。
+chm / cpo 两个控制台同步处理，用 `pendingFirstSplash` + `playSplashOnce()`
+保证只补播一次，设置页手动重看声明不会莫名放动画。
+
+**④ 三处看门狗，任何异常都不残留覆盖层**
+- 统一壳：`UnionSplash` 2400ms 兜底
+- chm / cpo：`ov` 2600ms 无条件 `removeView`（`ov` 是 clickable 全屏层，
+  残留会挡住点击）
+- `Transition.enter()`：700ms 后无条件把 `alpha / scale / translation` 复位成 1/1/0
+
+**⑤ 顺手修的流程漏洞**
+统一壳点「查看域名清单」时，`Sheet.addButton` 会自动 dismiss 免责声明，
+但 `disclaimerAgreed` 没写 —— 等于没同意也能进主界面。现在看完清单点「知道了」
+会延迟 140ms 重新弹声明（避开两个 Sheet 叠在一起的双层遮罩问题）。
+另外把声明标题与「三个开源仓库」里写死的 `v4.0.1` 改成读 `BuildInfo.VERSION`。
+
+### 兼容与边界
+
+- 覆盖升级：已同意过的用户直接走 3D 分支；全新安装 / 清过数据的用户走
+  「声明 → 同意 → 3D → 主界面」，两条路径都不会黑屏
+- 3D 可在设置里关闭，关掉则不挂任何覆盖层
+- `lowEnd()` 低端机自动跳过 3D，同样不挂层
+- 版本 4.0.5 / versionCode 6；包名、签名、权限不变，可直接覆盖安装
+- 未做真机验证，完成本地全量编译 / 签名 / 静态断言
+
 ## v4.0.4 · 瘦身 65% + 修连接测试闪退 + 统一 3D 启动 + 图标重设计
 
 ### ① 安装包从 94.76 MB 降到约 31 MB（你截图里那个数字）
