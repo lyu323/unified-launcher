@@ -1,5 +1,71 @@
 # 更新日志
 
+## v4.3.6 · 版本信息归位 + 四控制台 UI 架构推倒重来
+
+### ① 统一壳：「版本与关于」搬到「关于」Tab
+
+图93 里「工具 → 版本与关于（8）」那一大块折叠组**整组删除**，8 个入口与关于页
+原有 4 项去重后合并进「关于 → 源码与版本」一张卡（6 行）。现在：
+
+| Tab | 放什么 |
+| --- | --- |
+| 工具 | 引擎总览 / 本机环境 / 诊断与自检（9 项）/ 外观与偏好（6 项） |
+| 关于 | 版本信息卡 / 源码与版本（6 行）/ 使用与边界（3 行） |
+
+工具页「诊断与自检」从 **15 项压到 9 项**：版本与包型自检 / 设备兼容 / 冲突自检 /
+引擎能力对比合并成「本机体检」+「引擎能力对比」；连接测试 / 延迟趋势 / 健康分
+合并成「连接测试」+「运行健康分」；配置摘要 / 快照 / 存储合并成「配置快照 / 存储 / 内核」。
+方法本体保留（别处仍可调用），只是不再在工具页平铺重复入口。
+
+### ② 四个控制台：新 UI 架构 ConsoleFrame
+
+以前每个控制台都在自己的 `MainActivity.buildUi()` 里手搓 `LinearLayout` +
+4 个 `ScrollView` + `header()` + `bottomBar()` + 状态栏适配，四份代码各写各的。
+v4.3.6 新增 **`ConsoleFrame.java`**（4 份，只换 package），与统一壳 `UiFrame` 同构：
+
+```
+FrameLayout root
+ ├ backdrop      最底层玻璃光斑（chm 的 GlassBackground 放这）
+ └ LinearLayout column
+    ├ appBarSlot     顶部标题栏
+    ├ FrameLayout    4 个 ScrollView，切页只切 visibility、不重建 View
+    ├ actionSlot     启动/停止，放在一张 Aurora 玻璃卡里（不再贴底硬条）
+    └ navSlot        GlassDock.wrap 悬浮玻璃胶囊
+```
+
+四个 Activity 的 `buildUi()` 全部改为 `ConsoleFrame.build(this)` 挂槽位，
+**业务功能 100% 不动**：`statusCard()` / `configCard()` / `buildPage()` /
+`bottomBar()` / `tabBar()` / `switchPage()` 全部保留，`pages = cf.scrolls`
+让原切页逻辑继续生效，另加 `consoleFrame.select(page)` 走新骨架。
+
+### ③ 玻璃主题统一
+
+- `ConsoleFrame` 自带 Aurora 2 色板，与统一 `Design` / `GlassDock` 逐值一致
+- `Ui.section()` 改成「▍ 薄荷竖条 + 白色加粗」，对齐统一 `UiFrame.groupTitle`
+- `Ui.card()` 深色玻璃卡改成 `0xE62A3C52 → 0xE6162436` + `0x66B9E8FF` 描边
+  （浅色主题仍保留原来的白玻璃卡，21 套主题机制不破坏）
+- 底栏本来就是**同一份 `GlassDock.java`**（5 个 APK 各一份），悬浮胶囊天然一致
+- 去掉 `bottomBar()` 自带的深蓝条背景，避免和 `actionSlot` 玻璃卡叠成双层
+
+### ④ 删臃肿 / 修硬编码
+
+- cpo（内嵌 + 独立）：删掉「实现要点」分组标题、把三处 `v1.3.0 新增` 合并成
+  一个「更新记录」，分组从 6 个压到 3 个
+- chm：联系作者页写死的 `v3.3.0` 改成读 `AppInfo.VERSION` / `EngineInfo.VERSION`
+- 统一壳：工具页不再重复放版本/仓库/免责/引导入口
+
+### ⑤ 三仓库同步
+
+| APK | 版本 |
+| --- | --- |
+| 统一主包 + 全 ABI 包 | **v4.3.6 / 20** |
+| ChmlFrp arm64 + allarch | **v3.6.6 / 30** |
+| Cpolar 单包 | **v1.7.6 / 18** |
+
+javac **968 / 349 / 265 classes**，5 个 APK v1/v2/v3 签名，静态断言全过。
+**仍无真机验证**：装上先点「关于」看版本信息是否都在，再切四个控制台 Tab 看
+输入是否保留、底栏玻璃是否和统一一致。
+
 ## v4.3.5 · 做减法：删终端、删水滴、UI 保持简洁
 
 ### ① 液态玻璃长按/按住冒出大圈 —— 移除

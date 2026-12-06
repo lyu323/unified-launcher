@@ -1,6 +1,6 @@
 # 统一隧道启动器 · Unified Tunnel Launcher
 
-## v4.3.5 · 液态玻璃底栏（5 个 APK 全量同步）
+## v4.3.6 · 液态玻璃底栏（5 个 APK 全量同步）
 
 抖音短链只返回页面壳 + CSS 加载错误，**取不到视频正文**，
 所以全部按你提供的拆解文档实现，没有凭空补细节：
@@ -18,7 +18,7 @@
 不是系统级 backdrop 折射**；不需要 Root / LSPosed / 系统 API。
 5 个 APK 各带一份同款 `GlassDock.java`。
 
-**一个 APK，同时装下 ChmlFrp v3.6.5（arm64 + 全架构两个版本）与 Cpolar v1.7.5。**
+**一个 APK，同时装下 ChmlFrp v3.6.6（arm64 + 全架构两个版本）与 Cpolar v1.7.6。**
 
 第三方本地启动器：两套引擎、两套控制台 UI、两套配置与令牌**全部原样保留**，
 由统一壳切换，可同时运行。本仓库不提供任何服务器、节点或穿透服务；
@@ -27,7 +27,7 @@
 > 非官方项目，与 ChmlFrp、Cpolar 官方无隶属关系。采用 [MIT](LICENSE) 许可。
 > 仓库只收录本 App 自己写的 Java 代码与资源；**第三方内核二进制与签名密钥不随源码分发**。
 
-**当前版本 v4.3.5** · 包名 `net.lyu323.unified` · public / MIT
+**当前版本 v4.3.6** · 包名 `net.lyu323.unified` · public / MIT
 
 ## 下载
 
@@ -78,7 +78,7 @@ App 内「📦 存储占用 / 内核」页会实时显示四段数值与完整�
 
 详见 [CHANGELOG.md](CHANGELOG.md) 与 [FAQ.md](FAQ.md)。同包名可直接覆盖升级。
 
-## v4.3.5 · 4 Tab 导航架构 + 公网网址 + 后端语言识别
+## v4.3.6 · 4 Tab 导航架构 + 公网网址 + 后端语言识别
 
 | 反馈 | 这轮 |
 | --- | --- |
@@ -91,7 +91,7 @@ App 内「📦 存储占用 / 内核」页会实时显示四段数值与完整�
 ⚠️ 本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定。
 HTML 只是零依赖示例，不是能力边界。
 
-## v4.3.5 · 真机六连修 + UI 推倒重来
+## v4.3.6 · 真机六连修 + UI 推倒重来
 
 | 你的反馈 | 这轮 |
 | --- | --- |
@@ -207,8 +207,8 @@ ABI 目录，所以在每个目录都放一份，保证 64 位设备也能读到
 | 项目 | 地址 | 最后版本 |
 | --- | --- | --- |
 | 统一隧道（本仓库） | https://github.com/lyu323/unified-launcher | v4.0.8 |
-| ChmlFrp 启动器 | https://github.com/lyu323/chmlfrp-launcher | v3.6.5 |
-| Cpolar 启动器 | https://github.com/lyu323/cpolar-launcher | v1.7.5 |
+| ChmlFrp 启动器 | https://github.com/lyu323/chmlfrp-launcher | v3.6.6 |
+| Cpolar 启动器 | https://github.com/lyu323/cpolar-launcher | v1.7.6 |
 
 ## 必须如实说的边界
 
@@ -240,21 +240,21 @@ bash build.sh
 
 | 分组 | APK | 大小 | 直链 |
 | --- | --- | --- | --- |
-| 统一 2 版 | `UnifiedLauncher-v4.3.5.apk` 主包 | 12 MB | https://github.com/lyu323/unified-launcher/releases/download/v4.3.5/UnifiedLauncher-v4.3.5.apk |
-| 统一 2 版 | `UnifiedLauncher-v4.3.5-allabi.apk` | 30 MB | https://github.com/lyu323/unified-launcher/releases/download/v4.3.5/UnifiedLauncher-v4.3.5-allabi.apk |
-| chm 2 版 | `ChmlFrpLauncher-v3.6.5-arm64.apk` | 13 MB | https://github.com/lyu323/chmlfrp-launcher/releases/download/v3.6.5/ChmlFrpLauncher-v3.6.5-arm64.apk |
-| chm 2 版 | `ChmlFrpLauncher-v3.6.5-allarch.apk` | 41 MB | https://github.com/lyu323/chmlfrp-launcher/releases/download/v3.6.5/ChmlFrpLauncher-v3.6.5-allarch.apk |
-| cpo 1 版 | `CpolarLauncher-v1.7.5.apk` | 34 MB | https://github.com/lyu323/cpolar-launcher/releases/download/v1.7.5/CpolarLauncher-v1.7.5.apk |
+| 统一 2 版 | `UnifiedLauncher-v4.3.6.apk` 主包 | 12 MB | https://github.com/lyu323/unified-launcher/releases/download/v4.3.6/UnifiedLauncher-v4.3.6.apk |
+| 统一 2 版 | `UnifiedLauncher-v4.3.6-allabi.apk` | 30 MB | https://github.com/lyu323/unified-launcher/releases/download/v4.3.6/UnifiedLauncher-v4.3.6-allabi.apk |
+| chm 2 版 | `ChmlFrpLauncher-v3.6.6-arm64.apk` | 13 MB | https://github.com/lyu323/chmlfrp-launcher/releases/download/v3.6.6/ChmlFrpLauncher-v3.6.6-arm64.apk |
+| chm 2 版 | `ChmlFrpLauncher-v3.6.6-allarch.apk` | 41 MB | https://github.com/lyu323/chmlfrp-launcher/releases/download/v3.6.6/ChmlFrpLauncher-v3.6.6-allarch.apk |
+| cpo 1 版 | `CpolarLauncher-v1.7.6.apk` | 34 MB | https://github.com/lyu323/cpolar-launcher/releases/download/v1.7.6/CpolarLauncher-v1.7.6.apk |
 
-- 🏠 [统一隧道启动器 · v4.3.5（2 个 APK）](https://github.com/lyu323/unified-launcher)
-- 📦 [ChmlFrp 启动器 · v3.6.5（2 个 APK）](https://github.com/lyu323/chmlfrp-launcher)
-- 🌐 [Cpolar 启动器 · v1.7.5（1 个仓库）](https://github.com/lyu323/cpolar-launcher)
+- 🏠 [统一隧道启动器 · v4.3.6（2 个 APK）](https://github.com/lyu323/unified-launcher)
+- 📦 [ChmlFrp 启动器 · v3.6.6（2 个 APK）](https://github.com/lyu323/chmlfrp-launcher)
+- 🌐 [Cpolar 启动器 · v1.7.6（1 个仓库）](https://github.com/lyu323/cpolar-launcher)
 - 🗄 [归档 Release（历史 APK + 全部源码）](https://github.com/lyu323/unified-launcher/releases/tag/archive)
 
 三个仓库同一轮同步发版，App 内也有「📦 全版本下载中心 / 相关版本」页可直接打开直链。
 主包 / `-allabi` 的唯一区别是多带几份内核，代码、dex、功能、签名、权限完全相同。
 
-## v4.3.5 · 布局修复（见上方 v4.3.0 实现说明）
+## v4.3.6 · 布局修复（见上方 v4.3.0 实现说明）
 
 真机截图反馈：v4.3.0 的 `LensView` 被当作 `MATCH_PARENT` 子 View 塞进
 `WRAP_CONTENT` 的 DockFrame，把底栏撑成全屏 → 内容区被挤空、Tab 看似
@@ -263,7 +263,7 @@ overlay**，透镜基准固定 58dp，坐标统一换算；外层容器保住 14
 AppBar 按 `status_bar_height` 避开挖孔。5 个 APK 同步。
 
 
-## v4.3.5 · 点按误触修复 + 深色面板 + 多语言终端
+## v4.3.6 · 点按误触修复 + 深色面板 + 多语言终端
 
 - 长按计时改到 `dispatchTouchEvent` 成对收发，**普通点击不再误弹参数面板**；
   透镜只在拖拽时冒出，点一下不再闪
@@ -272,10 +272,10 @@ AppBar 按 `status_bar_height` 避开挖孔。5 个 APK 同步。
 - 新增 **💻 多语言终端**：10 种语言切换、`command -v` 探测、`/system/bin/sh -c`
   真跑（15s 超时）、示例 / 历史 / 复制输出、pip·npm·go get·pkg·cargo 装库命令、
   官方下载入口。不内置运行时、不代下载二进制、不提权，识别 ≠ 执行
-- 5 个 APK 统一：v4.3.5 / v3.6.5 / v1.7.5
+- 5 个 APK 统一：v4.3.6 / v3.6.6 / v1.7.6
 
 
-## v4.3.5 · 去掉长按弹窗 / 悬浮胶囊 / 能真跑的终端 / 多版本更新
+## v4.3.6 · 去掉长按弹窗 / 悬浮胶囊 / 能真跑的终端 / 多版本更新
 
 - 底栏**不再长按弹参数面板**，只保留点击切页与拖拽吸附；面板从设置页/＋菜单进
 - Dock 参照应用商店悬浮胶囊：28dp 圆角、渐变玻璃、双层描边、顶部高光、
@@ -285,10 +285,10 @@ AppBar 按 `status_bar_height` 避开挖孔。5 个 APK 同步。
 - 检查更新列出本 App 全部 APK：版本 tag / 架构 / 大小 / ✅推荐 / 当前包型，
   统一与 chm 两版、cpo 单包
 - 如实：纯 Java APK 不能内置 CPython 等工具链，不代下载、不提权，识别 ≠ 执行
-- 5 个 APK：v4.3.5 / v3.6.5 / v1.7.5
+- 5 个 APK：v4.3.6 / v3.6.6 / v1.7.6
 
 
-## v4.3.5 · 终端真能跑 + 液态玻璃真放大
+## v4.3.6 · 终端真能跑 + 液态玻璃真放大
 
 - **真内置真跑**：Shell（`/system/bin/sh`）、JavaScript（系统 WebView JS 引擎，不是 Node）
 - **修 3 个真 bug**：`resolve()` 幂等化（不再出现 `"/sh" "/sh"` 嵌套引号语法错误）、
@@ -300,14 +300,26 @@ AppBar 按 `status_bar_height` 避开挖孔。5 个 APK 同步。
   软件层保证 `clipPath` 生效；长按弹窗仍然没有
 - **如实**：纯 Java APK 不能内置 CPython / JVM / Go / Clang（几百 MB ELF + 标准库，
   Android 10 起私有目录 W^X 禁止执行），不伪造任何语言二进制
-- 5 个 APK：v4.3.5 / v3.6.5 / v1.7.5
+- 5 个 APK：v4.3.6 / v3.6.6 / v1.7.6
 
 
-## v4.3.5 · 做减法
+## v4.3.6 · 做减法
 
 - **删终端**：5 份终端实现 + 所有菜单入口全部移除，不再有代下载 / 扫描运行时 / 装库 / JS 引擎
 - **删水滴**：按住底栏不再冒出带彩边的大圈；连带删除抓屏放大、长按计时器、拖拽吸附、弹簧动画、参数面板、偏好读写
 - **底栏保留**：悬浮玻璃胶囊（留白 / 圆角 / 半透明 / 描边 / 高光 / 选中浅灰小胶囊）＋ 中间＋仅点击
 - **UI 简洁**：首页文案压短、工具页 10 项→6 项、＋菜单 5 项→3 项，去掉重复入口
-- 版本：统一 **v4.3.5/19**、chm **v3.6.5/29**、cpo **v1.7.5/17**
+- 版本：统一 **v4.3.6/19**、chm **v3.6.6/29**、cpo **v1.7.6/17**
 - 如实：纯 Java APK 不能内置 CPython / JVM / Go / Clang（W^X + noexec），不伪造运行时
+
+
+## v4.3.6 · 版本信息归位 + 四控制台架构统一
+
+- **统一壳**：「工具 → 版本与关于」整组移到「关于」Tab，与原有项去重合并；工具页诊断 15→9 项
+- **新架构**：四个控制台（内嵌 chm/cpo + 独立 chm/cpo）新增 `ConsoleFrame.java`，
+  与统一 `UiFrame` 同构：AppBar 槽 + 4 页切 visibility 不重建 + 玻璃操作条 + 悬浮玻璃 Dock
+- **玻璃主题统一**：Aurora 2 色板、`Ui.section()` 薄荷竖条、`Ui.card()` 深色玻璃、
+  底栏同一份 `GlassDock`；去掉 bottomBar 双层背景
+- **删臃肿**：cpo 三处 `v1.3.0 新增` 合并为一个「更新记录」、删「实现要点」分组；
+  chm 联系作者写死版本改成读常量
+- 业务功能 100% 保留；版本：统一 **v4.3.6/20**、chm **v3.6.6/30**、cpo **v1.7.6/18**

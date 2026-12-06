@@ -538,3 +538,38 @@ DOWN/MOVE/UP 全部交给 tab 子 View。一旦在这里加拦截或计时器，
 
 三份模板各生成 5 份 Java（只换 package），改逻辑要同步 5 份。
 
+
+
+---
+
+## 19. v4.3.6 · ConsoleFrame（改控制台 UI 前必读）
+
+**四个控制台共用一份骨架。** 内嵌 chm/cpo 在 `unified_repo`，独立 chm/cpo 在
+`github_repo` / `cpolar_gh`，四份 `ConsoleFrame.java` 只有 package 不同，
+改逻辑记得同步 4 份。
+
+`ConsoleFrame.build(c)` 返回 `Frame`，暴露 6 个槽位：
+
+```java
+ConsoleFrame.Frame cf = ConsoleFrame.build(this);
+pages = cf.scrolls;                 // 让旧 switchPage() 继续切 visibility
+cf.appBarSlot.addView(header());    // 顶部标题栏
+buildPage(i, cf.pages[i]);          // 或 c0.addView(statusCard(), ...)
+cf.actionSlot.addView(bottomBar()); // 启动/停止
+cf.navSlot.addView(GlassDock.wrap(...));
+setContentView(cf.root);
+```
+
+**三条硬约束**：
+
+1. **切页不重建 View**。`Frame.select(i)` 只切 `scrolls[k].setVisibility(...)`，
+   绝不 `removeAllViews()`。状态卡、输入框、日志、计时器都在各自 ScrollView 里，
+   切回来必须还在。
+2. **不要给 `bottomBar()` 再设背景**。`actionSlot` 已经是一张 Aurora 玻璃卡，
+   双层的旧深蓝条已删；`tabBar()` 的背景会被 `GlassDock.wrap` 清成透明，
+   也不用自己画。
+3. **色板只从 `ConsoleFrame` 取**。`BG / CARD / CARD_HI / TEXT / MUTED /
+   ACCENT / FAINT / LINE` 与统一 `Design` 逐值一致；需要新组件用
+   `card() / section() / row() / pageTitle() / pageSub() / tip()`。
+
+旧页面继续走 `Ui.*`：`section()` 与 `card()` 已对齐 Aurora，21 套主题机制保留。

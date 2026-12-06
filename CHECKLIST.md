@@ -337,3 +337,17 @@
 | 简洁 | 首页副标题「公网地址 · 运行状态」、工具页 6 项、＋菜单 3 项 |
 | 版本 | 4.3.5/19；3.6.5/29；1.7.5/17 |
 | 瘦身 | GlassDock 271 行；classes 975/347/262 |
+
+
+## v4.3.6 核对
+
+| 项 | 期望 |
+| --- | --- |
+| 版本归位 | 无 `foldGroup(p, "toolAbout"`；关于页含「版本历史 · 归档下载」「复制脱敏运行诊断」 |
+| 精简 | 工具页诊断组 9 项；副标题「诊断 · 外观（按需展开）」 |
+| 新架构 | 4 份 `ConsoleFrame.java`；4 个 `buildUi` 含 `ConsoleFrame.build(this)` |
+| 切页不重建 | `Frame.select(` 只 `setVisibility`；`pages = cf.scrolls` |
+| 玻璃统一 | `Ui.section` 含 `▍ ` + `0xFF5EE6C4`；`Ui.card` 含 `0xE62A3C52` |
+| 去双层 | `bottomBar` 不再 `setBackground(Ui.roundStroke` / `setBackground(line)` |
+| 删冗余 | cpo 无 `v1.3.0 新增`；chm 无 `v3.3.0` 硬编码 |
+| 版本 | 4.3.6/20；3.6.6/30；1.7.6/18 |

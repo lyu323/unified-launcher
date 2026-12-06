@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
     TextView tvLog, tvStatus, tvUptime, tvBinary, tvAddrCount, tvTunnelCount, tvHint;
     LinearLayout tunnelBox, urlBox;
     ScrollView[] pages = new ScrollView[4];
+    ConsoleFrame.Frame consoleFrame;   // v4.3.6 新 UI 架构句柄
     Button[] tabs = new Button[4];
     View[] tabInd = new View[4];
     Button btnStart, btnStop, btnTheme, btnPill;
@@ -155,33 +156,21 @@ public class MainActivity extends Activity {
     // =============================================================== UI 骨架
 
     private void buildUi() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
-        root.addView(header());
+        // v4.3.6：新 UI 架构 —— ConsoleFrame 与统一壳 UiFrame 同构：
+        // AppBar 槽 + 4 个 ScrollView（切页只切 visibility，不重建 View）
+        // + 操作条槽 + 悬浮玻璃 Dock 槽。Aurora 2 色板与统一壳完全一致。
+        final ConsoleFrame.Frame cf = ConsoleFrame.build(this);
+        consoleFrame = cf;
+        pages = cf.scrolls;              // switchPage 沿用原逻辑，内容不重建
+        cf.appBarSlot.addView(header());
+        for (int i = 0; i < 4; i++) buildPage(i, cf.pages[i]);
 
-        FrameLayout host = new FrameLayout(this);
-        for (int i = 0; i < 4; i++) {
-            ScrollView sv = new ScrollView(this);
-            sv.setFillViewport(true);
-            LinearLayout box = new LinearLayout(this);
-            box.setOrientation(LinearLayout.VERTICAL);
-            int p = Ui.dp(this, 12);
-            box.setPadding(p, p, p, Ui.dp(this, 20));
-            sv.addView(box, new ScrollView.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT));
-            pages[i] = sv;
-            host.addView(sv, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT));
-            buildPage(i, box);
-        }
-        root.addView(host, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        root.setClipChildren(false);       // v4.3.0：允许透镜冒出胶囊上缘
-        root.addView(GlassDock.wrap(this, tabBar(), tabs,
+        // 启动/停止放进玻璃操作条（不再贴底硬条）
+        cf.actionSlot.addView(bottomBar(), new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        // 底栏：与统一壳同一份 GlassDock 悬浮胶囊
+        cf.navSlot.addView(GlassDock.wrap(this, tabBar(), tabs,
                 new View.OnClickListener[]{
                     new View.OnClickListener() { @Override public void onClick(View v) { switchPage(0); } },
                     new View.OnClickListener() { @Override public void onClick(View v) { switchPage(1); } },
@@ -197,8 +186,7 @@ public class MainActivity extends Activity {
                             new Runnable() { @Override public void run() { switchPage(3); } }
                         }),
                 null));
-        root.addView(bottomBar());
-        setContentView(root);
+        setContentView(cf.root);
     }
 
     private View header() {
@@ -315,7 +303,7 @@ public class MainActivity extends Activity {
     private View tabBar() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setBackground(Ui.roundStroke(Ui.BAR_BG, Ui.LINE, 1, 0, this));
+        bar.setBackground(null);
         bar.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
         String[] ic = {"⌂", "⚙", "☰", "⋯"};
         String[] tx = {"控制台", "配置", "日志", "设置"};
@@ -353,7 +341,7 @@ public class MainActivity extends Activity {
     private View bottomBar() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setBackground(Ui.roundStroke(Ui.BAR_BG, Ui.LINE, 1, 0, this));
+        bar.setBackground(null);
         bar.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 10));
         btnStart = Ui.button(this, "▶  启动全部隧道", 0, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -380,7 +368,8 @@ public class MainActivity extends Activity {
     }
 
     private void switchPage(int p) {
-        page = p;
+        page = p < 0 || p > 3 ? 0 : p;
+        if (consoleFrame != null) consoleFrame.select(page);
         for (int i = 0; i < 4; i++) {
             pages[i].setVisibility(i == p ? View.VISIBLE : View.GONE);
             tabs[i].setTextColor(i == p ? Ui.BLUE : Ui.MUTED);
@@ -1762,7 +1751,6 @@ public class MainActivity extends Activity {
         box.addView(Ui.osRow(this, "② 添加隧道", "名称 / 协议 / 本地端口 / 地区，可加多条", "", true), Ui.match());
         box.addView(Ui.osRow(this, "③ 生成配置并启动", "自动写 cpolar.yml，start-all 一次跑全部", "", true), Ui.match());
         box.addView(Ui.osRow(this, "④ 复制公网地址", "控制台自动显示，可打开 / 复制 / 分享", "", false), Ui.match());
-        box.addView(Ui.section(this, "实现要点"));
         box.addView(Ui.osTip(this,
                 "· 客户端来自 GitHub 仓库 cmilove92/cpolar 内附的官方 ARM 二进制（闭源，2022）\n"
                 + "· Android 10+ 从 nativeLibraryDir 执行 libcpolar.so，不放 filesDir\n"
@@ -1770,7 +1758,7 @@ public class MainActivity extends Activity {
                 + "· 免费版随机域名约 24 小时变化；固定域名需在官方面板配置\n"
                 + "· 21 套主题、动态玻璃弹窗、通知栏、隐藏后台沿用历史启动器", 0), Ui.gap(this, 10));
         addProjectRows(box);
-        box.addView(Ui.section(this, "v1.3.0 新增（本版）"));
+        box.addView(Ui.section(this, "更新记录"));
         box.addView(Ui.osTip(this,
                 "· 更新弹窗新增「⬇ 本地下载」：直接在 App 内从 GitHub Release 拉取 APK，不跳浏览器；"
                 + "下载完调起系统安装界面，是否安装由你确认，不静默安装\n"
@@ -1783,7 +1771,6 @@ public class MainActivity extends Activity {
                 + "· 免责声明与域名清单如实补充自动检查、资产 CDN 与本地下载（需你确认安装）", 0),
                 Ui.gap(this, 10));
 
-        box.addView(Ui.section(this, "v1.3.0 新增"));
         box.addView(Ui.osTip(this,
                 "· 修复「装了 QQ 却跳浏览器」：补齐包可见性声明，改用 QQ 官方落地页的 Android 通道"
                 + " mqqopensdkapi://bizAgent/qm/qr 直达加好友页，内置官方落地页零联网\n"
@@ -1793,7 +1780,6 @@ public class MainActivity extends Activity {
                 + "· 检查更新加 10 分钟缓存、强制刷新、复制 APK 下载直链、上次检查时间\n"
                 + "· 关于页 MIT 许可内联弹窗、长按版本号复制构建信息", 0), Ui.gap(this, 10));
 
-        box.addView(Ui.section(this, "v1.3.0 新增"));
         box.addView(Ui.osTip(this,
                 "· 新增「检查更新」：连接本项目 GitHub Releases，手动点击才联网，只读取版本信息\n"
                 + "· 设置页「版本更新」卡片：检查更新 / 项目地址 / Star / 更新日志\n"

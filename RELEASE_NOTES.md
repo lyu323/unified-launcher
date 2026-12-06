@@ -1,3 +1,56 @@
+# v4.3.6 · 版本信息归位 + 四控制台 UI 架构推倒重来
+
+## ① 统一壳：「版本与关于」搬到「关于」Tab
+
+「工具 → 版本与关于（8）」整组删除，8 个入口与关于页原有 4 项去重后合并进
+「关于 → 源码与版本」一张卡（6 行）。工具页「诊断与自检」15 → 9 项：
+版本与包型自检 / 设备兼容 / 冲突自检 / 引擎能力对比合并成「本机体检」+
+「引擎能力对比」；连接测试 / 延迟趋势 / 健康分合并成「连接测试」+「运行健康分」；
+配置摘要 / 快照 / 存储合并成「配置快照 / 存储 / 内核」。方法本体保留，只收起重复入口。
+
+## ② 四个控制台：新 UI 架构 ConsoleFrame
+
+新增 `ConsoleFrame.java`（4 份，只换 package），与统一壳 `UiFrame` 同构：
+
+```
+FrameLayout root
+ ├ backdrop      最底层玻璃光斑
+ └ LinearLayout column
+    ├ appBarSlot     顶部标题栏
+    ├ FrameLayout    4 个 ScrollView，切页只切 visibility、不重建 View
+    ├ actionSlot     启动/停止，放在 Aurora 玻璃卡里（不再贴底硬条）
+    └ navSlot        GlassDock.wrap 悬浮玻璃胶囊
+```
+
+四个 `MainActivity.buildUi()` 全部改为挂槽位，**业务功能 100% 不动**：
+`statusCard()` / `configCard()` / `buildPage()` / `bottomBar()` / `tabBar()` /
+`switchPage()` 全部保留，`pages = cf.scrolls` 让原切页逻辑继续生效，
+另加 `consoleFrame.select(page)` 走新骨架。
+
+## ③ 玻璃主题统一
+
+`ConsoleFrame` 自带 Aurora 2 色板，与统一 `Design` / `GlassDock` 逐值一致；
+`Ui.section()` 改成「▍ 薄荷竖条 + 白色加粗」；`Ui.card()` 深色玻璃卡改成
+`0xE62A3C52 → 0xE6162436` + `0x66B9E8FF` 描边（浅色主题仍保留白玻璃卡）；
+底栏本来就是同一份 `GlassDock.java`；去掉 `bottomBar()` 双层背景。
+
+## ④ 删臃肿 / 修硬编码
+
+cpo 删「实现要点」分组标题、三处 `v1.3.0 新增` 合并为一个「更新记录」（分组 6→3）；
+chm 联系作者页写死的 `v3.3.0` 改成读版本常量。
+
+## ⑤ 三仓库同步
+
+| APK | 版本 |
+| --- | --- |
+| 统一主包 + 全 ABI 包 | **v4.3.6 / 20** |
+| ChmlFrp arm64 + allarch | **v3.6.6 / 30** |
+| Cpolar 单包 | **v1.7.6 / 18** |
+
+javac 968 / 349 / 265，5 个 APK v1/v2/v3 签名，静态断言全过。
+**仍无真机验证**：装上先点「关于」看版本信息是否都在，再切四个控制台 Tab
+看输入是否保留、底栏玻璃是否和统一一致。
+
 # v4.3.5 · 做减法：删终端、删水滴、UI 保持简洁
 
 ## ① 液态玻璃底栏：不再冒东西

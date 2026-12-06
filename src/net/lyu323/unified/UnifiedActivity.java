@@ -291,8 +291,8 @@ public class UnifiedActivity extends Activity {
         String[] subs = {
             "公网地址 · 运行状态",
             "静态站 · 脚本 · 任意语言后端接入",
-            "诊断 / 外观 / 引擎 / 更多（按需展开）",
-            "版本 · 源码 · 免责 · 新手引导"
+            "诊断 · 外观（按需展开）",
+            "版本 · 源码 · 免责 · 引导"
         };
         if (appBarSub != null && i < subs.length) appBarSub.setText(subs[i]);
         if (i == UiFrame.TAB_SITE) NavBar.setBadge(uiFrame.items[UiFrame.TAB_SITE], null);
@@ -406,7 +406,7 @@ public class UnifiedActivity extends Activity {
     private void buildToolsPage(LinearLayout p) {
         p.removeAllViews();
         p.addView(UiFrame.pageTitle(this, "工具"), lp(0, 2));
-        p.addView(UiFrame.pageSub(this, "按需展开，默认收起，首屏不再被按钮淹没"), lp(0, 4));
+        p.addView(UiFrame.pageSub(this, "只留诊断与外观，版本信息已移到「关于」"), lp(0, 4));
 
         p.addView(UiFrame.groupTitle(this, "引擎总览"), lp(0, 18));
         p.addView(engineCard(true), lp(0, 8));
@@ -429,28 +429,19 @@ public class UnifiedActivity extends Activity {
         p.addView(foldGroup(p, "toolDiag", "诊断与自检", new String[]{
             "🔍  启动前预检（两个引擎）", "📄  日志中心（运行 + 崩溃）",
             "🛡  安全模式（关 3D / 关面板字段 / 关守护）", "🧪  通知体检",
-            "🧩  冲突自检报告（sp / 通知 / 日志）", "📱  设备兼容报告 / 导入内核",
-            "🔍  版本与包型自检（自动识别）", "🧩  引擎能力对比 / 详情",
-            "💾  复制脱敏配置摘要", "📶  连接测试 · 延迟 / 抖动评级",
-            "📈  延迟趋势 / 迷你波形", "🩺  运行健康分（0~100）",
-            "📸  配置快照 / 一键回滚", "📦  存储占用 / 内核管理",
-            "🔬  Cpolar 内核体检 / 架构"
+            "🔍  本机体检（版本 / 包型 / 兼容 / 冲突）", "🧩  引擎能力对比",
+            "📶  连接测试 · 延迟 / 抖动评级", "🩺  运行健康分（0~100）",
+            "📦  配置快照 / 存储 / 内核"
         }, new Runnable[]{
             new Runnable() { @Override public void run() { showBothPrecheck(); } },
             new Runnable() { @Override public void run() { logCenter(); } },
             new Runnable() { @Override public void run() { safeMode(); } },
             new Runnable() { @Override public void run() { notifySelfTest(); } },
-            new Runnable() { @Override public void run() { conflictAudit(); } },
-            new Runnable() { @Override public void run() { compatReport(); } },
             new Runnable() { @Override public void run() { versionScanSheet(); } },
             new Runnable() { @Override public void run() { engineCompare(); } },
-            new Runnable() { @Override public void run() { copy("统一隧道 配置摘要", configDigest()); } },
             new Runnable() { @Override public void run() { connectionTest(); } },
-            new Runnable() { @Override public void run() { latencyTrend(); } },
             new Runnable() { @Override public void run() { healthScore(); } },
-            new Runnable() { @Override public void run() { snapshots(); } },
-            new Runnable() { @Override public void run() { storageInfo(); } },
-            new Runnable() { @Override public void run() { kernelCheck(); } }
+            new Runnable() { @Override public void run() { storageInfo(); } }
         }), lp(0, 14));
 
         p.addView(foldGroup(p, "toolLook", "外观与偏好", new String[]{
@@ -466,21 +457,8 @@ public class UnifiedActivity extends Activity {
             new Runnable() { @Override public void run() { battery(); } }
         }), lp(0, 14));
 
-        p.addView(foldGroup(p, "toolAbout", "版本与关于", new String[]{
-            "🌐  线上版本核对（直开 GitHub 源码）", "🕘  版本历史 · 归档下载",
-            "🔄  检查更新 · GitHub", "🔗  三个开源仓库",
-            "🛡  免责声明 / 域名清单", "✉  联系作者 / 加 QQ 好友",
-            "📋  复制脱敏运行诊断", "❓  新手引导 / 常见问题"
-        }, new Runnable[]{
-            new Runnable() { @Override public void run() { onlineVersionCheck(); } },
-            new Runnable() { @Override public void run() { versionHistory(); } },
-            new Runnable() { @Override public void run() { checkUpdate(); } },
-            new Runnable() { @Override public void run() { repos(); } },
-            new Runnable() { @Override public void run() { showDisclaimer(); } },
-            new Runnable() { @Override public void run() { openQq(); } },
-            new Runnable() { @Override public void run() { copy("统一隧道 运行诊断", diagnostics()); } },
-            new Runnable() { @Override public void run() { onboarding(0); } }
-        }), lp(0, 14));
+        // v4.3.6：「版本与关于」整组移到「关于」Tab（需求 1），
+        // 工具页不再重复放版本/仓库/免责/引导入口。
     }
 
     /** 一个可折叠分组：标题按钮 + 行式菜单；展开状态按 key 各自记忆。 */
@@ -522,7 +500,7 @@ public class UnifiedActivity extends Activity {
     private void buildAboutPage(LinearLayout p) {
         p.removeAllViews();
         p.addView(UiFrame.pageTitle(this, "关于"), lp(0, 2));
-        p.addView(UiFrame.pageSub(this, BuildInfo.engineLine()), lp(0, 4));
+        p.addView(UiFrame.pageSub(this, "版本 · 源码 · 免责 · 引导  |  " + BuildInfo.engineLine()), lp(0, 4));
 
         LinearLayout c = card();
         c.addView(text("统一隧道启动器  v" + BuildInfo.VERSION, 15, Design.TEXT, true));
@@ -535,6 +513,8 @@ public class UnifiedActivity extends Activity {
                 11, Design.INFO, false), lp(0, 8));
         p.addView(c, lp(0, 16));
 
+        // v4.3.6：原「工具 → 版本与关于」8 项整组搬到这里，与关于页
+        // 原有 4 项去重后合成一张卡；工具页不再重复。
         p.addView(UiFrame.groupTitle(this, "源码与版本"), lp(0, 18));
         LinearLayout c2 = card();
         c2.addView(menuRow("🌐  线上版本核对（直开 GitHub 源码）", 1, new View.OnClickListener() {
@@ -548,6 +528,14 @@ public class UnifiedActivity extends Activity {
         }));
         c2.addView(menuRow("🔄  检查更新 · GitHub", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { checkUpdate(); }
+        }));
+        c2.addView(menuRow("🕘  版本历史 · 归档下载", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { versionHistory(); }
+        }));
+        c2.addView(menuRow("📋  复制脱敏运行诊断", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                copy("统一隧道 运行诊断", diagnostics());
+            }
         }));
         p.addView(c2, lp(0, 8));
 
