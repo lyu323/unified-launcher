@@ -27,8 +27,8 @@ public final class BuildInfo {
     /** 私有构造：只当常量字典用，不许 new。 */
     private BuildInfo() {}
 
-    public static final String VERSION = "4.3.3";
-    public static final int VERSION_CODE = 17;
+    public static final String VERSION = "4.3.4";
+    public static final int VERSION_CODE = 18;
     public static final String BUILD_DATE = "2026-12-06";
 
     /** 引擎标签，用于副标题区分两套控制台。 */

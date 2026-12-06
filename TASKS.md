@@ -420,3 +420,18 @@
 | AB7 | 检查更新列出全部 APK 变体 | ✅ | `UpdateVariants` 5 份 |
 | AB8 | tag / 架构 / 大小 / 推荐 / 当前包型 | ✅ | `isArm64()` + `installedAbis()` |
 | AB9 | 5 APK / 三仓库 / 文档发布 | ✅ | v4.3.3 / v3.6.3 / v1.7.3 |
+
+
+## AC. 第十五轮（终端真跑 / 代下载 / 液态玻璃真放大）· v4.3.4
+
+| # | 任务 | 状态 | 验收 |
+| --- | --- | --- | --- |
+| AC1 | 修 `"/sh" "/sh"` 嵌套引号 | ✅ | `stripWrapper()` + 原文回填 |
+| AC2 | 修目录路径 `Is a directory` | ✅ | `resolve()` 校验 `isFile()` |
+| AC3 | 输出区太小 | ✅ | 260dp minHeight + weight 2.2 |
+| AC4 | JavaScript 真内置真跑 | ✅ | `evalJs()` / WebView / 第 11 种语言 |
+| AC5 | App 代下载并运行 | ✅ | `fetchAndRun` / `unzip` / `runScript` |
+| AC6 | 扫描公共存储运行时 | ✅ | `scanPublicRuntime()` |
+| AC7 | 液态玻璃真放大 | ✅ | `PixelCopy` / `clipPath` / RGB 色散 |
+| AC8 | 如实说明不能全部内置 | ✅ | FAQ 54 + 终端 note |
+| AC9 | 5 APK / 三仓库 / 文档发布 | ✅ | v4.3.4 / v3.6.4 / v1.7.4 |

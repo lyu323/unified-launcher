@@ -1,3 +1,56 @@
+# v4.3.4 · 终端真能跑 + 液态玻璃真放大 + 全部内置的物理边界
+
+## 先如实说：全部语言内置做不到
+
+CPython / Node / JVM / Go / Clang 是几百 MB 原生 ELF + 标准库，每 ABI 一份；
+Android 10 起私有目录 W^X 禁止执行二进制；公共存储 `/storage/emulated/0`
+是 noexec 挂载。图90 的 Python3.15 路径是**目录**，所以
+`can't execute: Is a directory`。不塞假包、不伪造 ELF。
+
+## 真内置真跑的两种
+
+| 语言 | 机制 |
+| --- | --- |
+| Shell | `/system/bin/sh -c` + ProcessBuilder（一直都有） |
+| JavaScript（新增第 11 种） | Android 系统 WebView 的 JS 引擎，`evaluateJavascript` 真执行，捕获 console.log/返回值，8s 超时。纯 ECMAScript，不是 Node，无 npm/fs |
+
+## 修 3 个真 bug
+
+- 图87：命令框存了改写后命令 → 再包一层 → `"/sh" "/sh" pkg install tmux`
+  语法错误。现在只存原文，`stripWrapper()` 保证幂等，chip/历史回填原文
+- 图90：`resolve()` 加 `isFile()` 校验，目录给可解释的 `exit 127`
+- 图87/90：输出区最小 260dp + weight 2.2 + fillViewport，输入框 maxLines 6
+
+## 代下载并运行（真的）
+
+- 粘贴 URL → `HttpURLConnection` 真下载（进度/超时/60MB 上限）
+- `.zip` → `ZipInputStream` 真解压（防穿越）
+- `.sh` 本 App 跑；`.js` 内置引擎跑；`.py` 等写脚本 + `ACTION_SEND`
+  应用选择器交给 QPython / Termux（文本 Intent，无 file:// 权限坑）
+- 「仅生成脚本并运行」可不下载
+- 🔎 扫描本机：扫公共存储 3 层找已解压运行时，如实提示 noexec
+
+## 液态玻璃 Dock
+
+`PixelCopy.request()` 抓 window 底层像素 → 水滴 `clipPath` 内按 zoom 倍
+真局部放大 → RGB 通道错位色散 + 内边缘暗角 + 左上高光。软件层保证
+clipPath 生效，抓图帧不画自己避免自反馈，低版本/失败降级。长按弹窗仍无。
+
+## 覆盖与校验
+
+| APK | 版本 |
+| --- | --- |
+| 统一主包 + 全 ABI 包 | **v4.3.4 / 18** |
+| ChmlFrp arm64 + allarch | **v3.6.4 / 28** |
+| Cpolar 单包 | **v1.7.4 / 16** |
+
+三仓库 javac 1123 / 395 / 310，5 个 APK v1/v2/v3 签名，静态断言全过。
+**仍无真机验证**：切 JavaScript 跑示例 → 点「⬇ 下载并运行」→ 拖底栏看
+透镜里有没有真的放大内容。
+
+液态玻璃仍是 Canvas 近似，非系统级 backdrop 折射，不需要 Root / LSPosed。
+每轮同步 GitHub（三仓库 main + tag + 正式 Release + 归档）。
+
 # v4.3.3 · 去长按弹窗 + 悬浮胶囊 + 能真跑的终端 + 多版本更新选择
 
 ## ① UI（图5 / 图81 / 图82）

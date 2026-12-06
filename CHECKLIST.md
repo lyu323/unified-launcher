@@ -310,3 +310,18 @@
 | 版本选择 | 5 份 `UpdateVariants.java`；5 处 `UpdateVariants.choices(` |
 | 徽章 | `✅ 推荐` / `当前就是这个包` / `installedAbis(` |
 | 版本 | 4.3.3/17；3.6.3/27；1.7.3/15 |
+
+
+## v4.3.4 核对
+
+| 项 | 期望 |
+| --- | --- |
+| 幂等 | `stripWrapper(` 在 5 份 LangTerminal；chip/历史写原文 |
+| 路径校验 | `new File(p).isFile()` 与 `exit 127` 提示 |
+| 输出区 | `setMinimumHeight(dp(a, 260))` / weight 2.2f |
+| JS 引擎 | `evalJs(` / `evaluateJavascript` / `ValueCallback` / 8 秒超时 |
+| 代下载 | `fetchAndRun(` / `HttpURLConnection` / `unzip(` / `ACTION_SEND` |
+| 扫描 | `scanPublicRuntime(` / `noexec` 提示 |
+| 真玻璃 | `PixelCopy.request` / `clipPath(drop)` / `ColorMatrix` / `LAYER_TYPE_SOFTWARE` |
+| 如实 | 「不能内置」「noexec」「不是 Node」「不伪造」 |
+| 版本 | 4.3.4/18；3.6.4/28；1.7.4/16 |

@@ -880,3 +880,59 @@ TextView 列表，文字统一染亮色；历史、⬇ 获取运行时页同样�
 统一 2 版（12 MB / 30 MB）、ChmlFrp 2 版（13 MB / 41 MB）、
 Cpolar 1 版（34 MB，注明单包）。资产名按远端 tag 动态拼，未来版本也正确。
 5 个 APK 的更新弹窗全部接入。
+
+
+## 五十四、为什么不能把 Python / Node / Java / Go / C 全部内置进 APK？
+
+不是不肯做，是平台不允许，而且**不塞假包**、不伪造任何语言 ELF 骗你：
+
+1. 这些不是单个文件，是**几百 MB 原生 ELF + 标准库 + 头文件 + site-packages**，
+   每个 CPU 架构还要各放一份，APK 会涨到几百 MB~1 GB（你之前刚抱怨过 62MB 太大）。
+2. Android 10（API 29）起应用私有目录是 **W^X**，不能执行放在里面的二进制。
+   本项目能跑 frpc / cpolar，是因为它们作为 `lib/<abi>/*.so` 由系统在安装时
+   解压到 `nativeLibraryDir` —— 我没有这些语言的真实 ELF，也不会伪造。
+3. `/storage/emulated/0` 是 **noexec 挂载**。你图90 的
+   `/storage/emulated/0/Python3.15/python-3.15.2-embed-arm64` 是个**目录**，
+   既不是可执行文件，也不能从公共存储执行。
+
+**这版真内置真跑的是两种**：Shell（`/system/bin/sh`）和 **JavaScript**
+（Android 系统自带 WebView 的 JS 引擎，零依赖、不联网）。JS 是纯 ECMAScript，
+**不是 Node，没有 npm / fs / require**，这点也如实写在终端里。
+
+## 五十五、终端「没有效果」到底是哪几个 bug？
+
+你三张截图对应三个不同问题，v4.3.4 全修了：
+
+| 图 | 根因 |
+| --- | --- |
+| 87 | 命令框里存了**上一次改写后的命令**，再运行又被 `resolve()` 包一层 → `"/system/bin/sh" "/system/bin/sh" pkg install tmux` 嵌套引号 → `syntax error`。现在命令框永远只存原文，改写前先 `stripWrapper()` 剥前缀，幂等 |
+| 88 | 「探查本地」读不到 QPython 的私有目录（`/data/user/0/org.qpython.plus/...` 权限 700），所以 `pip` 原样跑报 not found。这是真实的跨 App 权限，不假装能跑 |
+| 90 | 自定义路径填的是**目录**不是 ELF。`resolve()` 现在校验 `isFile()`，目录直接给可解释的 `exit 127` 提示，不再甩 `Is a directory` |
+
+输出区也从两三行放大到 **260dp 最小高度 + 更高权重**，输入框 maxLines 2→6。
+
+## 五十六、「App 代下载并且运行」具体跑到哪一步？
+
+**真下载、真解压，然后按类型真运行**：
+
+- 粘贴 zip / 脚本 URL → `HttpURLConnection` 下载到 `getExternalFilesDir("runtime")`，
+  带 KB 进度、15s 连接 / 30s 读超时、60MB 上限
+- `.zip` → `ZipInputStream` 解压（防 `..` 穿越、500 文件上限）
+- `.sh` → **本 App `/system/bin/sh` 直接跑**；`.js` → **本 App 内置 JS 引擎跑**
+- `.py` / 其它 → 写脚本 + `ACTION_SEND` 拉起应用选择器，交给 **QPython / Termux**
+  执行。用文本 Intent 而不是 `file://`，避开 `FileUriExposedException`
+- 不下载也可以点「仅生成脚本并运行」
+
+另加 **🔎 扫描本机**：扫公共存储 3 层找你已经解压好的运行时（正好对应图90），
+填进路径框，并明确提示「公共存储 noexec，不能直接执行，请交给 QPython/Termux」。
+
+## 五十七、液态玻璃 Dock 现在和之前有什么不一样？
+
+之前透镜里是「把图标用大字号重画一遍」+ 半透明灰圈，看着像一坨灰。
+v4.3.4 用 `PixelCopy.request()`（API 26+）抓 window **底层像素**，在水滴
+Path 裁剪区里按 zoom 倍**真局部放大**，再叠 RGB 通道错位色散、内边缘暗角、
+左上高光弧。LensView 强制软件层保证 `clipPath` 生效；抓图那帧本 View 不画，
+避免自反馈；低版本或抓图失败自动降级。
+
+仍是 Canvas 近似，**不是系统级 backdrop-filter 实时折射**，不需要 Root / LSPosed。
+长按弹参数面板按上一轮要求仍然没有。

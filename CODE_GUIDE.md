@@ -509,3 +509,34 @@ custom, mode)` 是关键：把 `pip install flask` 这类命令按探测到的�
 
 三份模板（`GlassDock.java.tpl` / `LangTerminal.java.tpl` /
 `UpdateVariants.java.tpl`）各生成 5 份 Java，改逻辑要同步 5 份。
+
+
+---
+
+## 18. v4.3.4（改终端 / 透镜前必读）
+
+**命令框里永远只放用户原文。** 任何自动改写（`resolve()`）只能在「运行」
+那一刻做，结果只用于 `exec()` 与 `↳ 实际执行` 回显，**不能写回输入框**。
+chip、历史、装包命令按钮都回填原文。改写前先 `stripWrapper()` 剥掉已有的
+`"绝对路径"` 前缀，否则会像图87 那样包两层引号让 sh 报语法错误。
+
+**自定义路径先校验 `new File(p).isFile()`。** 公共存储里用户解压的
+Python 目录（图90）是目录 + noexec，不能当解释器。给它可解释的
+`exit 127`，别让 `can't execute: Is a directory` 直接糊到用户脸上。
+
+**JS 为什么能真内置？** 因为用的是 Android **系统 WebView** 自带的 JS
+引擎，不是我们塞进去的二进制。`evaluateJavascript` 捕获 `console.log`
+与返回值，8 秒超时兜底，用完 `removeView` + `destroy()`。它是纯
+ECMAScript，**不是 Node**，不要承诺 npm / fs / require。
+
+**`.py` 为什么交给外部 App？** App 不能执行公共存储的 ELF（noexec），
+也不能执行私有目录的 ELF（W^X）。`ACTION_SEND` 传**文本**而不是
+`file://` Uri，避开 `FileUriExposedException`，让 QPython / Termux 接手。
+
+**透镜的 `PixelCopy`**：抓 window 像素时把 `capturing=true`，`onDraw`
+遇到它直接 return，避免把自己抓进去造成自反馈。回调后再 `postInvalidate`。
+`clipPath(水滴)` 在硬件加速下部分机型失效，所以 LensView 必须
+`setLayerType(LAYER_TYPE_SOFTWARE, null)`。API < 26 或抓图失败要能降级
+到字形近似，不能黑屏。
+
+三份模板各生成 5 份 Java，改逻辑要同步 5 份。
