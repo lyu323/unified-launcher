@@ -295,3 +295,18 @@
 | 终端 | 5 份 `LangTerminal.java`，含 `LANGS[10]` / `LIBS` / `exec()` / `probeCmd()` |
 | 如实边界 | 「不内置」「不代下载」「识别 ≠ 执行」 |
 | 版本 | 4.3.2/16；3.6.2/26；1.7.2/14 |
+
+
+## v4.3.3 核对
+
+| 项 | 期望 |
+| --- | --- |
+| 无长按 | 5 份 GlassDock 不含 `longPress` / `postDelayed(longPress` |
+| 悬浮胶囊 | `setCornerRadius(dp(c, 28)` / `setElevation` / `0x66B9E8FF` |
+| 深色列表 | `darkList(` 出现在 5 份 LangTerminal |
+| 三模式 | `MODE_LOCAL` / `MODE_TERMUX` / `MODE_CUSTOM` / `MODE_NAMES` |
+| 真跑 | `resolve(` / `QPY` / `runTermux(` / `exec(` |
+| 如实边界 | 「不能内置」「不代下载」「识别 ≠ 执行」 |
+| 版本选择 | 5 份 `UpdateVariants.java`；5 处 `UpdateVariants.choices(` |
+| 徽章 | `✅ 推荐` / `当前就是这个包` / `installedAbis(` |
+| 版本 | 4.3.3/17；3.6.3/27；1.7.3/15 |

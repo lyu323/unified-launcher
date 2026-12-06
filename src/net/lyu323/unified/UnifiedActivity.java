@@ -3338,7 +3338,17 @@ public class UnifiedActivity extends Activity {
             @Override public void onClick(View v) { open(REPO_URL + "/blob/main/CHANGELOG.md"); }
         });
         if (info.newer && info.apkUrl.length() > 0) {
-            s.addButton("⬇ 本地下载", 0, new View.OnClickListener() {
+            // v4.3.3：统一启动器有 2 个 APK，不再只给一个「本地下载」按钮。
+            // 列出两个版本，显示 tag / 架构 / 大小，并按真机 CPU 与已装包型
+            // 打「推荐」「当前」徽章，用户自己点卡片选。
+            final String vt = info.tag.length() > 0 ? info.tag : "v" + BuildInfo.VERSION;
+            s.box.addView(UpdateVariants.choices(this, vt,
+                    new UpdateVariants.OnPick() {
+                        @Override public void onPick(String url, String asset) {
+                            localDownload(url);
+                        }
+                    }), lp(0, 4));
+            s.addButton("⬇ 直接下载推荐包", 1, new View.OnClickListener() {
                 @Override public void onClick(View v) { localDownload(info.apkUrl); }
             });
         }

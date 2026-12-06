@@ -1,6 +1,6 @@
 # 统一隧道启动器 · Unified Tunnel Launcher
 
-## v4.3.2 · 液态玻璃底栏（5 个 APK 全量同步）
+## v4.3.3 · 液态玻璃底栏（5 个 APK 全量同步）
 
 抖音短链只返回页面壳 + CSS 加载错误，**取不到视频正文**，
 所以全部按你提供的拆解文档实现，没有凭空补细节：
@@ -18,7 +18,7 @@
 不是系统级 backdrop 折射**；不需要 Root / LSPosed / 系统 API。
 5 个 APK 各带一份同款 `GlassDock.java`。
 
-**一个 APK，同时装下 ChmlFrp v3.6.2（arm64 + 全架构两个版本）与 Cpolar v1.7.2。**
+**一个 APK，同时装下 ChmlFrp v3.6.3（arm64 + 全架构两个版本）与 Cpolar v1.7.3。**
 
 第三方本地启动器：两套引擎、两套控制台 UI、两套配置与令牌**全部原样保留**，
 由统一壳切换，可同时运行。本仓库不提供任何服务器、节点或穿透服务；
@@ -27,7 +27,7 @@
 > 非官方项目，与 ChmlFrp、Cpolar 官方无隶属关系。采用 [MIT](LICENSE) 许可。
 > 仓库只收录本 App 自己写的 Java 代码与资源；**第三方内核二进制与签名密钥不随源码分发**。
 
-**当前版本 v4.3.2** · 包名 `net.lyu323.unified` · public / MIT
+**当前版本 v4.3.3** · 包名 `net.lyu323.unified` · public / MIT
 
 ## 下载
 
@@ -78,7 +78,7 @@ App 内「📦 存储占用 / 内核」页会实时显示四段数值与完整�
 
 详见 [CHANGELOG.md](CHANGELOG.md) 与 [FAQ.md](FAQ.md)。同包名可直接覆盖升级。
 
-## v4.3.2 · 4 Tab 导航架构 + 公网网址 + 后端语言识别
+## v4.3.3 · 4 Tab 导航架构 + 公网网址 + 后端语言识别
 
 | 反馈 | 这轮 |
 | --- | --- |
@@ -91,7 +91,7 @@ App 内「📦 存储占用 / 内核」页会实时显示四段数值与完整�
 ⚠️ 本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定。
 HTML 只是零依赖示例，不是能力边界。
 
-## v4.3.2 · 真机六连修 + UI 推倒重来
+## v4.3.3 · 真机六连修 + UI 推倒重来
 
 | 你的反馈 | 这轮 |
 | --- | --- |
@@ -207,8 +207,8 @@ ABI 目录，所以在每个目录都放一份，保证 64 位设备也能读到
 | 项目 | 地址 | 最后版本 |
 | --- | --- | --- |
 | 统一隧道（本仓库） | https://github.com/lyu323/unified-launcher | v4.0.8 |
-| ChmlFrp 启动器 | https://github.com/lyu323/chmlfrp-launcher | v3.6.2 |
-| Cpolar 启动器 | https://github.com/lyu323/cpolar-launcher | v1.7.2 |
+| ChmlFrp 启动器 | https://github.com/lyu323/chmlfrp-launcher | v3.6.3 |
+| Cpolar 启动器 | https://github.com/lyu323/cpolar-launcher | v1.7.3 |
 
 ## 必须如实说的边界
 
@@ -240,21 +240,21 @@ bash build.sh
 
 | 分组 | APK | 大小 | 直链 |
 | --- | --- | --- | --- |
-| 统一 2 版 | `UnifiedLauncher-v4.3.2.apk` 主包 | 12 MB | https://github.com/lyu323/unified-launcher/releases/download/v4.3.2/UnifiedLauncher-v4.3.2.apk |
-| 统一 2 版 | `UnifiedLauncher-v4.3.2-allabi.apk` | 30 MB | https://github.com/lyu323/unified-launcher/releases/download/v4.3.2/UnifiedLauncher-v4.3.2-allabi.apk |
-| chm 2 版 | `ChmlFrpLauncher-v3.6.2-arm64.apk` | 13 MB | https://github.com/lyu323/chmlfrp-launcher/releases/download/v3.6.2/ChmlFrpLauncher-v3.6.2-arm64.apk |
-| chm 2 版 | `ChmlFrpLauncher-v3.6.2-allarch.apk` | 41 MB | https://github.com/lyu323/chmlfrp-launcher/releases/download/v3.6.2/ChmlFrpLauncher-v3.6.2-allarch.apk |
-| cpo 1 版 | `CpolarLauncher-v1.7.2.apk` | 34 MB | https://github.com/lyu323/cpolar-launcher/releases/download/v1.7.2/CpolarLauncher-v1.7.2.apk |
+| 统一 2 版 | `UnifiedLauncher-v4.3.3.apk` 主包 | 12 MB | https://github.com/lyu323/unified-launcher/releases/download/v4.3.3/UnifiedLauncher-v4.3.3.apk |
+| 统一 2 版 | `UnifiedLauncher-v4.3.3-allabi.apk` | 30 MB | https://github.com/lyu323/unified-launcher/releases/download/v4.3.3/UnifiedLauncher-v4.3.3-allabi.apk |
+| chm 2 版 | `ChmlFrpLauncher-v3.6.3-arm64.apk` | 13 MB | https://github.com/lyu323/chmlfrp-launcher/releases/download/v3.6.3/ChmlFrpLauncher-v3.6.3-arm64.apk |
+| chm 2 版 | `ChmlFrpLauncher-v3.6.3-allarch.apk` | 41 MB | https://github.com/lyu323/chmlfrp-launcher/releases/download/v3.6.3/ChmlFrpLauncher-v3.6.3-allarch.apk |
+| cpo 1 版 | `CpolarLauncher-v1.7.3.apk` | 34 MB | https://github.com/lyu323/cpolar-launcher/releases/download/v1.7.3/CpolarLauncher-v1.7.3.apk |
 
-- 🏠 [统一隧道启动器 · v4.3.2（2 个 APK）](https://github.com/lyu323/unified-launcher)
-- 📦 [ChmlFrp 启动器 · v3.6.2（2 个 APK）](https://github.com/lyu323/chmlfrp-launcher)
-- 🌐 [Cpolar 启动器 · v1.7.2（1 个仓库）](https://github.com/lyu323/cpolar-launcher)
+- 🏠 [统一隧道启动器 · v4.3.3（2 个 APK）](https://github.com/lyu323/unified-launcher)
+- 📦 [ChmlFrp 启动器 · v3.6.3（2 个 APK）](https://github.com/lyu323/chmlfrp-launcher)
+- 🌐 [Cpolar 启动器 · v1.7.3（1 个仓库）](https://github.com/lyu323/cpolar-launcher)
 - 🗄 [归档 Release（历史 APK + 全部源码）](https://github.com/lyu323/unified-launcher/releases/tag/archive)
 
 三个仓库同一轮同步发版，App 内也有「📦 全版本下载中心 / 相关版本」页可直接打开直链。
 主包 / `-allabi` 的唯一区别是多带几份内核，代码、dex、功能、签名、权限完全相同。
 
-## v4.3.2 · 布局修复（见上方 v4.3.0 实现说明）
+## v4.3.3 · 布局修复（见上方 v4.3.0 实现说明）
 
 真机截图反馈：v4.3.0 的 `LensView` 被当作 `MATCH_PARENT` 子 View 塞进
 `WRAP_CONTENT` 的 DockFrame，把底栏撑成全屏 → 内容区被挤空、Tab 看似
@@ -263,7 +263,7 @@ overlay**，透镜基准固定 58dp，坐标统一换算；外层容器保住 14
 AppBar 按 `status_bar_height` 避开挖孔。5 个 APK 同步。
 
 
-## v4.3.2 · 点按误触修复 + 深色面板 + 多语言终端
+## v4.3.3 · 点按误触修复 + 深色面板 + 多语言终端
 
 - 长按计时改到 `dispatchTouchEvent` 成对收发，**普通点击不再误弹参数面板**；
   透镜只在拖拽时冒出，点一下不再闪
@@ -272,4 +272,17 @@ AppBar 按 `status_bar_height` 避开挖孔。5 个 APK 同步。
 - 新增 **💻 多语言终端**：10 种语言切换、`command -v` 探测、`/system/bin/sh -c`
   真跑（15s 超时）、示例 / 历史 / 复制输出、pip·npm·go get·pkg·cargo 装库命令、
   官方下载入口。不内置运行时、不代下载二进制、不提权，识别 ≠ 执行
-- 5 个 APK 统一：v4.3.2 / v3.6.2 / v1.7.2
+- 5 个 APK 统一：v4.3.3 / v3.6.3 / v1.7.3
+
+
+## v4.3.3 · 去掉长按弹窗 / 悬浮胶囊 / 能真跑的终端 / 多版本更新
+
+- 底栏**不再长按弹参数面板**，只保留点击切页与拖拽吸附；面板从设置页/＋菜单进
+- Dock 参照应用商店悬浮胶囊：28dp 圆角、渐变玻璃、双层描边、顶部高光、
+  底部冷光、提亮选中胶囊、＋ 渐变阴影
+- 终端修「黑字糊深底」；三种运行方式：探查本地（默认，含 QPython / Termux
+  路径探测与可执行装库命令）、连接 Termux（可选）、自己下载 / 指定路径
+- 检查更新列出本 App 全部 APK：版本 tag / 架构 / 大小 / ✅推荐 / 当前包型，
+  统一与 chm 两版、cpo 单包
+- 如实：纯 Java APK 不能内置 CPython 等工具链，不代下载、不提权，识别 ≠ 执行
+- 5 个 APK：v4.3.3 / v3.6.3 / v1.7.3

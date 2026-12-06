@@ -482,3 +482,30 @@ DockFrame**。
   `runOnUiThread` 回主线程 —— 别改成主线程跑进程。
 - 5 份 `LangTerminal.java` 与 5 份 `GlassDock.java` 一样只差 package，
   改逻辑要同步 5 份（或从 `.tpl` 重新生成）。
+
+
+---
+
+## 17. v4.3.3（改底栏 / 终端 / 更新弹窗前读）
+
+**底栏为什么没有长按了？** 用户明确要求去掉。现在 `DockFrame` 里
+**没有** `longPress` Runnable，也没有 `postDelayed`。`dispatchTouchEvent`
+直接 `super`。参数面板入口只剩「工具 → 外观与偏好」与底栏「＋」菜单。
+别再把计时器加回来 —— 普通点击时 DOWN 返回 false，子 Tab 消费事件后
+UP 不回父 View，任何「在 A 处 post、在 B 处 remove」的写法都会误触发。
+
+**`LangTerminal` 的三种模式** 在 `MODE_NAMES` 里。`resolve(raw, L, found,
+custom, mode)` 是关键：把 `pip install flask` 这类命令按探测到的运行时
+改写成**可执行的绝对路径形式**（QPython 用 `qpython.sh qppyi.py`）。
+改这个函数时保持「没探到运行时就原样执行、错误如实回显」，不要伪造成功。
+
+**不要试图内置 CPython / Node / JVM**：纯 Java APK 做不到，且有 Android
+执行限制。`Termux` 通道只是**可选**，用官方 `RUN_COMMAND` Intent，默认关。
+
+**`UpdateVariants` 的资产名**用 `UnifiedLauncher-%s.apk` 这种模板，
+`%s` 由远端 `info.tag` 替换 —— 别写死版本号，否则下个版本就 404。
+`installedAbis()` 打开 `getPackageCodePath()` 数 `lib/<abi>/` 目录判断
+已装包型；`isArm64()` 只决定「推荐」徽章，不阻止用户选另一个包。
+
+三份模板（`GlassDock.java.tpl` / `LangTerminal.java.tpl` /
+`UpdateVariants.java.tpl`）各生成 5 份 Java，改逻辑要同步 5 份。

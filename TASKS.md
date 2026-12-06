@@ -405,3 +405,18 @@
 | AA6 | 10 语言终端切换 / 探测 / 真跑 | ✅ | `LangTerminal.java` ×5 |
 | AA7 | 扩展包 / 库命令 + 官方下载 | ✅ | 7 类包管理器 + 50 个常用库 |
 | AA8 | 5 APK / 三仓库 / 文档发布 | ✅ | v4.3.2 / v3.6.2 / v1.7.2 |
+
+
+## AB. 第十四轮（去长按 / 悬浮胶囊 / 真终端 / 多版本更新）· v4.3.3
+
+| # | 任务 | 状态 | 验收 |
+| --- | --- | --- | --- |
+| AB1 | 移除长按弹参数面板 | ✅ | 5 份 GlassDock 无 `longPress` / `postDelayed` |
+| AB2 | Dock 按图5 悬浮胶囊重做 | ✅ | 28dp 圆角 / 双层描边 / 顶部高光 / 底部冷光 |
+| AB3 | 终端列表黑字糊深底 | ✅ | `darkList()` 自定义 TextView 染 TEXT |
+| AB4 | 三种运行方式可切换 | ✅ | LOCAL / TERMUX / CUSTOM |
+| AB5 | QPython / Termux 路径探测 + 可执行装库命令 | ✅ | `resolve()` / `QPY_PIP` |
+| AB6 | ⬇ 获取运行时（用户自己下载哪个语言） | ✅ | `RUNTIME_SOURCES` 6 项 |
+| AB7 | 检查更新列出全部 APK 变体 | ✅ | `UpdateVariants` 5 份 |
+| AB8 | tag / 架构 / 大小 / 推荐 / 当前包型 | ✅ | `isArm64()` + `installedAbis()` |
+| AB9 | 5 APK / 三仓库 / 文档发布 | ✅ | v4.3.3 / v3.6.3 / v1.7.3 |
