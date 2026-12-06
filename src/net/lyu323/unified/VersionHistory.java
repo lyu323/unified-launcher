@@ -46,6 +46,7 @@ public final class VersionHistory {
         "统一隧道 v4.2.0|2026-12-06|真机第二轮五连修：① UI 架构重做为 4 Tab（UiFrame + NavBar + Aurora 2），首页只留公网地址大卡 / 状态卡 / 3 个主行动，27 项高级功能拆 3 个独立折叠分组；② PublicUrl 三路聚合把公网网址写进状态卡与首页大卡（Cpolar 4040 + ChmlFrp 配置 + 面板缓存，过滤内网段）；③ BackendAdvisor 扫描站点识别 30+ 语言与工程文件并给逐语言运行方案，如实说明隧道转发端口不转发文件、App 不内置任何运行时；④ 新增外部服务接入 / 本机端口速扫 / 分享公网地址 / 站点实时统计 / Tab 新角标；⑤ menuRow 防连点、状态卡减行、AppBar 压成 2 行、统计计时器随 Activity 销毁|unified-v4.2.0",
         "统一隧道 v4.3.0|2026-12-06|液态玻璃底栏 5 个 APK 全量同步：按用户提供的酷安 Dock 拆解文档实现①悬浮胶囊（半透明透出/四周留空/选中浅灰小胶囊）②按住冒出超出胶囊上缘的水滴透镜③RGB 错位彩边+图标放大重绘+高光阴影④跟手/快滑拉长/OvershootInterpolator 过冲弹簧吸附切页⑤中间＋仅点击、拖拽跳过吸附到两侧；新增 5 份 GlassDock.java 与长按参数面板（5 开关+4 参数+低端机降级）；如实说明 Canvas 近似非系统级 backdrop 折射、抖音短链只返回页面壳故按文档实现|unified-v4.3.0",
         "统一隧道 v4.3.1|2026-12-06|修复液态玻璃底栏布局崩坏：LensView 从 DockFrame 移到 Activity decor 全屏 overlay，不再用 MATCH_PARENT 子 View 撑高底栏（旧版导致内容区全空、Tab 看似跑到顶部、水滴透镜按整屏高放大成巨柱）；新增局部坐标→decor 坐标换算与固定 58dp 透镜基准；外层透明容器保住 14dp 悬浮留白；AppBar 加 status_bar_height 避开挖孔/状态栏；独立控制台副标题改动态读版本不再写死 v3.3.0/v1.3.0；5 个 APK 统一修复|unified-v4.3.1",
+        "统一隧道 v4.3.2|2026-12-06|修复「点一下底栏就弹参数面板」（长按计时改到 dispatchTouchEvent 成对收发，子 View 消费 UP 也能取消）、普通点击不再闪透镜（拖拽才冒出）；参数面板与＋菜单从系统白底改深色玻璃底；按钮单行省略防截断；新增💻多语言终端（10 种语言切换 / command -v 探测 / sh -c 真跑 / 15s 超时 / pip·npm·go get·pkg·cargo 等装库命令 / 官方下载入口 / 历史与复制输出），如实说明不内置运行时不代下载；5 个 APK 统一|unified-v4.3.2",
     };
 
     public static String text() {

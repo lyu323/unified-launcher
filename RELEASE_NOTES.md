@@ -1,3 +1,52 @@
+# v4.3.2 · 点击误触修复 + 深色面板 + 多语言终端（5 个 APK 统一）
+
+## 真机截图反馈
+
+图79：底栏「＋」与工具页按钮「进入 ChmlFrp 控制台」断行被裁。
+图80：参数面板是系统白底，薄荷 / 浅灰文字几乎看不见。另反馈
+「一点击底部导航栏就弹出 dock 参数面板」。
+
+## 三个根因与修复
+
+| 现象 | 根因 | 修复 |
+| --- | --- | --- |
+| 点一下就弹参数面板 | 长按计时在 `onInterceptTouchEvent` 的 DOWN `postDelayed`，`UP` 被子 Tab 消费后不回父 `onTouchEvent`，`removeCallbacks` 没执行 | 计时改到 `dispatchTouchEvent` 成对收发 |
+| 点一下闪透镜 | DOWN 就 `lens.show()` | DOWN `hide()`，MOVE 超 12dp 才 `show()` |
+| 面板白底字看不清 | 系统浅色 AlertDialog + 深色 Aurora 亮色文字 | 自定义 View 与 window 铺 `0xFF0E1622` 深蓝玻璃底、薄荷描边、按钮染色；＋ 菜单同步深色化 |
+
+按钮断行：`btn()` 全局单行 + 末尾省略 + 长文案降字号，文案缩短。
+
+## 新增 💻 多语言终端
+
+- 10 种语言切换：Shell / Python / Node.js / Go / Java / C / C++ / Rust / PHP / Ruby
+- 子线程 `command -v` 探测本机运行时，明确显示「可直接跑 / 给方案不假装跑」
+- `/system/bin/sh -c` 用 `ProcessBuilder` 真跑，stdout+stderr 合并、15 秒超时 destroy
+- 示例命令 / 最近 20 条历史 / 复制输出 / 清空
+- 扩展包：pip / npm / go get / pkg / gem / composer / cargo / mvn 命令模板，
+  每语言 5 个常用库 chip，官方下载/文档入口
+- 入口：统一壳「工具 → 外观与偏好」+ 底栏「＋」；四个控制台底栏「＋」
+
+**如实边界**：不内置 Python / Node / JVM / Go / C 编译器 / Docker / MySQL，
+不联网下载二进制、不提权，识别 ≠ 执行。要本机跑多语言请装 Termux，
+或把服务放局域网/服务器再用隧道映射端口。
+
+## 覆盖与校验
+
+| APK | 版本 |
+| --- | --- |
+| 统一主包 + 全 ABI 包 | **v4.3.2 / 16** |
+| ChmlFrp arm64 + allarch | **v3.6.2 / 26** |
+| Cpolar 单包 | **v1.7.2 / 14** |
+
+`GlassDock.java` 与 `LangTerminal.java` 各 5 份同模板生成（只换 package）。
+三仓库 javac 1060 / 374 / 289 classes，5 个 APK v1/v2/v3 签名，静态断言全过。
+
+**仍无真机验证**：装上先点一下底栏（不应弹面板、不应闪透镜），
+再按住拖动看水滴，最后进终端跑 `echo hello` 与切换语言。
+
+液态玻璃本身仍是 Canvas 近似，非系统级 backdrop 折射，不需要 Root / LSPosed。
+每轮同步 GitHub（三仓库 main + tag + 正式 Release + 归档）。
+
 # v4.3.1 · 液态玻璃底栏布局修复（5 个 APK 统一）
 
 ## 真机截图反馈

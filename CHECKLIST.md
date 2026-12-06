@@ -281,3 +281,17 @@
 | AppBar | `status_bar_height` 出现在 `UiFrame.java` |
 | 副标题 | 独立 chm/cpo 不含写死的 `v3.3.0` / `v1.3.0` 于副标题 |
 | 版本 | 统一 4.3.1/15；chm 3.6.1/25；cpo 1.7.1/13 |
+
+
+## v4.3.2 核对
+
+| 项 | 期望 |
+| --- | --- |
+| 长按计时 | `dispatchTouchEvent` 里 DOWN post / UP+CANCEL remove |
+| 透镜 | `lens.hide()` 在 DOWN；`lens.show` 在 MOVE 超阈值分支 |
+| 深色面板 | `GradientDialogBg` / `styleDialog` / 无 `b.setTitle("液态玻璃 Dock")` |
+| ＋ 菜单 | 自定义 TextView 列表 + `GradientDialogBg` |
+| 按钮 | `setSingleLine(true)` + `TruncateAt.END` |
+| 终端 | 5 份 `LangTerminal.java`，含 `LANGS[10]` / `LIBS` / `exec()` / `probeCmd()` |
+| 如实边界 | 「不内置」「不代下载」「识别 ≠ 执行」 |
+| 版本 | 4.3.2/16；3.6.2/26；1.7.2/14 |

@@ -391,3 +391,17 @@
 | Z5 | AppBar 避开状态栏 | ✅ | `status_bar_height` |
 | Z6 | 独立控制台副标题动态版本 | ✅ | `AppInfo.VERSION` |
 | Z7 | 5 APK / 三仓库 / 文档同轮发布 | ✅ | v4.3.1 / v3.6.1 / v1.7.1 |
+
+
+## AA. 第十三轮（点击误触 + 多语言终端）· v4.3.2
+
+| # | 任务 | 状态 | 验收 |
+| --- | --- | --- | --- |
+| AA1 | 点击底栏误弹参数面板 | ✅ | `dispatchTouchEvent` 成对收发计时 |
+| AA2 | 普通点击闪透镜 / DOWN 不显示 | ✅ | MOVE 超 12dp 才 `show()` |
+| AA3 | 参数面板白底字看不清 | ✅ | `GradientDialogBg` + `styleDialog` |
+| AA4 | ＋ 菜单深色化 | ✅ | 自定义 TextView 列表 |
+| AA5 | 按钮断行被裁 | ✅ | `setSingleLine` + ellipsize + 降字号 |
+| AA6 | 10 语言终端切换 / 探测 / 真跑 | ✅ | `LangTerminal.java` ×5 |
+| AA7 | 扩展包 / 库命令 + 官方下载 | ✅ | 7 类包管理器 + 50 个常用库 |
+| AA8 | 5 APK / 三仓库 / 文档发布 | ✅ | v4.3.2 / v3.6.2 / v1.7.2 |

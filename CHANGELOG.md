@@ -1,5 +1,38 @@
 # 更新日志
 
+## v4.3.2 · 点按误触修复 + 深色面板 + 多语言终端（5 个 APK 统一）
+
+### ① 真机截图反馈的三个问题
+
+| 现象 | 根因 | 修复 |
+| --- | --- | --- |
+| **点一下底栏就弹出「液态玻璃 Dock」参数面板** | 长按计时器在 `onInterceptTouchEvent` 的 DOWN 里 `postDelayed(560ms)`，却指望 `onTouchEvent` 的 UP 去 `removeCallbacks`。普通点击时 DOWN 返回 false，事件被子 Tab 消费，**UP 根本不回父 View**，计时器照样触发 | 计时改在 `dispatchTouchEvent` 里成对收发（分发起点一定收到 DOWN/UP/CANCEL），`onTouchEvent` 保留双保险 |
+| 普通点击会闪一下透镜 | DOWN 就 `lens.show()` | 只有 MOVE 超过 12dp、真正开始拖拽才冒出水滴；DOWN 先 `lens.hide()` |
+| **参数面板白底 + 浅色字看不清**（图80） | 用系统 `AlertDialog` 默认浅色主题，自定义 View 却按深色 Aurora 配了亮色文字 | 自定义 View 与 window 都铺 `0xFF0E1622` 深蓝玻璃底、薄荷描边、按钮染薄荷色；去掉系统 title，标题画在深色区。＋ 快捷菜单同样深色化 |
+
+顺带修图79 的「进入 ChmlFrp 控制台」断行被裁：`btn()` 全局单行 + 末尾省略 + 长文案降字号，文案也缩短为「进 … 控制台」。
+
+### ② 新增：💻 多语言终端（10 种语言随意切换）
+
+入口：统一壳「工具 → 外观与偏好」、底栏「＋」菜单；四个控制台在「＋」菜单。
+
+- **切换**：Shell / Python / Node.js / Go / Java / C / C++ / Rust / PHP / Ruby，选择记忆
+- **探测**：子线程 `command -v` 查本机运行时，显示「✓ 可直接运行」或「✗ 给方案，不假装能跑」
+- **真跑**：`/system/bin/sh -c` 用 `ProcessBuilder` 执行，stdout/stderr 合并、15 秒超时 destroy、输出回主线程
+- **示例 / 历史 / 复制输出 / 清空**：每种语言带示例命令，最近 20 条历史可点回填
+- **扩展包 / 库**：按语言生成 `pip install` / `npm install` / `go get` / `pkg install` / `gem install` / `composer require` / `cargo add` 等装包命令；每语言 5 个常用库 chip 一点即填；「🌐 官方下载/文档」打开官方站点
+- **如实边界**：不内置 Python / Node / JVM / Go / C 编译器 / Docker / MySQL，**不联网下载二进制、不提权**；「识别 ≠ 执行」。要在本机跑多语言请装 Termux，或把服务放局域网/服务器再用隧道映射端口
+
+### ③ 覆盖与校验
+
+| APK | 版本 |
+| --- | --- |
+| 统一主包 + 全 ABI 包 | **v4.3.2 / 16** |
+| ChmlFrp arm64 + allarch | **v3.6.2 / 26** |
+| Cpolar 单包 | **v1.7.2 / 14** |
+
+`GlassDock.java` 与新增 `LangTerminal.java` 各 5 份从同一模板重生成（只换 package）；三仓库 javac **1060 / 374 / 289 classes**，5 个 APK v1/v2/v3 签名。**仍无真机验证**，装上先点一下底栏确认不再弹面板，再拖一下看透镜，最后进终端跑 `echo hello`。
+
 ## v4.3.1 · 液态玻璃底栏布局修复（5 个 APK 统一）
 
 **这次是真机截图反馈驱动的修复**，不是新功能堆料。

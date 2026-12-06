@@ -119,11 +119,13 @@ public class UnifiedActivity extends Activity {
             @Override public void onTab(int index) { switchTab(index); }
         }, GlassDock.quickPlus(this,
                 new String[]{"🚀  一键部署", "🩺  访问排障", "📦  下载中心",
-                             "🫧  液态玻璃底栏参数"},
+                             "💻  多语言终端 / 扩展包", "🫧  液态玻璃底栏参数"},
                 new Runnable[]{
                     new Runnable() { @Override public void run() { deployHub(); } },
                     new Runnable() { @Override public void run() { accessDoctor(); } },
                     new Runnable() { @Override public void run() { downloadHub(); } },
+                    new Runnable() { @Override public void run() {
+                        LangTerminal.show(UnifiedActivity.this); } },
                     new Runnable() { @Override public void run() {
                         GlassDock.showSettings(UnifiedActivity.this, null); } }
                 }));
@@ -457,12 +459,15 @@ public class UnifiedActivity extends Activity {
         }), lp(0, 14));
 
         p.addView(foldGroup(p, "toolLook", "外观与偏好", new String[]{
+            "💻  多语言终端（切换 / 运行 / 装库）",
             "🫧  液态玻璃底栏（五件事 / 参数面板）",
             "🎨  外观与易用性（字号 / 密度 / 动效）", "🎬  启动动画（样式 · 时长 · 跳过）",
             "🎨  强调色（4 色主题）", "✨  3D 启动特效 / 动画设置",
             "🕘  本机使用记录", "📋  设置备份 / 恢复", "🔋  电池优化 / 权限引导",
         "🫧  液态玻璃底栏参数（长按底栏也可打开）"
         }, new Runnable[]{
+            new Runnable() { @Override public void run() {
+                LangTerminal.show(UnifiedActivity.this); } },
             new Runnable() { @Override public void run() {
                 GlassDock.showSettings(UnifiedActivity.this, null); } },
             new Runnable() { @Override public void run() { appearanceHub(); } },
@@ -887,7 +892,7 @@ public class UnifiedActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, dp(44), 1.5f);
-        row.addView(btn(chm ? "进入 ChmlFrp 控制台" : "进入 Cpolar 控制台", 0,
+        row.addView(btn(chm ? "进 ChmlFrp 控制台" : "进 Cpolar 控制台", 0,
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         Transition.press(v, new Runnable() {
@@ -4011,7 +4016,12 @@ public class UnifiedActivity extends Activity {
         sd.addState(new int[]{android.R.attr.state_pressed}, p);
         sd.addState(new int[]{}, n);
         android.widget.Button b = new android.widget.Button(this);
-        b.setText(s); b.setTextSize(UiPrefs.sp(13f));
+        b.setText(s);
+        // v4.3.2：长文案不再断成两行被裁掉 —— 单行 + 末尾省略，
+        // 超过 10 个字自动降一档字号，44dp 固定高度也不会切掉下半行。
+        b.setSingleLine(true);
+        b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        b.setTextSize(UiPrefs.sp(s.length() > 10 ? 11.5f : 13f));
         b.setTextColor(style == 0 ? 0xFF06231D : (style == 2 ? Design.ERR : Design.TEXT));
         b.setAllCaps(false); b.setBackground(sd);
         b.setGravity(Gravity.CENTER);

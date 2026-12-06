@@ -449,3 +449,36 @@ DockFrame**。
   这一层，别直接设到会被 addView 的那个 View 上。
 - 透镜半径基准固定 58dp，**永远不要**用 `getHeight()` 之类随父容器
   浮动的数值去算，否则任何布局异常都会把它放大成巨柱。
+
+
+---
+
+## 16. v4.3.2 触摸计时与多语言终端（改底栏 / 加功能前读）
+
+**为什么长按计时必须放 `dispatchTouchEvent`？**
+
+`onInterceptTouchEvent` 的 `DOWN` 返回 `false` 后，事件交给子 View，
+之后的 `UP` **不会再经过父 View 的 `onTouchEvent`**（子 View 消费了点击）。
+所以在 `onIntercept` 里 `postDelayed`、在 `onTouchEvent` 里
+`removeCallbacks` 是错的 —— 计时器没取消，普通点击半秒后照样弹面板。
+
+`dispatchTouchEvent` 是分发起点，完整事件序列都会先经过它。把
+「DOWN 发 / UP+CANCEL 收」都放这里才可靠。改触摸逻辑时别把计时
+挪回 `onIntercept`/`onTouchEvent` 的某一侧。
+
+**透镜为什么只在拖拽时显示？**
+
+`DOWN` 立刻 `show()` 会让每次点 Tab 都闪一下水滴。文档②的「按住冒出」
+在 Android 上用「按住并拖动」近似：MOVE 超过 12dp 才 `show()`，
+`DOWN` 先 `hide()`。长按（560ms 无拖动）留给参数面板，两者不打架。
+
+**`LangTerminal` 的边界，别写过头**
+
+- `exec()` 真跑的是 `/system/bin/sh -c`，其它语言靠 `command -v` 探测，
+  **探测不到就给方案，不要假装执行**。
+- 不内置任何语言运行时、不联网下载二进制、不提权。
+- 「下载扩展包」只是生成包管理器命令 + 打开官方站点。
+- 检测和运行都在子线程，15 秒 watchdog `destroy()`，输出
+  `runOnUiThread` 回主线程 —— 别改成主线程跑进程。
+- 5 份 `LangTerminal.java` 与 5 份 `GlassDock.java` 一样只差 package，
+  改逻辑要同步 5 份（或从 `.tpl` 重新生成）。
