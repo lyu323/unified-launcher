@@ -1,4 +1,4 @@
-# 统一隧道启动器 · 可执行任务清单（v4.0.5）
+# 统一隧道启动器 · 可执行任务清单（v4.0.6）
 
 > 把两轮需求（7 条原始 + 4 条本轮）拆成可验收的任务。
 > 状态：✅ 已完成并交付 / ⚠️ 部分完成（有客观限制，见备注） / 📌 需你操作。
@@ -164,3 +164,29 @@
 | 首次点「查看域名清单」 | 清单关闭后重新弹免责声明，未同意不能进主界面 |
 | 动画被 Dialog / 权限弹窗打断 | 看门狗超时移除覆盖层，`Transition` 复位 decorView，不黑屏 |
 | 点 3D 跳过 | 立即移除覆盖层，可点击下面的主界面 |
+
+
+## J. 第四轮反馈（体积 / 启动顺序 / 创意）· v4.0.6
+
+| # | 任务 | 状态 | 验收 |
+| --- | --- | --- | --- |
+| J1 | 下载 30 MB / 安装后 62 MB 优化 | ✅ | 主包仅 arm64-v8a，去掉 17.12 MB 无用 ABI；下载 ~12 MB / 安装后 ~43 MB；同时发 `-allabi` 兼容包 |
+| J2 | 说清「为什么变大」 | ✅ | App 内「📦 存储占用」四段实时数值 + 完整机制解释；CHANGELOG / FAQ 专章 |
+| J3 | 打开先 3D、再免责声明 | ✅ | 统一壳 `maybePlaySplash(after)`；chm/cpo `showPendingDisclaimer()` 幂等；关特效也弹声明 |
+| J4 | 创意功能 | ✅ | 启动动画 4 样式/3 时长/跳过按钮、4 色强调色、运行时长、存储占用页 |
+| J5 | UI 细节 | ✅ | 跳过 NN% 按钮、进度条/描边/按钮/chip 跟随强调色、底部轻量包标注 |
+| J6 | 同步 GitHub | ✅ | 每轮必做：main + tag + 正式 Release（4 资产）+ 归档 Release |
+
+## K. 第四轮校验清单
+
+| 项 | 期望 |
+| --- | --- |
+| 版本 | 4.0.6 / versionCode 7；`BuildInfo` 单一来源 |
+| 主包 lib | 仅 `lib/arm64-v8a/{libfrpc.so,libcpolar.so}`，2 个 DEFLATE ELF |
+| 兼容包 lib | 5 个 DEFLATE ELF，排除 `x86_64/libcpolar.so` |
+| 构建 | `UNIFIED_LIBS_ABI` / `OUT_SUFFIX` / `UNIFIED_LIBS_STORE` 三开关 |
+| 启动顺序 | 首次：3D → 移除 → 声明 → 同意 → 主界面；已同意：3D → 主界面 |
+| 无残留 | `UnionSplash` 超时 + `onGone`；chm/cpo `ov` 2600ms 看门狗 |
+| 声明不丢 | `fx3d=false` / 初始化异常 / 看门狗 均会调 `showPendingDisclaimer()` |
+| 创意 | `MODE_MIN`、可配 `durationMs`、`storageInfo()`、`splashSettings()`、`accentSheet()`、`uptimeOf()` |
+| GitHub | `releases/latest = v4.0.6`，4 个资产；归档 Release 追加 4 资产 |

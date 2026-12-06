@@ -104,14 +104,10 @@ public class MainActivity extends Activity {
         }
         Privacy.applyRecents(this);
         handleNotifyIntent(getIntent());
-        // v4.0.5：首次启动时只弹免责声明，不叠 3D；同意后由声明回调补播
-        boolean firstDisclaimer = !Disclaimer.agreed(this);
-        if (firstDisclaimer) {
-            pendingFirstSplash = true;      // v4.0.5：同意后才补播 3D
-            showDisclaimer(true);
-        } else {
-            attachSplash();
-        }
+        // v4.0.6：和统一壳一致 —— 打开先播 3D，完全移除后再弹免责声明。
+        // 不再「一打开就是一张声明弹窗」，也不会两层叠在一起。
+        pendingFirstDisclaimer = !Disclaimer.agreed(this);
+        attachSplash();
         net.lyu323.unified.Transition.enter(this);   // v4.0.4 切换过渡
         h.postDelayed(new Runnable() {
             @Override public void run() { autoCheckUpdate(); }
@@ -1112,7 +1108,6 @@ public class MainActivity extends Activity {
                         if (first) {
                             toast("感谢确认 · 设置页可随时重看");
                             CpolarService.append(MainActivity.this, "[声明] 已阅读并同意免责声明");
-                            playSplashOnce();     // v4.0.5 声明消失后补播 3D
                         }
                     }
                 })
@@ -1146,7 +1141,6 @@ public class MainActivity extends Activity {
                     @Override public void onClick(DialogInterface d, int w) {
                         Disclaimer.agree(MainActivity.this);
                         toast("已记录");
-                        playSplashOnce();
                     }
                 })
                 .setNeutralButton("复制条款", new DialogInterface.OnClickListener() {
@@ -1344,20 +1338,29 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** v4.0.5：声明同意后补播 3D，幂等；设置页重看声明不会触发。 */
-    private boolean splashPlayed, pendingFirstSplash;
-    private void playSplashOnce() {
-        if (splashPlayed || !pendingFirstSplash) return;
-        splashPlayed = true;
-        // 等免责声明 Dialog 完全消失再挂启动层，避免弹窗盖住 3D
+    /** v4.0.6：3D 覆盖层移除后弹免责声明；幂等，看门狗与正常结束只会弹一次。 */
+    private boolean pendingFirstDisclaimer, disclaimerShown;
+    private void showPendingDisclaimer() {
+        if (!pendingFirstDisclaimer || disclaimerShown) return;
+        disclaimerShown = true;
+        if (Disclaimer.agreed(this)) return;
         h.postDelayed(new Runnable() {
-            @Override public void run() { attachSplash(); }
-        }, 160L);
+            @Override public void run() {
+                try {
+                    if (!isFinishing() && !isDestroyed()
+                            && !Disclaimer.agreed(MainActivity.this))
+                        showDisclaimer(true);
+                } catch (Throwable ignored) {}
+            }
+        }, 120L);
     }
 
     /** v1.3.0：3D 动态启动特效覆盖层，设置页可关闭；失败不影响主流程。 */
     private void attachSplash() {
-        if (!sp.getBoolean("splashEnabled", true)) return;
+        if (!sp.getBoolean("splashEnabled", true)) {
+            showPendingDisclaimer();       // v4.0.6：无 3D 时声明仍要弹
+            return;
+        }
         try {
             final android.widget.FrameLayout ov = new android.widget.FrameLayout(this);
             final SplashView sv = new SplashView(this, "Cpolar 启动器",
@@ -1381,6 +1384,7 @@ public class MainActivity extends Activity {
                             android.view.ViewGroup parent =
                                     (android.view.ViewGroup) ov.getParent();
                             if (parent != null) parent.removeView(ov);
+                            showPendingDisclaimer();   // v4.0.6：3D 播完再弹声明
                         }
                     }, 470L);
                 }
@@ -1394,10 +1398,13 @@ public class MainActivity extends Activity {
                         android.view.ViewGroup parent =
                                 (android.view.ViewGroup) ov.getParent();
                         if (parent != null) parent.removeView(ov);
+                        showPendingDisclaimer();
                     } catch (Throwable ignored) {}
                 }
             }, 2600L);
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) {
+            showPendingDisclaimer();       // v4.0.6：3D 初始化失败不吞掉声明
+        }
     }
 
     private String timeAgo(long at) {

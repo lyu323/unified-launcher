@@ -1,4 +1,4 @@
-# v4.0.5 自检清单
+# v4.0.6 自检清单
 
 本文件记录交付前逐项核对的口径，便于复现与二次验证。全部为本机静态校验，
 **不代表真机联网起隧道已验证**。
@@ -137,3 +137,21 @@
 | 流程漏洞 | `hosts()` 的「知道了」延迟 140ms 重新弹声明 |
 | 文案 | 声明标题 / 仓库列表无写死 `v4.0.1` |
 | GitHub | `releases/latest = v4.0.5`；归档 Release 追加 3 资产 |
+
+
+## v4.0.6 追加核对
+
+| 项 | 期望 |
+| --- | --- |
+| 版本 | `BuildInfo.VERSION=4.0.6` / versionCode 7 / versionName 4.0.6 |
+| 主包体积 | APK < 14 MB；仅 2 个 so，均 DEFLATE 且真 ELF |
+| 兼容包 | `-allabi.apk` 存在，5 个 so，与 v4.0.5 体积相近 |
+| 构建开关 | `UNIFIED_LIBS_ABI=all` / `OUT_SUFFIX=-allabi` / `UNIFIED_LIBS_STORE=1` |
+| 启动顺序 | `onCreate` → `maybePlaySplash(after)`；同意回调**不再**二次播 3D |
+| 声明回调 | `UnionSplash.onGone` → `showDisclaimer()`；chm/cpo `showPendingDisclaimer()` 幂等 |
+| 关特效兜底 | `attachSplash` 早退 / catch 分支都调 `showPendingDisclaimer()` |
+| 存储页 | `storageInfo()` 读 `sourceDir` / `nativeLibraryDir` / `filesDir` / `cacheDir`；含机制解释 |
+| 动画设置 | `MODE_MIN`、8 参数构造、`splashStyle()` / `splashMs()`、跳过 NN% 按钮 |
+| 强调色 | `ACCENTS` 4 色、`applyAccent()`、`accentSheet()`、`card()`/`btn()`/chip 跟随 |
+| 运行时长 | `uptimeOf()` 接入 `refreshStates()` 两个 detail |
+| GitHub | `releases/latest = v4.0.6`；归档 Release 追加 4 资产 |

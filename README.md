@@ -9,20 +9,21 @@
 > 非官方项目，与 ChmlFrp、Cpolar 官方无隶属关系。采用 [MIT](LICENSE) 许可。
 > 仓库只收录本 App 自己写的 Java 代码与资源；**第三方内核二进制与签名密钥不随源码分发**。
 
-**当前版本 v4.0.5** · 包名 `net.lyu323.unified` · public / MIT
+**当前版本 v4.0.6** · 包名 `net.lyu323.unified` · public / MIT
 
 ## 下载
 
-[Releases](https://github.com/lyu323/unified-launcher/releases) · 当前版本 **v4.0.1**
+[Releases](https://github.com/lyu323/unified-launcher/releases) · 当前版本 **v4.0.6**
 
 | 文件 | 说明 |
 | --- | --- |
-| `UnifiedLauncher-v4.0.5.apk` | 合体版安装 APK（含两套内核） |
-| `UnifiedLauncher-v4.0.5-source.zip` | 与本仓库一致的源码快照 |
-| `UnifiedLauncher-v4.0.5-notes.md` | 交付说明与已知限制 |
+| `UnifiedLauncher-v4.0.6.apk` | **主包**：仅 arm64-v8a，约 12 MB（推荐） |
+| `UnifiedLauncher-v4.0.6-allabi.apk` | 全 ABI 兼容包，约 30 MB（32 位 / x86_64 设备） |
+| `UnifiedLauncher-v4.0.6-source.zip` | 与本仓库一致的源码快照 |
+| `UnifiedLauncher-v4.0.6-notes.md` | 交付说明与已知限制 |
 
 
-## v4.0.1 · 修复启动闪退（当前版本）
+## v4.0.1 · 历史（修复启动闪退）
 
 **这一版修掉了「一点启动隧道就闪退」**：根因是 Cpolar 通知构建在主线程同步请求
 `127.0.0.1:4040` 触发 `NetworkOnMainThreadException`。现在面板摘要走轮询缓存，
@@ -37,19 +38,27 @@
 详见 [CHANGELOG.md](CHANGELOG.md)。v4.0.0 用户装上新包后，App 内检查更新会提示本版。
 
 
-## v4.0.5 · 修通知正文越界（当前版本）
+## v4.0.6 · 当前版本（双包瘦身 + 启动顺序 + 创意功能）
 
-用户日志里的 `ArrayIndexOutOfBoundsException: length=0; index=0/1` 已定位修复：
-`Traffic.history()` 返回 `{上行序列, 下行序列}`，v4.0.1 的 Cpolar 通知却把它当
-时间序列下标，空序列时越界。现在统一走 `Traffic.latest()` / `peaks()`，
-通知正文抽成 `composeBig()` 纯函数供自检复用，CrashLog 60 秒同签名去重。
+**两个安装包，按设备选**：
 
-新增 **通知体检 / 冲突自检 / 设备兼容报告 / 版本历史 / 脱敏配置摘要**，
-按钮 300ms 防连点，低端机自动跳过 3D。历史 APK 与各版本源码统一挂在
+| 包 | 适用 | 下载 | 安装后 |
+| --- | --- | --- | --- |
+| `UnifiedLauncher-v4.0.6.apk`（主包） | arm64-v8a（2020 年后绝大多数安卓机） | 约 12 MB | 约 43 MB |
+| `UnifiedLauncher-v4.0.6-allabi.apk` | 32 位 / x86_64 设备 | 30 MB | 62 MB |
+
+下载 30 MB、安装后 62 MB 不是 bug：内核是压缩进 APK 的可执行 ELF，
+系统必须解压一份到 `nativeLibraryDir` 才能跑（targetSdk 29+ 禁止从应用
+数据目录执行）。主包去掉了这台设备永远用不到的另外两个 ABI，省 17 MB。
+App 内「📦 存储占用 / 内核」页会实时显示四段数值与完整解释。
+
+**启动顺序**：打开先看 3D 动画（可点跳过），播完并完全移除后才弹免责声明；
+已同意过的启动直接进主界面。新增启动动画 4 样式 / 3 时长、4 色强调色、
+运行时长实时显示、配置快照与健康分。历史 APK 与各版本源码统一挂在
 [归档 Release](https://github.com/lyu323/unified-launcher/releases/tag/archive)，
 完整时间线见 [HISTORY.md](HISTORY.md)。
 
-详见 [CHANGELOG.md](CHANGELOG.md)。v4.0.1 用户同包名可直接覆盖升级。
+详见 [CHANGELOG.md](CHANGELOG.md) 与 [FAQ.md](FAQ.md)。同包名可直接覆盖升级。
 
 ## 怎么进两个控制台
 
@@ -110,7 +119,7 @@ ABI 目录，所以在每个目录都放一份，保证 64 位设备也能读到
 
 | 项目 | 地址 | 最后版本 |
 | --- | --- | --- |
-| 统一隧道（本仓库） | https://github.com/lyu323/unified-launcher | v4.0.5 |
+| 统一隧道（本仓库） | https://github.com/lyu323/unified-launcher | v4.0.6 |
 | ChmlFrp 启动器 | https://github.com/lyu323/chmlfrp-launcher | v3.3.0 |
 | Cpolar 启动器 | https://github.com/lyu323/cpolar-launcher | v1.4.0 |
 

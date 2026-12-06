@@ -68,6 +68,15 @@ public class UnifiedActivity extends Activity {
     private static final String CPO_REPO = "https://github.com/lyu323/cpolar-launcher";
 
     private SharedPreferences sp;
+    /** v4.0.6：统一壳强调色（4 色可选），影响主按钮 / 卡片描边 / 版本 chip / 启动舞台。 */
+    private static int ACCENT = 0xFF3D8BFF;
+    private static final int[] ACCENTS = {
+        0xFF3D8BFF,   // 深海蓝（默认）
+        0xFF22D3C5,   // 极光青
+        0xFF9B7AFF,   // 星云紫
+        0xFF4ADE80,   // 隧道绿
+    };
+    private static final String[] ACCENT_NAMES = {"深海蓝", "极光青", "星云紫", "隧道绿"};
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextView chmState, cpoState, chmDetail, cpoDetail, crashBar;
     private View chmDot, cpoDot, headDot;
@@ -82,6 +91,7 @@ public class UnifiedActivity extends Activity {
         super.onCreate(b);
         CrashLog.install(this);            // 必须第一行：捕获后续所有异常
         sp = prefs();
+        applyAccent();
         migrateLegacyLog();
 
         FrameLayout frame = new FrameLayout(this);
@@ -97,15 +107,20 @@ public class UnifiedActivity extends Activity {
         contentFrame = frame;
 
         buildUi();
-        // v4.0.5：首次启动「免责声明」与「3D 启动特效」不再同时出现。
-        // 之前两者叠在一起，弹窗盖住动画；更糟的是 3D 容器播完没被移除，
-        // 点完同意就剩一层全屏黑 FrameLayout（用户截图，无闪退）。
-        // 现在：未同意 → 只弹声明，同意后 dialog 已消失再补播 3D；
-        //       已同意 → 直接播 3D。两条路径都走 maybePlaySplash()。
+        // v4.0.6 启动顺序（用户反馈）：打开 App 第一眼应该是 3D 品牌动画，
+        // 不是一张免责声明弹窗。现在：
+        //   全新安装 → 3D 播完并完全移除 → 再弹免责声明 → 同意 → 主界面
+        //   已同意   → 3D 播完 → 直接主界面
+        // 两者全程零重叠，也不会有 v4.0.4 那种黑色残留层。
         if (!sp.getBoolean("disclaimerAgreed", false)) {
-            showDisclaimer();
+            maybePlaySplash(new Runnable() {
+                @Override public void run() {
+                    if (!isFinishing() && !isDestroyed()
+                            && !sp.getBoolean("disclaimerAgreed", false)) showDisclaimer();
+                }
+            });
         } else {
-            maybePlaySplash();
+            maybePlaySplash(null);
         }
         h.post(refresher);
         h.postDelayed(new Runnable() { @Override public void run() { autoCheck(); } }, 3200);
@@ -113,30 +128,38 @@ public class UnifiedActivity extends Activity {
     }
 
     /**
-     * v4.0.5：3D 启动层唯一入口。容器 UnionSplash 现在会自行淡出并移除，
-     * 加超时兜底；即使动画异常也不会留下全屏黑层。
+     * v4.0.6：3D 启动层唯一入口。
+     * 容器 UnionSplash 会自行移除（含超时看门狗）；播完回调 afterSplash，
+     * 首次启动用它来弹免责声明，保证「3D 一定在声明之前」。
+     * 关掉特效 / 低端机时也会执行 afterSplash，流程不会断。
      */
-    private void maybePlaySplash() {
+    private void maybePlaySplash(final Runnable afterSplash) {
         try {
-            if (!sp.getBoolean("fx3d", true) || lowEnd()) return;
-            if (contentFrame == null) return;
-            // 延迟到免责声明 Dialog 完全 dismiss 之后再挂启动层，
-            // 杜绝「弹窗还没关、3D 已经盖上」的叠加。
+            if (!sp.getBoolean("fx3d", true) || lowEnd() || contentFrame == null) {
+                if (afterSplash != null) h.postDelayed(afterSplash, 120L);
+                return;
+            }
             h.postDelayed(new Runnable() {
                 @Override public void run() {
                     try {
-                        // 用户点完同意立刻退出时不再挂启动层
-                        if (isFinishing() || isDestroyed()) return;
+                        if (isFinishing() || isDestroyed()) {
+                            if (afterSplash != null) afterSplash.run();
+                            return;
+                        }
                         if (contentFrame != null)
-                            contentFrame.addView(new UnionSplash(UnifiedActivity.this),
+                            contentFrame.addView(new UnionSplash(UnifiedActivity.this,
+                                    afterSplash, splashStyle(), splashMs(), ACCENT),
                                     new FrameLayout.LayoutParams(MATCH, MATCH));
+                        else if (afterSplash != null) afterSplash.run();
                     } catch (Throwable t) {
                         CrashLog.record(UnifiedActivity.this, "maybePlaySplash", t);
+                        if (afterSplash != null) afterSplash.run();
                     }
                 }
-            }, 140L);
+            }, 60L);
         } catch (Throwable t) {
             CrashLog.record(this, "maybePlaySplash", t);
+            if (afterSplash != null) afterSplash.run();
         }
     }
 
@@ -166,7 +189,7 @@ public class UnifiedActivity extends Activity {
 
         LinearLayout sub = new LinearLayout(this);
         sub.setOrientation(LinearLayout.HORIZONTAL);
-        sub.addView(chip("v" + VERSION, 0xFF1E6FD9, 0xFFBBD9FF));
+        sub.addView(chip("v" + VERSION, ACCENT, 0xFFBBD9FF));
         sub.addView(chip("双引擎", 0xFF123B5E, 0xFF8FD0FF));
         sub.addView(chip("MIT", 0xFF1B3A2A, 0xFF9BE8B8));
         root.addView(sub, lp(0, 12));
@@ -240,6 +263,15 @@ public class UnifiedActivity extends Activity {
         q.addView(btn("📸  配置快照 / 一键回滚", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { snapshots(); }
         }));
+        q.addView(btn("📦  存储占用 / 内核管理", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { storageInfo(); }
+        }));
+        q.addView(btn("🎬  启动动画（样式 · 时长 · 跳过）", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { splashSettings(); }
+        }));
+        q.addView(btn("🎨  强调色（4 色主题）", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { accentSheet(); }
+        }));
         q.addView(btn("🔐  令牌为什么会过期 · 状态", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { tokenExplain(); }
         }));
@@ -252,8 +284,8 @@ public class UnifiedActivity extends Activity {
         q.addView(btn("🔄  检查更新 · GitHub", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { checkUpdate(); }
         }));
-        q.addView(btn("✨  3D 启动特效（点一下可跳过）", 1, new View.OnClickListener() {
-            @Override public void onClick(View v) { toggleFx(); }
+        q.addView(btn("✨  3D 启动特效 / 动画设置", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) { splashSettings(); }
         }));
         q.addView(btn("🛡  免责声明 / 域名清单", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { showDisclaimer(); }
@@ -273,7 +305,7 @@ public class UnifiedActivity extends Activity {
         root.addView(q, lp(0, 10));
 
         root.addView(text("v" + BuildInfo.VERSION + " · net.lyu323.unified"
-                + " · 非官方第三方启动器 · 不提供任何服务器",
+                + " · 轻量主包（仅 arm64-v8a）· 非官方第三方启动器 · 不提供任何服务器",
                 11, 0xFF5D7188, false), lp(0, 20));
     }
 
@@ -413,11 +445,30 @@ public class UnifiedActivity extends Activity {
             cpoState.setText(b ? "● 运行中" : "○ 未运行");
             cpoState.setTextColor(b ? 0xFF8FE8B8 : 0xFF8FE8B8);
         }
-        if (chmDetail != null) chmDetail.setText("frpc · INI/TOML 按 ABI 自动判定 · 通知 ID 1/2/3");
-        if (cpoDetail != null) cpoDetail.setText("cpolar · cpolar.yml · 通知 ID 11/12");
+        if (chmDetail != null) chmDetail.setText("frpc · INI/TOML 按 ABI 自动判定 · 通知 ID 1/2/3"
+                + uptimeOf(true));
+        if (cpoDetail != null) cpoDetail.setText("cpolar · cpolar.yml · 通知 ID 11/12"
+                + uptimeOf(false));
         if (chmDot != null) chmDot.setAlpha(a ? 1f : 0.45f);
         if (cpoDot != null) cpoDot.setAlpha(b ? 1f : 0.45f);
         if (headDot != null) headDot.setAlpha((a || b) ? 1f : 0.5f);
+    }
+
+    /** v4.0.6：卡片里实时显示「已运行 01:23」，零额外线程（refresher 每 2s 刷新）。 */
+    private String uptimeOf(boolean chm) {
+        try {
+            if (chm) {
+                String u = net.lyu323.unified.chm.FrpService.uptime();
+                return u.length() > 0 ? "  ·  已运行 " + u : "";
+            }
+            long at = net.lyu323.unified.cpo.CpolarService.startAt();
+            if (!net.lyu323.unified.cpo.CpolarService.isRunning() || at <= 0L) return "";
+            long s = (System.currentTimeMillis() - at) / 1000L;
+            long hh = s / 3600, mm = (s % 3600) / 60, ss = s % 60;
+            return "  ·  已运行 " + (hh > 0
+                    ? String.format("%d:%02d:%02d", hh, mm, ss)
+                    : String.format("%02d:%02d", mm, ss));
+        } catch (Throwable ignored) { return ""; }
     }
 
     // ============================================================ 引擎操作
@@ -1066,6 +1117,139 @@ public class UnifiedActivity extends Activity {
         s.show();
     }
 
+    // ============================================================ v4.0.6 创意功能
+
+    private int splashStyle() {
+        return Math.max(0, Math.min(3, sp.getInt("splashStyle", 0)));
+    }
+
+    private long splashMs() {
+        int i = Math.max(0, Math.min(2, sp.getInt("splashSpeed", 1)));
+        return new long[]{1200L, 1500L, 2000L}[i];
+    }
+
+    /** 🎬 启动动画：4 种样式 × 3 档时长 × 总开关，点跳过按钮也能立即结束。 */
+    private void splashSettings() {
+        final boolean on = sp.getBoolean("fx3d", true);
+        final String[] items = {
+            "样式 ① 双引擎交叠菱形" + mark(splashStyle() == 0),
+            "样式 ② 旋转二十面体" + mark(splashStyle() == 1),
+            "样式 ③ 隧道门" + mark(splashStyle() == 2),
+            "样式 ④ 极简（最省电）" + mark(splashStyle() == 3),
+            "时长 1.2 秒（快）" + mark(sp.getInt("splashSpeed", 1) == 0),
+            "时长 1.5 秒（默认）" + mark(sp.getInt("splashSpeed", 1) == 1),
+            "时长 2.0 秒（慢）" + mark(sp.getInt("splashSpeed", 1) == 2),
+            on ? "⏻ 关闭启动动画" : "⏻ 开启启动动画",
+        };
+        sheet("🎬 启动动画设置", "下次启动生效 · 播放中点右上角「跳过」可立即进入",
+                new SheetItems() {
+                    @Override public String[] items() { return items; }
+                    @Override public void onClick(int i) {
+                        if (i < 4) sp.edit().putInt("splashStyle", i).commit();
+                        else if (i < 7) sp.edit().putInt("splashSpeed", i - 4).commit();
+                        else sp.edit().putBoolean("fx3d", !on).commit();
+                        toast("已保存，下次启动生效");
+                    }
+                });
+    }
+
+    private static String mark(boolean b) { return b ? "   ✓" : ""; }
+
+    /** 🎨 强调色：4 色，影响主按钮 / 卡片描边 / 版本 chip / 启动舞台光弧。 */
+    private void accentSheet() {
+        final String[] items = new String[ACCENT_NAMES.length];
+        int cur = Math.max(0, Math.min(ACCENT_NAMES.length - 1, sp.getInt("accentIdx", 0)));
+        for (int i = 0; i < items.length; i++)
+            items[i] = ACCENT_NAMES[i] + (i == cur ? "   ✓" : "");
+        sheet("🎨 强调色", "4 色主题 · 立即生效，重启后保持", new SheetItems() {
+            @Override public String[] items() { return items; }
+            @Override public void onClick(int i) {
+                sp.edit().putInt("accentIdx", i).commit();
+                applyAccent();
+                recreate();
+            }
+        });
+    }
+
+    /** 📦 存储占用：直接解释「下载 30MB / 安装后 62MB」的构成，不含任何水分。 */
+    private void storageInfo() {
+        try {
+            long apk = new java.io.File(getApplicationInfo().sourceDir).length();
+            long lib = dirSize(new java.io.File(getApplicationInfo().nativeLibraryDir));
+            long data = dirSize(getFilesDir());
+            long cache = dirSize(getCacheDir());
+            final String report =
+                  "📦 存储占用 · 统一隧道 v" + BuildInfo.VERSION + "\n\n"
+                + "下载包（APK，已压缩）   " + fmtSize(apk) + "\n"
+                + "系统解压的可执行内核     " + fmtSize(lib) + "\n"
+                + "应用数据                 " + fmtSize(data) + "\n"
+                + "缓存                     " + fmtSize(cache) + "\n"
+                + "────────────────────────\n"
+                + "合计                     " + fmtSize(apk + lib + data + cache) + "\n\n"
+                + "为什么安装后比下载包大？\n"
+                + "APK 里的 frpc / cpolar 内核是 deflate 压缩的（v4.0.4 起，下载才小）。\n"
+                + "但它们是「可执行 ELF」：启动隧道要用 ProcessBuilder 直接跑真实文件路径，\n"
+                + "Android 必须在安装时把 primary ABI 那一份解压到 nativeLibraryDir\n"
+                + "（Manifest 声明 extractNativeLibs=\"true\"）。应用私有数据目录在\n"
+                + "targetSdk 29+ 禁止执行二进制，所以不能改成运行时自己解压。\n"
+                + "占用 = 压缩的 APK + 一份解压出来的内核，是系统标准行为，\n"
+                + "不是重复安装、不是垃圾缓存，清缓存也清不掉内核。\n\n"
+                + "v4.0.6 做了什么\n"
+                + "主包只带 arm64-v8a 一套内核，去掉了另外两个 ABI 目录\n"
+                + "（它们在 APK 里白占 17.12 MB，这台设备永远用不到）：\n"
+                + "  下载包 29.03 MB → 约 11.9 MB\n"
+                + "  安装后 62.35 MB → 约 43 MB\n"
+                + "其它架构设备请用同版本 -allabi 包，或在「🔬 内核体检」里导入对应客户端。\n\n"
+                + "清缓存只会清掉日志/临时文件，不会删除内核或配置。";
+            Sheet s = sheet("📦 存储占用 / 内核", "下载 " + fmtSize(apk)
+                    + " · 合计 " + fmtSize(apk + lib + data + cache));
+            ScrollView scr = new ScrollView(this);
+            scr.addView(mono(report, 11, 0xFFC6D6E8));
+            s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(320)));
+            s.addButton("清理缓存", 0, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    clearDir(getCacheDir(), false);
+                    toast("缓存已清理（内核与配置保留）");
+                }
+            });
+            s.addButton("内核体检 / 导入", 1, new View.OnClickListener() {
+                @Override public void onClick(View v) { kernelCheck(); }
+            });
+            s.addButton("复制报告", 2, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    copy("统一隧道 存储占用", report);
+                }
+            });
+            s.show();
+        } catch (Throwable t) { CrashLog.record(this, "storageInfo", t); toast("读取失败"); }
+    }
+
+    private static long dirSize(java.io.File f) {
+        if (f == null || !f.exists()) return 0L;
+        if (f.isFile()) return f.length();
+        long n = 0L;
+        java.io.File[] a = f.listFiles();
+        if (a != null) for (java.io.File x : a) n += dirSize(x);
+        return n;
+    }
+
+    private static void clearDir(java.io.File f, boolean self) {
+        try {
+            if (f == null || !f.exists()) return;
+            if (f.isDirectory()) {
+                java.io.File[] a = f.listFiles();
+                if (a != null) for (java.io.File x : a) clearDir(x, true);
+            }
+            if (self) f.delete();
+        } catch (Throwable ignored) {}
+    }
+
+    private static String fmtSize(long b) {
+        if (b >= 1024L * 1024L) return String.format("%.2f MB", b / 1048576.0);
+        if (b >= 1024L) return String.format("%.2f KB", b / 1024.0);
+        return b + " B";
+    }
+
     private void toggleFx() {
         final boolean on = sp.getBoolean("fx3d", true);
         Sheet s = sheet("3D 动态启动特效", "当前：" + (on ? "开启" : "关闭"));
@@ -1208,8 +1392,7 @@ public class UnifiedActivity extends Activity {
                 try { Disclaimer.agree(UnifiedActivity.this); } catch (Throwable ignored) {}
                 try { net.lyu323.unified.cpo.Disclaimer.agree(UnifiedActivity.this); } catch (Throwable ignored) {}
                 toast("已同意；两个引擎的声明不再重复弹出");
-                // v4.0.5：声明弹窗消失后再播 3D，两者不再互相覆盖
-                maybePlaySplash();
+                // v4.0.6：3D 已在声明之前播完，这里不再二次播放，直接进主界面
             }
         });
         s.addButton("查看域名清单", 1, new View.OnClickListener() {
@@ -1446,12 +1629,27 @@ public class UnifiedActivity extends Activity {
             a.setDuration(2200); a.setRepeatCount(ObjectAnimator.INFINITE); a.start();
         } catch (Throwable ignored) {}
     }
+    private static int shade(int c) {
+        int r = (int) (((c >> 16) & 255) * 0.76f);
+        int g = (int) (((c >> 8) & 255) * 0.76f);
+        int b = (int) ((c & 255) * 0.76f);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    private void applyAccent() {
+        try {
+            ACCENT = ACCENTS[Math.max(0, Math.min(ACCENTS.length - 1,
+                    sp.getInt("accentIdx", 0)))];
+        } catch (Throwable ignored) { ACCENT = ACCENTS[0]; }
+    }
+
     private LinearLayout card() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable g = new GradientDrawable();
         g.setColor(0xFF111E30); g.setCornerRadius(dp(15));
-        g.setStroke(dp(1), 0xFF233A55);
+        // v4.0.6：描边跟随强调色，整体更统一
+        g.setStroke(dp(1), (ACCENT & 0x00FFFFFF) | 0x48000000);
         c.setBackground(g); c.setPadding(dp(14), dp(14), dp(14), dp(14));
         return c;
     }
@@ -1475,8 +1673,8 @@ public class UnifiedActivity extends Activity {
         return row;
     }
     private View btn(String s, int style, View.OnClickListener l) {
-        final int fill = style == 0 ? 0xFF1E6FD9 : style == 2 ? 0xFF3A2230 : 0xFF1C3049;
-        final int press = style == 0 ? 0xFF1557B0 : style == 2 ? 0xFF552C3A : 0xFF2A4260;
+        final int fill = style == 0 ? ACCENT : style == 2 ? 0xFF3A2230 : 0xFF1C3049;
+        final int press = style == 0 ? shade(ACCENT) : style == 2 ? 0xFF552C3A : 0xFF2A4260;
         GradientDrawable n = new GradientDrawable(); n.setColor(fill); n.setCornerRadius(dp(10));
         GradientDrawable p = new GradientDrawable(); p.setColor(press); p.setCornerRadius(dp(10));
         StateListDrawable sd = new StateListDrawable();

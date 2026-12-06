@@ -33,13 +33,16 @@ public final class SplashStage extends View {
     public static final int MODE_UNION = 0;
     public static final int MODE_CHM = 1;
     public static final int MODE_CPO = 2;
+    /** v4.0.6：极简样式 —— 只留光环 + 粒子 + 一个细菱形，最省电最快。 */
+    public static final int MODE_MIN = 3;
 
-    private static final long DURATION = 1500L;
+    private static final long DEFAULT_DURATION = 1500L;
     private static final int CYAN = 0xFF46EAD2;
     private static final int BLUE = 0xFF5C9EFF;
     private static final int VIOLET = 0xFF9B7AFF;
 
     private final int mode, accent;
+    private final long durationMs;
     private final String title, sub, version;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -75,11 +78,19 @@ public final class SplashStage extends View {
         return e;
     }
 
+    /** 兼容 chm / cpo 两个薄包装的旧调用（默认 1500ms）。 */
     public SplashStage(Context c, int mode, String title, String sub,
                        String version, int accent, boolean lite) {
+        this(c, mode, title, sub, version, accent, lite, DEFAULT_DURATION);
+    }
+
+    /** v4.0.6：时长可配（1200 / 1500 / 2000ms）。 */
+    public SplashStage(Context c, int mode, String title, String sub,
+                       String version, int accent, boolean lite, long durationMs) {
         super(c);
         this.mode = mode; this.title = title; this.sub = sub;
         this.version = version; this.accent = accent; this.lite = lite;
+        this.durationMs = durationMs > 0L ? durationMs : DEFAULT_DURATION;
         for (int i = 0; i < seed.length; i++) seed[i] = (float) Math.random();
         line.setStyle(Paint.Style.STROKE);
         txt.setTextAlign(Paint.Align.CENTER);
@@ -96,7 +107,7 @@ public final class SplashStage extends View {
     public void start(final Runnable done) {
         this.onDone = done;
         anim = ValueAnimator.ofFloat(0f, 1f);
-        anim.setDuration(DURATION);
+        anim.setDuration(durationMs);
         anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(ValueAnimator a) {
                 t = (Float) a.getAnimatedValue();
@@ -111,7 +122,7 @@ public final class SplashStage extends View {
         // 覆盖 / 硬件加速异常时可能不回调。超时强制收尾，绝不把启动层留在屏上。
         postDelayed(new Runnable() {
             @Override public void run() { finish(); }
-        }, DURATION + 600L);
+        }, durationMs + 600L);
     }
 
     /** 外部（点击跳过 / 超时兜底）主动收尾。幂等。 */
@@ -185,7 +196,7 @@ public final class SplashStage extends View {
         }
 
         // ③ 极光光弧（逐段渐变）
-        int arcs = mode == MODE_UNION ? 2 : 1;
+        int arcs = mode == MODE_UNION ? 2 : (mode == MODE_MIN ? 1 : 1);
         for (int ring = 0; ring < arcs; ring++) {
             float rr = R * (1.06f + ring * 0.26f);
             float tilt = 0.42f + ring * 0.38f;
@@ -213,6 +224,9 @@ public final class SplashStage extends View {
             drawIco(c, cx, cy, R * 0.78f, focal, camera, ease, alpha);
         } else if (mode == MODE_CPO) {
             drawGate(c, cx, cy, R * 0.62f, alpha, ease);
+        } else if (mode == MODE_MIN) {
+            // v4.0.6 极简：一个细描边菱形 + 光环，粒子已由②绘制
+            drawDiamond(c, cx, cy, R * 0.46f, accent, alpha, ease);
         } else {
             // 双引擎：两个交叠菱形，代表 ChmlFrp × Cpolar
             drawDiamond(c, cx - R * 0.20f, cy, R * 0.52f, CYAN, alpha, ease);
@@ -252,11 +266,26 @@ public final class SplashStage extends View {
         c.drawRoundRect(cx - pw / 2, py, cx + pw / 2, py + dp(3),
                 dp(2), dp(2), fill);
         LinearGradient lg = new LinearGradient(cx - pw / 2, 0, cx + pw / 2, 0,
-                new int[]{CYAN, BLUE, VIOLET}, null, Shader.TileMode.CLAMP);
+                new int[]{CYAN, accent, VIOLET}, null, Shader.TileMode.CLAMP);
         fill.setShader(lg); fill.setAlpha(alpha);
         c.drawRoundRect(cx - pw / 2, py, cx - pw / 2 + pw * ease, py + dp(3),
                 dp(2), dp(2), fill);
         fill.setShader(null);
+
+        // ⑨ v4.0.6：右上角「跳过 · 百分比」按钮（全屏本来就能点，这里给视觉提示）
+        float bw = dp(76), bh = dp(30);
+        float l = w - dp(16) - bw, r = w - dp(16), top = dp(30), bot = top + bh;
+        fill.setColor(0x28FFFFFF); fill.setAlpha(alpha);
+        c.drawRoundRect(l, top, r, bot, dp(15), dp(15), fill);
+        line.setColor(0x55FFFFFF); line.setStrokeWidth(dp(1)); line.setAlpha(alpha);
+        c.drawRoundRect(l, top, r, bot, dp(15), dp(15), line);
+        txt.setTextAlign(Paint.Align.CENTER);
+        txt.setFakeBoldText(false);
+        txt.setColor(0xFFDCEBFF);
+        txt.setTextSize(dp(11.5f));
+        txt.setAlpha(alpha);
+        c.drawText("跳过 " + (int) (t * 100f) + "%",
+                (l + r) / 2f, (top + bot) / 2f + dp(4), txt);
     }
 
     private void drawIco(Canvas c, float cx, float cy, float R,
