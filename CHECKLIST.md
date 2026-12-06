@@ -1,4 +1,4 @@
-# v4.1.0 自检清单
+# v4.2.0 自检清单
 
 本文件记录交付前逐项核对的口径，便于复现与二次验证。全部为本机静态校验，
 **不代表真机联网起隧道已验证**。
@@ -239,3 +239,20 @@
 | 站点 | `PortProbe.probe(port)` 在子线程；`siteFiles()` 存在；部署/状态弹窗含 `OnDismissListener` |
 | 下载 | 4 份下载器含 `HashMap<String, Task>`、`SEGMENTS = 4`、`bytes=0-0`、`.p"`、`deleteParts` |
 | 弹窗 | `localDownload` 含 `isActive(url)` 与 `cancel(url)`，无无条件 dismiss 取消 |
+
+
+## v4.2.0 核对
+
+| 项 | 期望 |
+| --- | --- |
+| 新类 | `UiFrame.java` / `NavBar.java` / `PublicUrl.java` / `BackendAdvisor.java` |
+| Design | 含 `NAV_BG` / `NAV_ACTIVE` / `S4~S24` / `R_SM~R_LG` |
+| 根布局 | `UiFrame.build(...)` → `frame.addView(uiFrame.root)`，无单一长 `root` ScrollView |
+| 页面 | `buildHomePage` / `buildSitePage` / `buildToolsPage` / `buildAboutPage` 四个方法 |
+| 折叠 | `foldGroup` 三个 key：`toolDiag` / `toolLook` / `toolAbout` |
+| 公网 | `ovPublic` 行、`publicUrlCard()`、`refreshPublicUrls()`、`sharePublicUrl()` |
+| 刷新 | `refresher` 含 `refreshTick % 5 == 0`；`onResume` 含 `refreshPublicUrls()` |
+| 后端 | `BackendAdvisor.scan()` 在 `backendHub()`；`guide()` 覆盖 py/node/go/java/c/cpp/rust/php/sh |
+| 接入 | `externalServiceHub()` 含 `PortProbe.probe(p)` 与 `DeployStore.tunnelSnippets(p)` |
+| 创意 | `portScanHub()` / `siteStatsCard()` / `NavBar.setBadge(..., "新")` |
+| 生命周期 | `statsTicker` 在 `onDestroy` 中 `removeCallbacks` |

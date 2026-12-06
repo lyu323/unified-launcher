@@ -1,4 +1,4 @@
-# 统一隧道启动器 · 可执行任务清单（v4.1.0）
+# 统一隧道启动器 · 可执行任务清单（v4.2.0）
 
 > 把两轮需求（7 条原始 + 4 条本轮）拆成可验收的任务。
 > 状态：✅ 已完成并交付 / ⚠️ 部分完成（有客观限制，见备注） / 📌 需你操作。
@@ -329,3 +329,27 @@
 | UI | 4 份 Ui.java 含 `0xFF5EE6C4`；4 份 Theme.java base 为 Aurora |
 | 下载 | 4 份下载器含 `TASKS` / `SEGMENTS = 4` / `Range: bytes=0-0` / `.p"` |
 | 文档 | 8 份全含 v4.1.0；互链 5 个 APK 指向新 tag |
+
+
+## V. 第十轮（4 Tab 架构 + 公网地址 + 后端识别）· v4.2.0
+
+| # | 任务 | 状态 | 验收 |
+| --- | --- | --- | --- |
+| V1 | UI 架构重做 | ✅ | `UiFrame.java` / `NavBar.java`；`buildUi()` 拆 4 页；`Design` 补导航色与网格 |
+| V2 | 公网网址 | ✅ | `PublicUrl.java` 三路聚合；首页大卡 + `ovPublic` 状态行；10s 异步刷新 |
+| V3 | 减拥挤 | ✅ | 首页 3 个 actionRow；`foldGroup` 3 组；状态卡 4 行；AppBar 2 行 |
+| V4 | 创意功能 | ✅ | 端口速扫 / 分享 / 站点统计 / Tab 新角标 / menuRow 防连点 |
+| V5 | 后端语言识别 | ✅ | `BackendAdvisor.java` 30+ 扩展名 + 14 特征文件；逐语言 `guide()` |
+| V6 | 外部服务接入 | ✅ | `externalServiceHub()` 填端口 → 探测 → 隧道片段 |
+| V7 | 文档与发布 | ✅ | 8 份文档 + 3 仓库 main/tag/Release |
+
+## W. 第十轮验收清单
+
+| 项 | 期望 |
+| --- | --- |
+| 版本 | 统一 4.2.0 / 13；chm 3.5.0 / 23；cpo 1.6.0 / 11 |
+| 编译 | javac 909 / 323 / 238 |
+| 架构 | `UiFrame.TAB_HOME/SITE/TOOLS/ABOUT`；`NavBar.build/select/setBadge` |
+| 公网 | `PublicUrl` 含 4040 / endpoints / TunnelStore；`isPublic()` 过滤内网 |
+| 后端 | `BackendAdvisor` 含 `.py/.go/.java/.c/.cpp` 与 `quickAnswer()` / `guide()` |
+| 文档 | 8 份全含 v4.2.0；FAQ 第 34~39 问 |

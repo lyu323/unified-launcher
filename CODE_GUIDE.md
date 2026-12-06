@@ -47,6 +47,10 @@
 | `src/net/lyu323/unified/UsageStore.java` | 本机使用记录 | 加新埋点 |
 | `src/net/lyu323/unified/Design.java` | **v4.1.0 Aurora 唯一色板** | 改观感只改这里 |
 | `src/net/lyu323/unified/LiveState.java` | 跨进程状态桥 + 端口探测 | 加新状态源 |
+| `src/net/lyu323/unified/UiFrame.java` | **v4.2.0 页面骨架**（AppBar + 4 页 + NavBar） | 加页面 / 改导航 |
+| `src/net/lyu323/unified/NavBar.java` | 底部 4 Tab 组件 | 改导航样式 / 角标 |
+| `src/net/lyu323/unified/PublicUrl.java` | 公网地址三路聚合 | 加新地址来源 |
+| `src/net/lyu323/unified/BackendAdvisor.java` | 后端语言识别与运行方案 | 加新语言规则 |
 | `AndroidManifest.xml` | 包名、权限、版本、入口 Activity | 加权限 / 改版本 |
 
 另外三个 `package-info.java`（根包 / chm / cpo）是**包级说明书**，
@@ -335,3 +339,41 @@ Sheet.MaxScroll 父容器 WRAP → 收到 heightSpec=UNSPECIFIED
 `ApkDownloader` 按 URL 只许有一个后台 Task；所有回调通过 `emit()` 读
 `t.cb`，不许把 TextView / Sheet 直接传进线程。弹窗关闭不取消任务，
 只有用户点「取消下载」才停。分段文件损坏必须删除，否则永远续传坏数据。
+
+
+---
+
+## 13. v4.2.0 架构约定（改主界面前先读）
+
+**① 不要再往一个 `root` 里堆东西**
+
+`UiFrame` 提供 4 个页面容器：`uiFrame.page(UiFrame.TAB_HOME/SITE/TOOLS/ABOUT)`。
+新功能先想清楚它属于哪一页，再往对应容器里加。首页只放
+「公网地址 + 当前状态 + 最多 3 个主行动」，多一个都要有理由。
+切页只切 `visibility`，不 `recreate()`、不重建 View。
+
+**② 高级功能用 `foldGroup(key, title, labels, acts)`**
+
+每组独立记忆展开状态（sp key 不同），默认收起。不要再把 27 个
+`menuRow` 平铺，也不要一个大折叠包全部。
+
+**③ 公网地址只能从 `PublicUrl` 取**
+
+Cpolar 走本机 4040 API，ChmlFrp 走当前配置 + 面板缓存。
+不要在 UI 里自己拼域名，也不要把 `127.0.0.1` / 内网段当公网地址。
+ChmlFrp 配置里的域名**只是候选**，必须在文案里注明「以控制台
+login / proxy 成功为准」。刷新入口统一 `refreshPublicUrls()`。
+
+**④ 后端识别只识别，不执行**
+
+`BackendAdvisor` 只看扩展名与特征文件，输出「是什么 + 怎么办」。
+App 内置只有 MiniWeb 和 `/system/bin/sh`，**不内置任何语言运行时**，
+文档与 UI 都不许写「支持运行 Python / Java / Go」这类话。
+任意语言后端的正确答案是「它自己监听端口 → 隧道转发端口」，
+入口是 `externalServiceHub()`。
+
+**⑤ 异步任务都要能停**
+
+`deployTicker` / `statsTicker` / 站点状态弹窗的 tick 都在
+`onDestroy` 或 `OnDismissListener` 里 `removeCallbacks`。
+端口探测 / 公网地址刷新一律丢子线程，主线程不许做网络 IO。

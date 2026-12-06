@@ -1,4 +1,4 @@
-# 常见问题 · v4.1.0
+# 常见问题 · v4.2.0
 
 ## 一、令牌为什么会过期？为什么不是长期 / 永久 / 半永久？
 
@@ -603,3 +603,99 @@ header 同时写出两个版本。
 
 速度：先探 `Range`，支持且文件 > 1MB 就 **4 连接分段并发**，每段独立断点；
 不支持自动回退单连接断点。坏分段自动删除，不会永远续传坏数据。
+
+
+## 三十四、为什么换成 4 个 Tab？首屏怎么还是有点长？
+
+v4.1.0 把颜色统一了，但所有内容仍在一条长 ScrollView 里：品牌条 + 状态卡 +
+5 个行动卡 + 常用工具 + 引擎总览 + 本机环境 + 本地建站 + 27 个折叠按钮。
+v4.2.0 新增 `UiFrame.java`（顶部 AppBar + 4 个页面容器 + 内容区 weight=1）
+和 `NavBar.java`（底部 4 Tab），把内容按「一件事一页」拆开：
+
+- 首页：公网地址大卡 + 当前状态 + 3 个主行动 + 一行跳转
+- 站点：本地站点 / 文件 / 模板 / 日志 / 后端识别 / 外部服务接入 / 创意工具
+- 工具：引擎总览 + 本机环境 + 3 个独立折叠分组（诊断 / 外观 / 版本）
+- 关于：版本、源码核对、仓库、免责、引导
+
+切页只切 visibility，不重建 View，所以计时器、输入内容、折叠状态都不丢。
+顶部 AppBar 把原来的「大标题 + 3 个 chip + 品牌条 + 引导链接」4 行压成 2 行。
+底部导航选中态是薄荷色胶囊 + 顶部 2dp 指示条，未选中完全透明。
+
+## 三十五、状态卡里的公网网址从哪来？准不准？
+
+`PublicUrl.java` 三路聚合，全部只读本机，不联网上传：
+
+1. **Cpolar**：本机 `127.0.0.1:4040/api/tunnels` 的 `public_url`。
+   隧道在线才有，最准。
+2. **ChmlFrp 配置**：当前 `frpc.ini/toml` 里的 `custom_domains` /
+   `subdomain` / `remote_port`，经 `Config.endpoints()` 解析。
+3. **ChmlFrp 面板缓存**：`TunnelStore` 里上次拉取的隧道 `domain`。
+
+会过滤 `127.0.0.1 / localhost / 192.168 / 10. / 172.16~31`，不把内网地址
+当公网地址。**准不准要分情况**：Cpolar 的地址是隧道真的分配出来的；
+ChmlFrp 配置里写的域名只是「可能会分配」，请以控制台日志
+`login / proxy 成功` 为准 —— 卡片里直接写了这句，不编造在线状态。
+每 10 秒异步刷新一次，`onResume` 与手动「⟳ 刷新」也会刷。
+
+## 三十六、为什么示例站是 HTML？有后端代码怎么办？
+
+**HTML 只是「零依赖、一定跑得起来」的默认示例，不是限制。**
+
+隧道转发的是**本机端口**，不是文件。后端用任何语言写、跑在手机 /
+Termux / 局域网电脑 / 服务器上都行，只要它监听 `127.0.0.1:某个端口`，
+把同一个端口填进 ChmlFrp / Cpolar 隧道配置就能发到公网。
+**本 App 不需要、也没有能力内置 Python / JVM / Go / C 编译器。**
+
+内置只有两样：
+- `MiniWeb`：静态 HTTP 服务（HTML/CSS/JS/图片/字体）+ `/api/health`
+- `/system/bin/sh`：`/api/run` 与「代码速跑」，10 秒超时、32KB 上限、不提权
+
+不内置 Python、Node、JVM、Go、C/C++ 编译器、Docker、MySQL、Redis，
+也不联网下载二进制。所以「在 App 里直接跑 .py / .go / .java」做不到。
+
+## 三十七、别的语言后端（py / c / c++ / Java / go…）到底怎么跑？
+
+**通用三步**：
+
+1. 让后端在任意地方跑起来，监听一个本机端口（例：`127.0.0.1:8000`）
+2. 用「站点 → 🔌 外部服务接入」填 8000 → 探测 → 确认本机
+   `http://127.0.0.1:8000` 能打开
+3. 把 8000 填进隧道配置（`frpc.ini` / `cpolar.yml`）→ 启动 → 拿公网地址
+
+按语言：
+
+| 语言 | 具体做法 |
+| --- | --- |
+| Python | Termux `pkg install python`，`uvicorn main:app --host 127.0.0.1 --port 8000`；或电脑/服务器上跑。App 不能 `import`/`pip` |
+| Node / TS | Termux 或外部主机 `npm install && npm start` 监听 3000；纯前端 `.js` 可由 MiniWeb 静态托管给浏览器执行 |
+| Go | `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build` 出 ELF，放进设备 `chmod +x` 后本机跑 |
+| C / C++ | Android NDK clang 交叉编译成 `aarch64-linux-android` ELF（静态链接更省事），`chmod +x` 后监听端口 |
+| Java / Kotlin | Android 无标准 JVM，`java -jar` 跑不了；放电脑/服务器/容器跑（Spring Boot 内嵌 8080），或改写成 Android 原生代码 |
+| Rust / PHP / Ruby / C# | 需运行时或交叉编译产物；外部主机起服务，隧道转发端口 |
+| Shell | 本 App 唯一能直接执行的脚本；可做胶水调用设备上已有的可执行文件 |
+| 静态前端 | MiniWeb 直接托管；需要动态接口就让外部后端同时提供页面 |
+
+## 三十八、App 怎么「识别」后端是什么语言？
+
+「站点 → 🧠 扫描站点」调用 `BackendAdvisor.scan()`，只看文件名，
+不执行、不编译、不联网：
+
+- **扩展名**：`.py .js .ts .go .java .kt .c .cc .cpp .h .hpp .rs .php .rb
+  .cs .sh .wasm .jar .class .war .sql .db …`
+- **特征工程文件**：`requirements.txt / pyproject.toml / package.json /
+  go.mod / pom.xml / build.gradle / Cargo.toml / CMakeLists.txt / Makefile /
+  composer.json / Dockerfile / docker-compose.yml / .env`
+- 输出「识别到了什么 + 识别依据 + 这一类该怎么办」，并按语言给逐条方案
+
+**识别 ≠ 能跑**。它只是判断「这是什么工程」，不会也不能替你编译或执行。
+点「按语言看具体方案」可以看到上面那张表的详细版。
+
+## 三十九、这轮还加了什么小功能？
+
+- 🔌 **外部服务接入**：填端口 → 异步探测（TCP + HTTP）→ 生成该端口的隧道片段 → 复制 / 浏览器打开
+- 🔎 **本机端口速扫**：一次扫 15 个常用端口（80/443/3000/4040/5000/5173/
+  8000/8080/8089/8888/9000/9200/11434…），异步、每个 260ms 超时
+- 📤 **分享公网地址**：`ACTION_SEND` 文本分享，拿不到就回退复制
+- 📊 **站点实时统计**：请求数 / 流量 / 错误 / 本机地址，2 秒刷新，`onDestroy` 移除计时器
+- 🏷 **站点 Tab「新」角标**：标出本轮新功能，点进去自动清掉
+- `menuRow` 加 300ms 防连点；高级功能拆成 3 个独立折叠分组，展开状态各自记忆
