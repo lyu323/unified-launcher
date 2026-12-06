@@ -118,16 +118,11 @@ public class UnifiedActivity extends Activity {
         uiFrame = UiFrame.build(this, new UiFrame.OnTab() {
             @Override public void onTab(int index) { switchTab(index); }
         }, GlassDock.quickPlus(this,
-                new String[]{"🚀  一键部署", "🩺  访问排障", "📦  下载中心",
-                             "💻  多语言终端 / 扩展包", "🫧  液态玻璃底栏参数"},
+                new String[]{"🚀  一键部署", "🩺  访问排障", "📦  下载中心"},
                 new Runnable[]{
                     new Runnable() { @Override public void run() { deployHub(); } },
                     new Runnable() { @Override public void run() { accessDoctor(); } },
-                    new Runnable() { @Override public void run() { downloadHub(); } },
-                    new Runnable() { @Override public void run() {
-                        LangTerminal.show(UnifiedActivity.this); } },
-                    new Runnable() { @Override public void run() {
-                        GlassDock.showSettings(UnifiedActivity.this, null); } }
+                    new Runnable() { @Override public void run() { downloadHub(); } }
                 }));
         frame.addView(uiFrame.root,
                 new FrameLayout.LayoutParams(MATCH, MATCH));
@@ -294,7 +289,7 @@ public class UnifiedActivity extends Activity {
     private void switchTab(int i) {
         sp.edit().putInt("lastTab", i).apply();
         String[] subs = {
-            "一眼看清公网地址与运行状态",
+            "公网地址 · 运行状态",
             "静态站 · 脚本 · 任意语言后端接入",
             "诊断 / 外观 / 引擎 / 更多（按需展开）",
             "版本 · 源码 · 免责 · 新手引导"
@@ -308,7 +303,7 @@ public class UnifiedActivity extends Activity {
     private void buildHomePage(LinearLayout p) {
         p.removeAllViews();
         p.addView(UiFrame.pageTitle(this, "首页"), lp(0, 2));
-        p.addView(UiFrame.pageSub(this, "公网地址 · 当前状态 · 三个主行动"), lp(0, 4));
+        p.addView(UiFrame.pageSub(this, "地址 · 状态 · 操作"), lp(0, 4));
 
         // ① 公网地址大卡（需求 2）
         p.addView(publicUrlCard(), lp(0, 16));
@@ -459,26 +454,16 @@ public class UnifiedActivity extends Activity {
         }), lp(0, 14));
 
         p.addView(foldGroup(p, "toolLook", "外观与偏好", new String[]{
-            "💻  多语言终端（切换 / 运行 / 装库）",
-            "🫧  液态玻璃底栏（五件事 / 参数面板）",
             "🎨  外观与易用性（字号 / 密度 / 动效）", "🎬  启动动画（样式 · 时长 · 跳过）",
-            "🎨  强调色（4 色主题）", "✨  3D 启动特效 / 动画设置",
-            "🕘  本机使用记录", "📋  设置备份 / 恢复", "🔋  电池优化 / 权限引导",
-        "🫧  液态玻璃底栏参数（长按底栏也可打开）"
+            "🎨  强调色（4 色主题）", "🕘  本机使用记录", "📋  设置备份 / 恢复",
+            "🔋  电池优化 / 权限引导"
         }, new Runnable[]{
-            new Runnable() { @Override public void run() {
-                LangTerminal.show(UnifiedActivity.this); } },
-            new Runnable() { @Override public void run() {
-                GlassDock.showSettings(UnifiedActivity.this, null); } },
             new Runnable() { @Override public void run() { appearanceHub(); } },
             new Runnable() { @Override public void run() { splashSettings(); } },
             new Runnable() { @Override public void run() { accentSheet(); } },
-            new Runnable() { @Override public void run() { splashSettings(); } },
             new Runnable() { @Override public void run() { usageHub(); } },
             new Runnable() { @Override public void run() { backupHub(); } },
-            new Runnable() { @Override public void run() { battery(); } },
-            new Runnable() { @Override public void run() {
-                GlassDock.showSettings(UnifiedActivity.this, null); } }
+            new Runnable() { @Override public void run() { battery(); } }
         }), lp(0, 14));
 
         p.addView(foldGroup(p, "toolAbout", "版本与关于", new String[]{
@@ -603,7 +588,7 @@ public class UnifiedActivity extends Activity {
         pubBody.setLineSpacing(dp(3), 1f);
         pubBody.setPadding(0, dp(10), 0, dp(2));
         c.addView(pubBody);
-        pubHint = text(PublicUrl.note(), 10, Design.FAINT, false);
+        pubHint = text("隧道在线后自动读取；配置里的域名不等于已连接。", 10, Design.FAINT, false);
         pubHint.setLineSpacing(dp(2), 1f);
         c.addView(pubHint, lp(0, 6));
 
@@ -2235,7 +2220,7 @@ public class UnifiedActivity extends Activity {
     private View statusOverview() {
         LinearLayout c = card();
         c.addView(text("当前状态", 14, Design.TEXT, true));
-        c.addView(text("每 2 秒刷新 · 公网地址每 10 秒刷新 · 含独立控制台", 10, Design.FAINT, false), lp(0, 3));
+        c.addView(text("每 2 秒刷新", 10, Design.FAINT, false), lp(0, 3));
         ovPublic = ovRow(c, "公网地址");
         ovSite   = ovRow(c, "本地站点");
         ovTunnel = ovRow(c, "隧道进程");

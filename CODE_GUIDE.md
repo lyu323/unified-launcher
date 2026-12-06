@@ -513,30 +513,28 @@ custom, mode)` 是关键：把 `pip install flask` 这类命令按探测到的�
 
 ---
 
-## 18. v4.3.4（改终端 / 透镜前必读）
+## 18. v4.3.5 · 移除清单（改底栏前必读）
 
-**命令框里永远只放用户原文。** 任何自动改写（`resolve()`）只能在「运行」
-那一刻做，结果只用于 `exec()` 与 `↳ 实际执行` 回显，**不能写回输入框**。
-chip、历史、装包命令按钮都回填原文。改写前先 `stripWrapper()` 剥掉已有的
-`"绝对路径"` 前缀，否则会像图87 那样包两层引号让 sh 报语法错误。
+**这一节是「不要再加回来」的清单。**
 
-**自定义路径先校验 `new File(p).isFile()`。** 公共存储里用户解压的
-Python 目录（图90）是目录 + noexec，不能当解释器。给它可解释的
-`exit 127`，别让 `can't execute: Is a directory` 直接糊到用户脸上。
+已删除，别再引用：
 
-**JS 为什么能真内置？** 因为用的是 Android **系统 WebView** 自带的 JS
-引擎，不是我们塞进去的二进制。`evaluateJavascript` 捕获 `console.log`
-与返回值，8 秒超时兜底，用完 `removeView` + `destroy()`。它是纯
-ECMAScript，**不是 Node**，不要承诺 npm / fs / require。
+- `LangTerminal.java`（5 份）与所有 `LangTerminal.show(...)` 入口
+- 水滴透镜类、抓屏放大、长按计时器、拖拽吸附、过冲弹簧、RGB 色散
+- 参数面板方法与整套偏好读写
 
-**`.py` 为什么交给外部 App？** App 不能执行公共存储的 ELF（noexec），
-也不能执行私有目录的 ELF（W^X）。`ACTION_SEND` 传**文本**而不是
-`file://` Uri，避开 `FileUriExposedException`，让 QPython / Termux 接手。
+现在 `GlassDock.java` 只有 271 行，对外只暴露 4 个方法：
 
-**透镜的 `PixelCopy`**：抓 window 像素时把 `capturing=true`，`onDraw`
-遇到它直接 return，避免把自己抓进去造成自反馈。回调后再 `postInvalidate`。
-`clipPath(水滴)` 在硬件加速下部分机型失效，所以 LensView 必须
-`setLayerType(LAYER_TYPE_SOFTWARE, null)`。API < 26 或抓图失败要能降级
-到字形近似，不能黑屏。
+| 方法 | 用途 |
+| --- | --- |
+| `wrap(c, inner, items, acts, onPlus, onSwitch)` | 把 tab 栏包成悬浮胶囊 |
+| `selectedPill(c)` | 选中项的浅灰小胶囊 |
+| `quickPlus(c, names, actions)` | 中间＋的快捷菜单 |
+| `mint()` / `faint()` | 取色 |
 
-三份模板各生成 5 份 Java，改逻辑要同步 5 份。
+关键约束：`DockFrame` **不 setClickable、不覆写任何触摸方法**，
+DOWN/MOVE/UP 全部交给 tab 子 View。一旦在这里加拦截或计时器，
+「按住冒出东西盖住内容」的问题就会回来。
+
+三份模板各生成 5 份 Java（只换 package），改逻辑要同步 5 份。
+

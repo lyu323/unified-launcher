@@ -325,3 +325,15 @@
 | 真玻璃 | `PixelCopy.request` / `clipPath(drop)` / `ColorMatrix` / `LAYER_TYPE_SOFTWARE` |
 | 如实 | 「不能内置」「noexec」「不是 Node」「不伪造」 |
 | 版本 | 4.3.4/18；3.6.4/28；1.7.4/16 |
+
+
+## v4.3.5 核对
+
+| 项 | 期望 |
+| --- | --- |
+| 终端 | 无 `LangTerminal.java`、无 `LangTerminal.show(` |
+| 透镜 | 无 `LensView` / `PixelCopy` / `showSettings` / `longPress` / `springTo` |
+| 底栏 | `DockFrame` 不 setClickable、不覆写触摸；只 wrap / selectedPill / quickPlus |
+| 简洁 | 首页副标题「公网地址 · 运行状态」、工具页 6 项、＋菜单 3 项 |
+| 版本 | 4.3.5/19；3.6.5/29；1.7.5/17 |
+| 瘦身 | GlassDock 271 行；classes 975/347/262 |
