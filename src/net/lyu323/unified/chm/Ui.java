@@ -44,6 +44,9 @@ public final class Ui {
 
     private Ui() {}
 
+    /** v4.1.0：Aurora 主强调色（与统一壳 Design.ACCENT 同值）。 */
+    public static int ACCENT() { return 0xFF5EE6C4; }
+
     /** 兼容旧调用。 */
     public static void apply(boolean dark) { apply(dark ? 1 : 0); }
 
@@ -90,6 +93,68 @@ public final class Ui {
         GradientDrawable g = round(fill, radiusDp, c);
         g.setStroke(GLASS ? Math.max(w, dp(c, 1)) : w, stroke);
         return g;
+    }
+
+
+    /* ==================== v4.0.8 UI 优化（三个仓库同步） ==================== */
+
+    /**
+     * hero 渐变卡：把「本轮新东西」提到设置页第一眼。
+     * 用主题色 HEADER_START / HEADER_END，浅色与深色主题都清晰。
+     */
+    public static LinearLayout heroCard(Context c, String title, String sub) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{HEADER_START, HEADER_END});
+        g.setCornerRadius(dp(c, 24));
+        l.setBackground(g);
+        l.setPadding(dp(c, 16), dp(c, 15), dp(c, 16), dp(c, 15));
+
+        TextView t = new TextView(c);
+        t.setText(title);
+        t.setTextSize(16);
+        t.setTextColor(TEXT);
+        t.setTypeface(null, Typeface.BOLD);
+        l.addView(t);
+
+        TextView s = new TextView(c);
+        s.setText(sub);
+        s.setTextSize(12);
+        s.setTextColor(MUTED);
+        s.setPadding(0, dp(c, 5), 0, 0);
+        l.addView(s);
+        return l;
+    }
+
+    /** 圆角徽章：版本号 / 状态标签，替代一行灰字。 */
+    public static TextView chip(Context c, String s) {
+        TextView t = new TextView(c);
+        t.setText(s);
+        t.setTextSize(11);
+        t.setTextColor(DARK ? 0xFFCFE8FF : BLUE_DARK);
+        t.setBackground(roundStroke(DARK ? 0xFF16324D : BLUE_LIGHT, LINE, 1, 9, c));
+        t.setPadding(dp(c, 9), dp(c, 4), dp(c, 9), dp(c, 4));
+        return t;
+    }
+
+    /** 带左侧色条的分区标题，层级比原来的 section() 更清楚。 */
+    public static TextView sectionBar(Context c, String s) {
+        TextView t = new TextView(c);
+        t.setText("▎ " + s);
+        t.setTextSize(15);
+        t.setTextColor(ACCENT());
+        t.setTypeface(null, Typeface.BOLD);
+        t.setLetterSpacing(0.03f);
+        return t;
+    }
+
+    /** 弹窗内容区最大高度：屏高 58%，夹在 180~430dp（对齐统一壳 v4.0.7 的修法）。 */
+    public static int bodyHeight(Context c) {
+        int h = (int) (c.getResources().getDisplayMetrics().heightPixels * 0.58f);
+        int lo = dp(c, 180), hi = dp(c, 430);
+        return h < lo ? lo : (h > hi ? hi : h);
     }
 
     /** 卡片：玻璃主题用半透明填充 + 高光描边 + 阴影，模拟液态玻璃折射。 */

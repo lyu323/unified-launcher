@@ -351,3 +351,16 @@
 | 去双层 | `bottomBar` 不再 `setBackground(Ui.roundStroke` / `setBackground(line)` |
 | 删冗余 | cpo 无 `v1.3.0 新增`；chm 无 `v3.3.0` 硬编码 |
 | 版本 | 4.3.6/20；3.6.6/30；1.7.6/18 |
+
+
+## v4.3.7 核对
+
+| 项 | 期望 |
+| --- | --- |
+| 下载通知 | 5 份 `DownloadNotify.java`；含 `ACT_PAUSE/RESUME/CANCEL`、`setProgress`、`Notification.Action` |
+| 快照 | 4 份 `ApkDownloader` 含 `snapshot(String url)` |
+| 接入 | 5 处 `DownloadNotify.start(`；4 份 Manifest 有 `DownloadNotify$Receiver` |
+| Ui 统一 | 4 份 `Ui.java` 除 package 外逐字一致 |
+| 头部 | 4 份含 `0xE62A3C52`、`t.setTextSize(16)`、`t.setSingleLine(true)`；无 `HEADER_START` 背景 |
+| 文档 | 5 份 `AppDocs.java`；about/aboutDialog ≤ 20 行；无「使用流程/历史更新/v1.3.0 新增」 |
+| 版本 | 4.3.7/21；3.6.7/31；1.7.7/19 |

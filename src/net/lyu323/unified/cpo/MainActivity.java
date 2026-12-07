@@ -164,6 +164,7 @@ public class MainActivity extends Activity {
         pages = cf.scrolls;              // switchPage 沿用原逻辑，内容不重建
         cf.appBarSlot.addView(header());
         for (int i = 0; i < 4; i++) buildPage(i, cf.pages[i]);
+        cf.pages[3].addView(AppDocs.entry(this), 0);   // v4.3.7 文档详情入口
 
         // 启动/停止放进玻璃操作条（不再贴底硬条）
         cf.actionSlot.addView(bottomBar(), new LinearLayout.LayoutParams(
@@ -190,105 +191,99 @@ public class MainActivity extends Activity {
     }
 
     private View header() {
+        // v4.3.7：紧凑 Aurora 头部。固定深色玻璃，不再随 21 套主题染成玫红 /
+        // 蓝紫（图94）；标题 16sp 单行（原来 22sp 且被挤成两行），副标题与
+        // 运行时长合并一行，整体高度从 ~104dp 降到约 60dp。
+        // 「联系作者 / QQ」入口移到原来的 authorDialog()，头部不再单独占一行。
         LinearLayout hd = new LinearLayout(this);
         hd.setOrientation(LinearLayout.HORIZONTAL);
-        hd.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Ui.HEADER_START, Ui.HEADER_END}));
-        int p = Ui.dp(this, 16);
-        // v4.0.3：Android 15+ 强制 edge-to-edge，原来 14dp 顶部 padding 让标题贴在状态栏上。
-        // 加状态栏高度，渐变仍延伸到状态栏，文字落在安全区。
-        int sb = 0;
-        try {
-            int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
-            if (id > 0) sb = getResources().getDimensionPixelSize(id);
-        } catch (Throwable ignored) {}
-        hd.setPadding(p, sb + Ui.dp(this, 14), p, Ui.dp(this, 14));
-        hd.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0xE62A3C52, 0xE6162436});
+        g.setCornerRadius(Ui.dp(this, 18));
+        g.setStroke(1, 0x665EE6C4);
+        hd.setBackground(g);
+        int p = Ui.dp(this, 12);
+        hd.setPadding(p, Ui.dp(this, 9), p, Ui.dp(this, 9));
+        hd.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         LinearLayout titleRow = new LinearLayout(this);
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        titleRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView t = new TextView(this);
-        t.setText("Cpolar 启动器");
-        // v4.0.3：对齐 chm 的写法。原来 22sp 且未限制单行，右侧还有「联系作者」胶囊
-        // 与状态 chip，窄屏上被挤成「Cpolar 启动 / 器」两行（图 4）。
-        t.setTextSize(19);
+        t.setText("Cpolar 控制台");
+        t.setTextSize(16);
         t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextColor(0xFFFFFFFF);
+        t.setTextColor(0xFFEAF2FF);
         titleRow.addView(t, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView author = new TextView(this);
-        author.setText("✉ 联系作者");
-        author.setTextSize(10);
-        author.setTypeface(Typeface.DEFAULT_BOLD);
-        author.setTextColor(0xFFFFFFFF);
-        author.setBackground(Ui.round(0x33FFFFFF, 14, this));
-        int ap = Ui.dp(this, 9);
-        author.setPadding(ap, Ui.dp(this, 5), ap, Ui.dp(this, 5));
-        author.setOnClickListener(new View.OnClickListener() {
+        TextView ver = new TextView(this);
+        ver.setText("v" + EngineInfo.VERSION + " / 统一 v" + net.lyu323.unified.BuildInfo.VERSION);
+        ver.setTextSize(9.5f);
+        ver.setTypeface(Typeface.DEFAULT_BOLD);
+        ver.setTextColor(0xFF5EE6C4);
+        ver.setBackground(Ui.round(0x225EE6C4, 12, this));
+        int vp = Ui.dp(this, 8);
+        ver.setPadding(vp, Ui.dp(this, 3), vp, Ui.dp(this, 3));
+        ver.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { authorDialog(); }
         });
-        titleRow.addView(author);
+        titleRow.addView(ver);
         texts.addView(titleRow);
 
+        // 一行副标题 + 运行时长，取代原来「副标题 / QQ / uptime」三行
+        LinearLayout subRow = new LinearLayout(this);
+        subRow.setOrientation(LinearLayout.HORIZONTAL);
+        subRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView s = new TextView(this);
-        // v4.1.0：同时显示「控制台自身版本」与「统一壳版本」
-        s.setText("Cpolar 控制台 v" + EngineInfo.VERSION
-                + " · 统一 v" + net.lyu323.unified.BuildInfo.VERSION
-                + " · 免 Root · 官方客户端");
-        s.setTextSize(11);
-        s.setTextColor(0xFFD6E4FF);
+        s.setText("本地启动 cpolar 官方客户端 · 免 Root");
+        s.setTextSize(10);
+        s.setTextColor(0xFF94AAC4);
         s.setSingleLine(true);
-        s.setPadding(0, Ui.dp(this, 3), 0, 0);
-        texts.addView(s);
-        TextView qq = new TextView(this);
-        qq.setText("🔗 点击加作者 QQ 好友 · 多隧道 / 玻璃弹窗 / 隐藏后台");
-        qq.setTextSize(10);
-        qq.setTextColor(0xFFBBDEFB);
-        qq.setPaintFlags(qq.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
-        qq.setSingleLine(true);
-        qq.setEllipsize(TextUtils.TruncateAt.END);
-        qq.setPadding(0, Ui.dp(this, 2), 0, 0);
-        qq.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openQq(); }
-        });
-        texts.addView(qq);
+        s.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        subRow.addView(s, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         tvUptime = new TextView(this);
         tvUptime.setText("未运行");
-        tvUptime.setTextSize(11);
-        tvUptime.setTextColor(0xFFBBDEFB);
-        tvUptime.setPadding(0, Ui.dp(this, 2), 0, 0);
-        texts.addView(tvUptime);
+        tvUptime.setTextSize(9.5f);
+        tvUptime.setTextColor(0xFF5EE6C4);
+        tvUptime.setSingleLine(true);
+        subRow.addView(tvUptime);
+        texts.addView(subRow);
         hd.addView(texts, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         btnTheme = new Button(this);
         btnTheme.setText("◐");
-        btnTheme.setTextSize(18);
+        btnTheme.setTextSize(15);
         btnTheme.setAllCaps(false);
-        btnTheme.setBackground(Ui.round(0x33FFFFFF, 20, this));
+        btnTheme.setBackground(Ui.round(0x33FFFFFF, 18, this));
         btnTheme.setTextColor(0xFFFFFFFF);
         btnTheme.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { themeDialog(); }
         });
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
-                Ui.dp(this, 38), Ui.dp(this, 38));
+                Ui.dp(this, 32), Ui.dp(this, 32));
         tp.setMargins(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
         hd.addView(btnTheme, tp);
 
         btnPill = new Button(this);
         btnPill.setText("○ 未运行");
-        btnPill.setTextSize(11);
-        btnPill.setAllCaps(false);
+        btnPill.setTextSize(10.5f);
+        if (btnPill instanceof Button)
+            ((Button) btnPill).setAllCaps(false);
         btnPill.setTextColor(0xFFFFFFFF);
-        btnPill.setBackground(Ui.round(0x33FFFFFF, 16, this));
-        btnPill.setOnClickListener(new View.OnClickListener() {
+        btnPill.setBackground(Ui.round(0x225EE6C4, 14, this));
+        int pp = Ui.dp(this, 8);
+        btnPill.setPadding(pp, Ui.dp(this, 5), pp, Ui.dp(this, 5));
+                btnPill.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { switchPage(2); }
         });
+
         hd.addView(btnPill);
         return hd;
     }
@@ -1557,7 +1552,7 @@ public class MainActivity extends Activity {
             pb.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFF26BFA0));
             pb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFD9E3EE));
         } catch (Throwable ignored) {}
-        st.setText("准备下载…");
+        st.setText("准备下载… · 通知栏同步显示进度 / 网速，可暂停 / 继续 / 取消");
         final long[] done = {0L}, total = {-1L}, spd = {0L}, eta = {-1L};
         final java.io.File[] apk = {null};
         final Runnable refresh = new Runnable() {
@@ -1571,7 +1566,7 @@ public class MainActivity extends Activity {
                 st.setText(a + "\n" + b);
             }
         };
-        ApkDownloader.start(this, info.apkUrl, new ApkDownloader.Callback() {
+        DownloadNotify.start(this, info.apkUrl, "Cpolar 控制台 更新包", new ApkDownloader.Callback() {
             @Override public void progress(long d, long t) { done[0] = d; total[0] = t; refresh.run(); }
             @Override public void stats(long s, long e) { spd[0] = s; eta[0] = e; refresh.run(); }
             @Override public void state(String s) { st.setText(s); }
@@ -1738,69 +1733,15 @@ public class MainActivity extends Activity {
     }
 
     private void aboutDialog() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int pad = Ui.dp(this, 4);
-        box.setPadding(pad, pad, pad, pad);
-        box.addView(Ui.osTitle(this, "使用帮助", "v1.3.0"), Ui.gap(this, 8));
-        box.addView(Ui.osTip(this,
-                "本启动器按 cpolar 官方文档实现：authtoken 认证、cpolar.yml 多隧道、"
-                + "start-all 一次启动、本机 4040 检查接口获取公网地址。", 2), Ui.gap(this, 10));
-        box.addView(Ui.section(this, "使用流程"));
-        box.addView(Ui.osRow(this, "① 复制 authtoken", "官方面板 → 验证 → 复制令牌", "", true), Ui.match());
-        box.addView(Ui.osRow(this, "② 添加隧道", "名称 / 协议 / 本地端口 / 地区，可加多条", "", true), Ui.match());
-        box.addView(Ui.osRow(this, "③ 生成配置并启动", "自动写 cpolar.yml，start-all 一次跑全部", "", true), Ui.match());
-        box.addView(Ui.osRow(this, "④ 复制公网地址", "控制台自动显示，可打开 / 复制 / 分享", "", false), Ui.match());
-        box.addView(Ui.osTip(this,
-                "· 客户端来自 GitHub 仓库 cmilove92/cpolar 内附的官方 ARM 二进制（闭源，2022）\n"
-                + "· Android 10+ 从 nativeLibraryDir 执行 libcpolar.so，不放 filesDir\n"
-                + "· 环境变量指向系统 CA 目录 /system/etc/security/cacerts 以适配 Android TLS\n"
-                + "· 免费版随机域名约 24 小时变化；固定域名需在官方面板配置\n"
-                + "· 21 套主题、动态玻璃弹窗、通知栏、隐藏后台沿用历史启动器", 0), Ui.gap(this, 10));
-        addProjectRows(box);
-        box.addView(Ui.section(this, "更新记录"));
-        box.addView(Ui.osTip(this,
-                "· 更新弹窗新增「⬇ 本地下载」：直接在 App 内从 GitHub Release 拉取 APK，不跳浏览器；"
-                + "下载完调起系统安装界面，是否安装由你确认，不静默安装\n"
-                + "· 启动后自动检查更新：有新版本才弹窗，没有完全静默；不是强制更新，同一版本只提醒一次，"
-                + "设置里可关闭\n"
-                + "· 更新说明不再显示原始 Markdown：自动整理成好读的文字；可点「查看更新日志」"
-                + "到 GitHub 仓库 CHANGELOG.md 看每一版更新了什么\n"
-                + "· 新增 3D 动态特效启动界面（旋转线框多面体 / 光环 / 粒子 / 扫描光 / 呼吸进度条），"
-                + "设置里可关闭，关闭后启动更快更省电\n"
-                + "· 免责声明与域名清单如实补充自动检查、资产 CDN 与本地下载（需你确认安装）", 0),
-                Ui.gap(this, 10));
-
-        box.addView(Ui.osTip(this,
-                "· 修复「装了 QQ 却跳浏览器」：补齐包可见性声明，改用 QQ 官方落地页的 Android 通道"
-                + " mqqopensdkapi://bizAgent/qm/qr 直达加好友页，内置官方落地页零联网\n"
-                + "· 不再自动复制链接：只有点「复制链接」才写剪贴板，3 秒内不重复写\n"
-                + "· 联系作者弹窗新增本机检测、可选作者 QQ 号、独立「用浏览器打开」按钮\n"
-                + "· 统一改用 net.lyu323.cpolar 包名，与开源仓库归属一致\n"
-                + "· 检查更新加 10 分钟缓存、强制刷新、复制 APK 下载直链、上次检查时间\n"
-                + "· 关于页 MIT 许可内联弹窗、长按版本号复制构建信息", 0), Ui.gap(this, 10));
-
-        box.addView(Ui.osTip(this,
-                "· 新增「检查更新」：连接本项目 GitHub Releases，手动点击才联网，只读取版本信息\n"
-                + "· 设置页「版本更新」卡片：检查更新 / 项目地址 / Star / 更新日志\n"
-                + "· 关于页新增项目与更新行，含另一个项目仓库入口\n"
-                + "· 免责声明与域名清单如实补充 GitHub 更新检查（不点不联网）", 0), Ui.gap(this, 10));
-        TextView v = new TextView(this);
-        v.setText("\n版本 1.3.0 · 包名 net.lyu323.cpolar\n"
-                + "内含 cpolar 官方闭源客户端，版权归官方所有");
-        v.setTextSize(10);
-        v.setTextColor(Ui.MUTED);
-        box.addView(v);
-        bindVersionLongClick(v);
-        TextView verTip = new TextView(this);
-        verTip.setText("长按版本号可复制构建信息（版本 / 包名 / 仓库）");
-        verTip.setTextSize(10);
-        verTip.setTextColor(Ui.MUTED);
-        box.addView(verTip);
+        // v4.3.7：使用流程 / 实现要点 / 三段 v1.3.0 更新记录等全部收进
+        // AppDocs 文档详情页；这里保留原来的「免责声明 / 域名清单」快捷按钮。
         new GlassDialog.Builder(this)
-                .setTitle("使用帮助 / 关于")
-                .setView(box)
-                .setPositiveButton("知道了", null)
+                .setTitle("关于与文档")
+                .setMessage("全部使用说明、功能一览、更新记录、版本与源码、免责与常见问题"
+                        + "已整理到「📖 文档详情」。设置页第一行可直接打开。")
+                .setPositiveButton("📖 打开文档详情", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) { AppDocs.show(MainActivity.this); }
+                })
                 .setNeutralButton("免责声明", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) { fullDisclaimer(); }
                 })

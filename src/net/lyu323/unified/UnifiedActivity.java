@@ -541,6 +541,8 @@ public class UnifiedActivity extends Activity {
 
         p.addView(UiFrame.groupTitle(this, "使用与边界"), lp(0, 18));
         LinearLayout c3 = card();
+        // v4.3.7：全部说明收进文档详情页，关于页给一个总入口
+        c3.addView(AppDocs.entry(this));
         c3.addView(menuRow("❓  新手引导（5 步）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { onboarding(0); }
         }));
@@ -3336,7 +3338,7 @@ public class UnifiedActivity extends Activity {
      *    真正确保「拉起系统安装界面」，失败给「重新安装」与「复制路径」兜底
      */
     private void localDownload(final String url) {
-        final Sheet s = sheet("本地下载", "关掉弹窗也会继续下载，回来接着看进度");
+        final Sheet s = sheet("本地下载", "进度同步在通知栏：百分比 · 实时网速 · 剩余时间，可暂停 / 继续 / 取消");
         final TextView stat = text("准备下载…", 13, Design.TEXT, true);
         s.box.addView(stat, lp(0, 2));
 
@@ -3424,20 +3426,29 @@ public class UnifiedActivity extends Activity {
                 else toast("还没有下载完成的文件");
             }
         });
-        s.addStickyButton("⏸ 取消下载（保留进度）", 2, new View.OnClickListener() {
+        s.addStickyButton("⏸ 暂停（保留进度）", 2, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                net.lyu323.unified.chm.ApkDownloader.cancel(url);
+                // v4.3.7：通知栏同步变成「已暂停」，后台不中断
+                DownloadNotify.pause(UnifiedActivity.this, url, "统一隧道 更新包");
                 stat.setText("已暂停 · 进度已保留");
-                toast("已暂停，回来点同一条从断点续传");
+                toast("已暂停，通知栏或回来点「继续」从断点续传");
                 UsageStore.add(UnifiedActivity.this, "下载", "手动暂停");
             }
         });
-        s.addButton("关闭（后台继续）", 1, null);
+        s.addStickyButton("▶ 继续下载", 1, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                DownloadNotify.resume(UnifiedActivity.this, url, "统一隧道 更新包");
+                stat.setText("↻ 从断点继续…");
+                toast("已从断点继续，进度同步显示在通知栏");
+            }
+        });
+        s.addButton("关闭（通知栏继续显示进度）", 1, null);
         s.show();
 
         // 关键：start() 幂等 —— 已有任务只换观察者并回放进度，不会重新开一条线程
         boolean wasActive = net.lyu323.unified.chm.ApkDownloader.isActive(url);
-        net.lyu323.unified.chm.ApkDownloader.start(this, url, cb);
+        // v4.3.7：统一下载控制器 —— 弹窗只是观察者，通知栏 + 后台线程不依赖 Activity
+        DownloadNotify.start(this, url, "统一隧道 更新包", cb);
         if (wasActive) stat.setText("↻ 已恢复上次下载进度（没有重新下载）");
     }
 

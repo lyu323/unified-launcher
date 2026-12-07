@@ -51,6 +51,7 @@ public final class VersionHistory {
         "统一隧道 v4.3.4|2026-12-06|修终端真 bug：resolve 幂等化（图87 的嵌套引号语法错误）、运行时路径校验（图90 的目录/Is a directory）、输出区放大到 260dp；新增 JavaScript 第 11 种语言（系统 WebView 引擎真内置真跑，非 Node）；⬇ 下载并运行（App 真下载/解压/写脚本，.sh 与 .js 本 App 真跑，.py 等交给 QPython/Termux）；🔎 扫描本机（公共存储已解压运行时）；液态玻璃透镜升级为 PixelCopy 真抓底层像素做局部放大 + RGB 色散 + 内边缘暗角；如实说明全部语言无法内置（noexec/W^X）。5 个 APK 统一|unified-v4.3.4",
         "统一隧道 v4.3.5|2026-12-07|做减法：整体删除多语言终端（5 份实现 + 全部入口），移除长按/拖拽冒出的水滴透镜、抓屏放大、参数面板与偏好读写；底栏只剩点击切页 + ＋快捷菜单，GlassDock 951→271 行；首页与工具页文案精简、去掉重复入口；三仓库 5 个 APK 统一|unified-v4.3.5",
         "统一隧道 v4.3.6|2026-12-07|统一壳「版本与关于」整组移到「关于」Tab、工具页诊断 15→9 项去重；四个控制台（内嵌 chm/cpo + 独立 chm/cpo）UI 架构推倒重来，新增 ConsoleFrame 与统一 UiFrame 同构（AppBar 槽 / 4 页切 visibility / 玻璃操作条 / GlassDock 悬浮胶囊），Aurora 2 色板与分组标题对齐统一；删除 cpo 重复更新说明分组、chm 硬编码版本号；5 个 APK 统一|unified-v4.3.6",
+        "统一隧道 v4.3.7|2026-12-07|新增 DownloadNotify 通知栏下载控制器（百分比 / 已下大小 / 总大小 / 实时网速 / 预计剩余 + 暂停 / 继续 / 取消三个通知按钮，后台与关弹窗都不断）；4 份 Ui.java 统一成同一模板，cpo 组件与 chm 逐字一致；4 个控制台头部重做为紧凑 Aurora 深色玻璃（固定深色不再随主题染成玫红、16sp 单行标题、高度 104→60dp）；新增 AppDocs 文档详情页（8 段带目录），about/aboutDialog 里 ~250 行散乱说明全部收敛，设置页与关于页各留一个入口；5 个 APK 统一|unified-v4.3.7",
     };
 
     public static String text() {

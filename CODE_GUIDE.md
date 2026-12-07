@@ -573,3 +573,36 @@ setContentView(cf.root);
    `card() / section() / row() / pageTitle() / pageSub() / tip()`。
 
 旧页面继续走 `Ui.*`：`section()` 与 `card()` 已对齐 Aurora，21 套主题机制保留。
+
+
+---
+
+## 20. v4.3.7 · 下载通知与文档详情（改之前必读）
+
+### DownloadNotify（5 份）
+
+```
+Activity 下载弹窗 ──attach(mirror)──┐
+                                    ├─→ DownloadNotify.INTERNAL ─→ 通知栏
+通知按钮 Receiver ──resume──────────┘        └─→ mirror（弹窗，可空）
+                                             └─→ ApkDownloader.start()
+```
+
+- `INTERNAL` 是**唯一观察者**，弹窗只是 `mirror`。关弹窗 `detach` 后下载与通知继续。
+- 通知三个 action 走 `PendingIntent.getBroadcast` → `DownloadNotify$Receiver`
+  （Manifest 里 `exported=false` 注册，action 前缀 `包名.DLN.`）。
+- `ApkDownloader.snapshot(url)` 不打断任务读 `{done,total,speed,eta}`。
+- 注意：在匿名 `Callback` 内部调本类静态方法必须写全限定
+  `DownloadNotify.progress(...)`，否则会被解析成接口的 `progress(long,long)`。
+
+### AppDocs（5 份）
+
+`AppDocs.show(c)` 是唯一文档详情页，`AppDocs.entry(c)` 是设置页第一行的入口行。
+`about()` / `aboutDialog()` 只保留「打开文档详情 / 免责声明 / 域名清单」三个按钮。
+
+**别再把长说明塞回设置页**：要加文档就改 `AppDocs.sections()`，一次改 5 份模板。
+
+### 4 份 Ui.java
+
+已从 chm 独立版生成 4 份（只换 package）。改组件请改模板思路：**4 份同步改**，
+否则 cpo 又会和 chm 长得不一样。

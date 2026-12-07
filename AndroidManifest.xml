@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="net.lyu323.unified"
-    android:versionCode="20"
-    android:versionName="4.3.6">
+    android:versionCode="21"
+    android:versionName="4.3.7">
 
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35" />
 
@@ -106,5 +106,28 @@
                 <action android:name="net.lyu323.unified.cpo.RESTART" />
             </intent-filter>
         </receiver>
+
+    <!-- v4.3.7：通知栏下载 暂停 / 继续 / 取消 -->
+    <receiver android:name="net.lyu323.unified.DownloadNotify$Receiver" android:exported="false">
+        <intent-filter>
+            <action android:name="net.lyu323.unified.DLN.PAUSE" />
+            <action android:name="net.lyu323.unified.DLN.RESUME" />
+            <action android:name="net.lyu323.unified.DLN.CANCEL" />
+        </intent-filter>
+    </receiver>
+    <receiver android:name="net.lyu323.unified.chm.DownloadNotify$Receiver" android:exported="false">
+        <intent-filter>
+            <action android:name="net.lyu323.unified.chm.DLN.PAUSE" />
+            <action android:name="net.lyu323.unified.chm.DLN.RESUME" />
+            <action android:name="net.lyu323.unified.chm.DLN.CANCEL" />
+        </intent-filter>
+    </receiver>
+    <receiver android:name="net.lyu323.unified.cpo.DownloadNotify$Receiver" android:exported="false">
+        <intent-filter>
+            <action android:name="net.lyu323.unified.cpo.DLN.PAUSE" />
+            <action android:name="net.lyu323.unified.cpo.DLN.RESUME" />
+            <action android:name="net.lyu323.unified.cpo.DLN.CANCEL" />
+        </intent-filter>
+    </receiver>
     </application>
 </manifest>
