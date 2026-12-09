@@ -235,6 +235,8 @@ public class CpolarService extends Service {
             return START_NOT_STICKY;
         }
         if (ACTION_STOP.equals(a)) {
+            // v6.5 stop-fg guard：满足前台契约，避免误用 startForegroundService 崩溃
+            try { startForeground(1, minimalNotification()); } catch (Throwable ignored) {}
             epoch++;
             userStopped = true;
             wantTunnel = false;

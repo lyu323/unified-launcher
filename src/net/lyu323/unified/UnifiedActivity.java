@@ -182,6 +182,18 @@ public class UnifiedActivity extends Activity
 
     @Override public void onLogTools()     { ui.showMenu(2, -1); }
 
+    /** v6.5：设置页 / 用户中心分组入口 → 直接打开对应历史功能。 */
+    @Override public void onFeature(int id) {
+        if (id == -1) { bizShield(); return; }
+        if (id == 43 && data.account.status.length() > 0) {
+            ui.showInfo("登录与刷新状态", data.account.status, new Runnable() {
+                public void run() { copy("状态详情", data.account.status); toast("已复制"); }
+            });
+            return;
+        }
+        featureById(id, -1);
+    }
+
     @Override public void onCopyLog() {
         StringBuilder s = new StringBuilder();
         for (RefUI.LogItem it : data.logs)
@@ -362,7 +374,9 @@ public class UnifiedActivity extends Activity
         ac.loggedIn = BizApi.loggedIn(this0());
         ac.name = BizApi.field(this0(), "uname");
         if (ac.name.length() == 0) ac.name = ac.loggedIn ? "已登录" : "未登录";
-        ac.group = BizApi.loginStatus(this0()).replace('\n', ' ');
+        // v6.5：用户组只放官方字段；整段登录/刷新状态改存 ac.status（单行省略显示）
+        ac.group = BizApi.field(this0(), "ugroup");
+        ac.status = BizApi.loginStatus(this0()).replace('\n', ' ').trim();
         ac.uid = BizApi.field(this0(), "uid");
         ac.points = BizApi.field(this0(), "upoints");
         ac.tunnel = BizApi.field(this0(), "utunnel");
@@ -391,13 +405,14 @@ public class UnifiedActivity extends Activity
             ui.showMenu(0, -1); return false;
         }
         Intent s;
+        final boolean stopping = t.running;
         String eng = t.engine;
         if ("cpo".equals(eng)) {
             s = new Intent(this0(), net.lyu323.unified.cpo.CpolarService.class);
-            s.setAction(t.running ? net.lyu323.unified.cpo.CpolarService.ACTION_STOP
-                                  : net.lyu323.unified.cpo.CpolarService.ACTION_START);
+            s.setAction(stopping ? net.lyu323.unified.cpo.CpolarService.ACTION_STOP
+                                 : net.lyu323.unified.cpo.CpolarService.ACTION_START);
         } else {
-            if (t.running) {
+            if (stopping) {
                 s = new Intent(this0(), net.lyu323.unified.chm.FrpService.class)
                         .setAction(net.lyu323.unified.chm.FrpService.ACTION_STOP);
             } else {
@@ -409,10 +424,18 @@ public class UnifiedActivity extends Activity
                         .putExtra(net.lyu323.unified.chm.FrpService.EXTRA_PID, t.id);
             }
         }
+        // v6.5 闪退修复：STOP 绝不能用 startForegroundService()。
+        // Service 的 STOP 分支不会调 startForeground()，Android 8+ 会在 5 秒后
+        // 抛 ForegroundServiceDidNotStartException 杀掉进程。
         try {
-            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(s);
+            if (stopping) startService(s);
+            else if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(s);
             else startService(s);
-        } catch (Throwable e) { toast("操作失败：" + e.getMessage()); }
+        } catch (Throwable e) {
+            toast("操作失败：" + e.getMessage());
+            return false;   // 失败不翻转 UI 状态
+        }
+    
         return true;
     }
 
