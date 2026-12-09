@@ -8,13 +8,13 @@ package net.lyu323.unified;
  * 常量类里，App 内下载中心、三个仓库的 README、Release 说明都引用同一份事实，
  * 不会出现某个链接还指向旧 tag 的情况。
  *
- * 五个产物（这一轮 v4.3.7 同步发的）：
+ * 五个产物（这一轮 v5.1.0 同步发的）：
  * <pre>
- *   统一隧道启动器   v4.3.7        主包（arm64）        ← 本 App
- *   统一隧道启动器   v4.3.7        -allabi 兼容包
- *   ChmlFrp 启动器   v3.6.7        arm64 版             ← 两个版本
- *   ChmlFrp 启动器   v3.6.7        allarch 全架构版
- *   Cpolar 启动器    v1.7.7        单包                 ← 一个仓库
+ *   统一隧道启动器   v5.1.0        主包（arm64）        ← 本 App
+ *   统一隧道启动器   v5.1.0        -allabi 兼容包
+ *   ChmlFrp 启动器   v3.7.0        arm64 版             ← 两个版本
+ *   ChmlFrp 启动器   v3.7.0        allarch 全架构版
+ *   Cpolar 启动器    v1.8.0        单包                 ← 一个仓库
  * </pre>
  *
  * 三个仓库互相在 README / Release / App 内下载页里交叉链接，
@@ -24,20 +24,20 @@ public final class ReleaseLinks {
 
     private ReleaseLinks() {}
 
-    public static final String UNI_TAG = "v4.3.7";
-    public static final String CHM_TAG = "v3.6.7";
-    public static final String CPO_TAG = "v1.7.7";
+    public static final String UNI_TAG = "v5.1.0";
+    public static final String CHM_TAG = "v3.7.0";
+    public static final String CPO_TAG = "v1.8.0";
 
     public static final String UNI_REPO = "https://github.com/lyu323/unified-launcher";
     public static final String CHM_REPO = "https://github.com/lyu323/chmlfrp-launcher";
     public static final String CPO_REPO = "https://github.com/lyu323/cpolar-launcher";
     public static final String ARCHIVE = UNI_REPO + "/releases/tag/archive";
 
-    public static final String UNI_APK = "UnifiedLauncher-v4.3.7.apk";
-    public static final String UNI_ALLABI = "UnifiedLauncher-v4.3.7-allabi.apk";
-    public static final String CHM_ARM = "ChmlFrpLauncher-v3.6.7-arm64.apk";
-    public static final String CHM_ALL = "ChmlFrpLauncher-v3.6.7-allarch.apk";
-    public static final String CPO_APK = "CpolarLauncher-v1.7.7.apk";
+    public static final String UNI_APK = "UnifiedLauncher-v5.1.0.apk";
+    public static final String UNI_ALLABI = "UnifiedLauncher-v5.1.0-allabi.apk";
+    public static final String CHM_ARM = "ChmlFrpLauncher-v3.7.0-arm64.apk";
+    public static final String CHM_ALL = "ChmlFrpLauncher-v3.7.0-allarch.apk";
+    public static final String CPO_APK = "CpolarLauncher-v1.8.0.apk";
 
     /** 一个下载条目。字段全 public final，界面直接读，新手不用写 getter。 */
     public static final class Item {
@@ -63,7 +63,7 @@ public final class ReleaseLinks {
                 UNI_APK, "12 MB", "2020 年后的 arm64 安卓机（含 vivo / 主流国产机）",
                 "只带 arm64-v8a 内核；代码 / 功能 / 签名与兼容包完全相同"),
         new Item("统一隧道启动器 · 2 个版本", "全 ABI 兼容包", UNI_TAG, "unified-launcher",
-                UNI_ALLABI, "30 MB", "32 位 / x86_64 设备，或不确定架构时",
+                UNI_ALLABI, "29 MB", "32 位 / x86_64 设备，或不确定架构时",
                 "带齐 3 套 ABI；多带的内核在当前设备上永远不会被读取"),
         new Item("ChmlFrp 启动器 · 2 个版本", "arm64 独立版", CHM_TAG, "chmlfrp-launcher",
                 CHM_ARM, "13 MB", "arm64 手机，只想单独用 ChmlFrp 控制台",
@@ -72,7 +72,7 @@ public final class ReleaseLinks {
                 CHM_ALL, "41 MB", "32 位 / x86_64 设备",
                 "三套 frpc 内核全带；其余与 arm64 版完全相同"),
         new Item("Cpolar 启动器 · 1 个仓库", "独立版（单包）", CPO_TAG, "cpolar-launcher",
-                CPO_APK, "34 MB", "需要单独使用 Cpolar 控制台的设备",
+                CPO_APK, "17 MB", "需要单独使用 Cpolar 控制台的设备",
                 "包名 net.lyu323.cpolar；内置 32 位 ARM 官方客户端，纯 64 位 ROM 需导入内核"),
     };
 

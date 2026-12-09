@@ -17,7 +17,7 @@ public final class EngineInfo {
 
     private EngineInfo() {}
 
-    public static final String VERSION = "1.7.7";
+    public static final String VERSION = "1.8.0";
     public static final int VERSION_CODE = 11;
     public static final String NAME = "Cpolar 启动器";
     public static final String REPO = "https://github.com/lyu323/cpolar-launcher";

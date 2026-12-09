@@ -21,7 +21,7 @@ public final class EngineInfo {
     private EngineInfo() {}
 
     /** 模块版本号。界面上所有 ChmlFrp 版本文字都应该读它。 */
-    public static final String VERSION = "3.6.7";
+    public static final String VERSION = "3.7.0";
 
     /** 模块内部版本号（整数，方便比较大小）。 */
     public static final int VERSION_CODE = 31;

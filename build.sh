@@ -104,4 +104,32 @@ else
     cp aligned.apk "$OUT_DIR/UnifiedLauncher-v5.1.0-unsigned.apk"
 fi
 ls -lh "$OUT_DIR"
+echo "== 全 ABI 兼容包（复用同一份 classes.dex / base.apk）=="
+WORK_ALL="$PWD/work-allabi.apk"
+cp base.apk "$WORK_ALL"
+(cd "$STAGE" && zip -q -9 -r "$WORK_ALL" lib -x "lib/x86_64/libcpolar.so")
+$BT/zipalign -f 4 "$WORK_ALL" aligned-allabi.apk
+ALL_OUT="$OUT_DIR/UnifiedLauncher-v5.1.0-allabi.apk"
+ALL_IN="aligned-allabi.apk"
+if [ -n "${SIGN_TMPDIR:-}" ] && [ -d "$SIGN_TMPDIR" ]; then
+    cp aligned-allabi.apk "$SIGN_TMPDIR/unified-allabi-aligned.apk"
+    ALL_IN="$SIGN_TMPDIR/unified-allabi-aligned.apk"
+    ALL_OUT="$SIGN_TMPDIR/unified-allabi-signed.apk"
+fi
+if [ -n "${KS_PASS:-}" ] && [ -f "$KS_FILE" ]; then
+    $BT/apksigner sign \
+        --ks "$KS_FILE" --ks-pass "pass:$KS_PASS" \
+        --key-pass "pass:${KEY_PASS:-$KS_PASS}" \
+        --v1-signing-enabled true --v2-signing-enabled true \
+        --out "$ALL_OUT" "$ALL_IN"
+    if [ "$ALL_OUT" != "$OUT_DIR/UnifiedLauncher-v5.1.0-allabi.apk" ]; then
+        cp "$ALL_OUT" "$OUT_DIR/UnifiedLauncher-v5.1.0-allabi.apk"
+        rm -f "$ALL_IN" "$ALL_OUT"
+    fi
+    echo "== verify: allabi =="
+    $BT/apksigner verify --verbose "$OUT_DIR/UnifiedLauncher-v5.1.0-allabi.apk"
+else
+    cp aligned-allabi.apk "$OUT_DIR/UnifiedLauncher-v5.1.0-allabi-unsigned.apk"
+fi
+
 echo "== 完成 =="
