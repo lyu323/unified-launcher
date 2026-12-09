@@ -6,7 +6,7 @@
  *
  * 几个最常改的文件：
  * <ul>
- *   <li>{@link net.lyu323.unified.chm.MainActivity} —— 四页 UI 与所有按钮回调</li>
+ *   <li>{@link net.lyu323.unified.UnifiedActivity} —— 四页 UI 与所有按钮回调</li>
  *   <li>{@link net.lyu323.unified.chm.FrpService} —— 前台服务，用 ProcessBuilder 跑内核</li>
  *   <li>{@link net.lyu323.unified.chm.EngineInfo} —— 版本号与能力清单（新增）</li>
  *   <li>{@link net.lyu323.unified.chm.Ui} —— 纯代码画的组件与 21 套主题色板</li>

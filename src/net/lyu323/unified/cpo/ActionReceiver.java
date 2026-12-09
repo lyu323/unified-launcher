@@ -1,5 +1,7 @@
 package net.lyu323.unified.cpo;
 
+import net.lyu323.unified.UnifiedActivity;
+
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -39,7 +41,7 @@ public class ActionReceiver extends BroadcastReceiver {
     }
 
     private void openPage(Context c, int page, boolean urls) {
-        Intent i = new Intent(c, MainActivity.class)
+        Intent i = new Intent(c, UnifiedActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("fromNotify", true)
                 .putExtra("page", page)

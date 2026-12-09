@@ -5,7 +5,7 @@
  *
  * 几个最常改的文件：
  * <ul>
- *   <li>{@link net.lyu323.unified.cpo.MainActivity} —— 四页 UI 与所有按钮回调</li>
+ *   <li>{@link net.lyu323.unified.UnifiedActivity} —— 四页 UI 与所有按钮回调</li>
  *   <li>{@link net.lyu323.unified.cpo.CpolarService} —— 前台服务 / 守护重连 / 通知</li>
  *   <li>{@link net.lyu323.unified.cpo.EngineInfo} —— 版本号与能力清单（新增）</li>
  *   <li>{@link net.lyu323.unified.cpo.Ui} —— 组件与主题色板</li>

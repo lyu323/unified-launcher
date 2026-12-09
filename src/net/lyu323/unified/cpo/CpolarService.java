@@ -1,5 +1,7 @@
 package net.lyu323.unified.cpo;
 
+import net.lyu323.unified.UnifiedActivity;
+
 import net.lyu323.unified.LatencyWorker;
 import net.lyu323.unified.NetProbe;
 
@@ -666,7 +668,7 @@ public class CpolarService extends Service {
         Icon icon = NotifyIcon.create(this);
         b.setSmallIcon(icon != null ? icon
                 : Icon.createWithResource(this, android.R.drawable.stat_sys_upload));
-        Intent back = new Intent(this, MainActivity.class).putExtra("fromNotify", true);
+        Intent back = new Intent(this, UnifiedActivity.class).putExtra("fromNotify", true);
         PendingIntent pi = PendingIntent.getActivity(this, 0, back,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
@@ -793,7 +795,7 @@ public class CpolarService extends Service {
             b.setContentTitle(t).setContentText(x).setAutoCancel(true)
                     .setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE)
                     .setContentIntent(PendingIntent.getActivity(this, 104,
-                            new Intent(this, MainActivity.class).putExtra("page", 2),
+                            new Intent(this, UnifiedActivity.class).putExtra("page", 2),
                             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
             NotificationManager nm = (NotificationManager)
                     getSystemService(Context.NOTIFICATION_SERVICE);

@@ -1,5 +1,7 @@
 package net.lyu323.unified.chm;
 
+import net.lyu323.unified.UnifiedActivity;
+
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -718,7 +720,7 @@ public class FrpService extends Service {
         final boolean silentMode = Privacy.silent(this);
 
         // PendingIntent：返回 App / 停止 / 打开地址 / 复制地址
-        Intent it = new Intent(this, MainActivity.class);
+        Intent it = new Intent(this, UnifiedActivity.class);
         PendingIntent pi = PendingIntent.getActivity(this, 0, it,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Intent stop = new Intent(this, FrpService.class).setAction(ACTION_STOP);
@@ -757,7 +759,7 @@ public class FrpService extends Service {
             view = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Config.urlOf(ep)));
             view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         } else {
-            view = new Intent(this, MainActivity.class);
+            view = new Intent(this, UnifiedActivity.class);
         }
         PendingIntent openPi = PendingIntent.getActivity(this, 3, view,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -932,7 +934,7 @@ public class FrpService extends Service {
             b.setSmallIcon(icon != null ? icon
                     : android.graphics.drawable.Icon.createWithResource(this,
                         android.R.drawable.stat_sys_upload));
-            Intent back = new Intent(this, MainActivity.class)
+            Intent back = new Intent(this, UnifiedActivity.class)
                     .putExtra("fromNotify", true).putExtra("page", 2);
             PendingIntent pi = PendingIntent.getActivity(this, 10, back,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -955,7 +957,7 @@ public class FrpService extends Service {
                     .setAction(ActionReceiver.ACTION_START_TUNNEL);
             PendingIntent startPi = PendingIntent.getBroadcast(this, 4, startTunnel,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            Intent back = new Intent(this, MainActivity.class);
+            Intent back = new Intent(this, UnifiedActivity.class);
             PendingIntent backPi = PendingIntent.getActivity(this, 0, back,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
