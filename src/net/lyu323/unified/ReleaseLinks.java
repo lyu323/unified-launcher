@@ -77,16 +77,16 @@ public final class ReleaseLinks {
     };
 
     public static final String[] REPO_ITEMS = {
-        "🏠  统一隧道启动器（本仓库 · " + UNI_TAG + "）|" + UNI_REPO,
-        "📦  ChmlFrp 启动器（" + CHM_TAG + " · 2 个 APK）|" + CHM_REPO,
-        "🌐  Cpolar 启动器（" + CPO_TAG + " · 1 个仓库）|" + CPO_REPO,
-        "🗄  归档 Release（历史 APK + 全部源码）|" + ARCHIVE,
+        "  统一隧道启动器（本仓库 · " + UNI_TAG + "）|" + UNI_REPO,
+        "  ChmlFrp 启动器（" + CHM_TAG + " · 2 个 APK）|" + CHM_REPO,
+        "  Cpolar 启动器（" + CPO_TAG + " · 1 个仓库）|" + CPO_REPO,
+        "  归档 Release（历史 APK + 全部源码）|" + ARCHIVE,
     };
 
     /** 生成可复制的完整清单，也给三个仓库的 README 用。 */
     public static String report() {
         StringBuilder b = new StringBuilder();
-        b.append("📦 全版本下载中心 · 三仓库互链\n");
+        b.append(" 全版本下载中心 · 三仓库互链\n");
         b.append("统一 2 版 + chm 2 版 + cpo 1 版 = 5 个 APK，同一轮同步发布\n\n");
         String last = "";
         for (Item i : ITEMS) {
@@ -103,7 +103,7 @@ public final class ReleaseLinks {
         }
         b.append("\n主包 / -allabi 的唯一区别是多带几份内核；\n")
          .append("代码、dex、功能、签名、权限、版本号完全相同。\n")
-         .append("App 内「🔍 版本与包型自检」会运行时打开 APK 数 ABI 目录，自动告诉你装的是哪种。\n");
+         .append("App 内「 版本与包型自检」会运行时打开 APK 数 ABI 目录，自动告诉你装的是哪种。\n");
         return b.toString();
     }
 

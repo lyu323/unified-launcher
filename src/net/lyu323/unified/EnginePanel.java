@@ -59,7 +59,7 @@ public final class EnginePanel {
         } catch (Throwable ignored) { running = false; }
 
         StringBuilder b = new StringBuilder();
-        b.append("🔍 ").append(name).append(" · 引擎自检\n");
+        b.append(" ").append(name).append(" · 引擎自检\n");
         b.append("全部数值运行时读取，非写死文案\n\n");
         b.append("── 版本（自动识别）──\n");
         b.append("  模块版本      v").append(ver).append('\n');
@@ -96,7 +96,7 @@ public final class EnginePanel {
         }
         b.append("── 本引擎能力清单（读自 EngineInfo.FEATURES）──\n");
         for (String f : feats) b.append("  ✓ ").append(f).append('\n');
-        b.append("\n提示：想看两个引擎并排对比，回统一壳点「🧩 引擎能力对比」。");
+        b.append("\n提示：想看两个引擎并排对比，回统一壳点「 引擎能力对比」。");
         return b.toString();
     }
 

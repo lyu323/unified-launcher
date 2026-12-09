@@ -122,7 +122,7 @@ public final class VersionScan {
 
         // ⑥ 拼一份能直接贴给别人的报告
         StringBuilder b = new StringBuilder();
-        b.append("🔍 版本与包型自检 · 全部为运行时实测\n\n");
+        b.append(" 版本与包型自检 · 全部为运行时实测\n\n");
         b.append("── 版本（自动识别）──\n");
         b.append("  统一壳代码版本      ").append(sv).append('\n');
         b.append("  系统已装版本        ").append(av)
@@ -147,7 +147,7 @@ public final class VersionScan {
         b.append("\n── 为什么安装后比下载包大 ──\n")
          .append("  内核是压缩进 APK 的可执行 ELF，系统必须解压一份到 nativeLibraryDir\n")
          .append("  才能用 ProcessBuilder 直接执行。这份解压是系统硬性行为，清缓存清不掉。\n")
-         .append("  详见「📦 存储占用 / 内核」页。\n");
+         .append("  详见「 存储占用 / 内核」页。\n");
 
         return new Info(av, ac, sv, ch, cp, variant, detail,
                 abis, dab.toString(), ks, an, b.toString());

@@ -784,7 +784,7 @@ public class FrpService extends Service {
         else b.setSmallIcon(android.R.drawable.stat_sys_upload);
         if (themeColor) {
             b.setColor(Ui.BLUE);
-            // 深色 / 玻璃主题下 colorized 会把整条通知染成蓝紫，
+            // 深色 / 卡片样式下 colorized 会把整条通知染成蓝紫，
             // 系统据此给 Action 文字配了低对比色（截图里几乎看不清）。
             // 只在浅色主题启用；暗色一律交给系统保证对比度。
             if (Build.VERSION.SDK_INT >= 26 && !Ui.DARK && !Ui.GLASS

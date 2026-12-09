@@ -110,7 +110,7 @@ public final class SnippetRunner {
     /** 三个只读模板：新手点一下就能看到「跑起来了」。 */
     public static String[] templates() {
         return new String[]{
-            "echo 'Hello from 统一隧道启动器 🚀'\n"
+            "echo 'Hello from 统一隧道启动器 '\n"
                 + "echo \"时间: $(date '+%Y-%m-%d %H:%M:%S')\"\n"
                 + "echo \"用户: $(id -un)  工作目录: $PWD\"",
 
@@ -131,8 +131,8 @@ public final class SnippetRunner {
     }
 
     public static String[] templateNames() {
-        return new String[]{"👋 Hello / 环境", "📱 设备信息（只读）",
-                "📂 目录列表", "🧩 返回 JSON 的迷你后端"};
+        return new String[]{" Hello / 环境", " 设备信息（只读）",
+                " 目录列表", " 返回 JSON 的迷你后端"};
     }
 
     /** 运行结果的排版文本，直接塞进 TextView。 */

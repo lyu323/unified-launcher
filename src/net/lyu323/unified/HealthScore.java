@@ -28,7 +28,7 @@ public final class HealthScore {
         public java.util.List<Line> lines = new java.util.ArrayList<Line>();
 
         public String text() {
-            StringBuilder b = new StringBuilder("🩺 运行健康分 · 统一隧道 v"
+            StringBuilder b = new StringBuilder(" 运行健康分 · 统一隧道 v"
                     + BuildInfo.VERSION + "\n\n");
             b.append("得分  ").append(score).append(" / 100  ·  ").append(grade).append('\n');
             b.append("建议  ").append(advice).append("\n\n");
@@ -59,7 +59,7 @@ public final class HealthScore {
         long worst = -1;
         for (long x : ms) if (x > worst) worst = x;
         if (worst < 0) {
-            r.lines.add(new Line("链路延迟", "未检测", "点任意控制台「📶 连接测试」测一次", 0, 40));
+            r.lines.add(new Line("链路延迟", "未检测", "点任意控制台「 连接测试」测一次", 0, 40));
         } else {
             int pt = worst < 100 ? 40 : worst < 200 ? 36 : worst < 500 ? 28
                     : worst < 1000 ? 16 : worst < 1500 ? 8 : 2;

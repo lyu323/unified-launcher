@@ -45,7 +45,7 @@ public final class AccessDoctor {
 
     public static final Case[] CASES = {
         new Case("ssl_name",
-            "🔒 证书名不匹配（-159 / ERR_SSL_UNRECOGNIZED_NAME_ALERT）",
+            " 证书名不匹配（-159 / ERR_SSL_UNRECOGNIZED_NAME_ALERT）",
             "浏览器报「出错了」、错误代码 -159、ERR_SSL_UNRECOGNIZED_NAME_ALERT，"
                 + "失败网址是 https://xxx.frp.one/ 之类的免费域名，DNS 也解析出了 IP。",
             "用 https:// 访问了只提供 HTTP 的免费三级域名。节点没有为这个域名签证书，"
@@ -60,13 +60,13 @@ public final class AccessDoctor {
                 "换一个不带代理的浏览器或关掉「云端加速」再试",
             },
             new String[]{
-                "在 App 里点「📋 复制 http 地址」，粘贴到浏览器地址栏，手动确认是 http://",
+                "在 App 里点「 复制 http 地址」，粘贴到浏览器地址栏，手动确认是 http://",
                 "不要点地址栏右侧的自动补全；https 失败就是协议不对，不是隧道挂了",
                 "如果确实要 HTTPS，需要在服务端为该域名配置证书，本 App 不提供证书",
                 "隧道类型改成 tcp 也不会自动获得 HTTPS，别乱改",
             }),
         new Case("page_not_found",
-            "📄 页面不存在 / Powered by ChmlFrp",
+            " 页面不存在 / Powered by ChmlFrp",
             "浏览器显示「页面不存在. 请检查隧道是否正在运行，以及域名 DNS 设置和隧道配置是否正确后重试」，"
                 + "底部有 Powered by ChmlFrp。",
             "请求已经到了 ChmlFrp 节点，但节点找不到对应的隧道/域名，"
@@ -76,19 +76,19 @@ public final class AccessDoctor {
             new String[]{
                 "控制台里这条隧道状态是不是「在线 / 已连接」？不是就先启动",
                 "隧道配置里的本地端口，和 App「部署设置」里的端口是不是同一个？",
-                "本地端口上真的有服务吗？用「🔌 探测本地端口」看一眼",
+                "本地端口上真的有服务吗？用「 探测本地端口」看一眼",
                 "控制台里的域名/子域名，和你浏览器输入的完全一致吗（大小写、后缀）？",
                 "刚创建/改过隧道的话，等 1~2 分钟让节点与 DNS 生效",
                 "令牌有没有过期？过期会导致隧道连上又立刻断开",
             },
             new String[]{
-                "在 App 里点「🔌 探测本地端口」；连不上就先去「🚀 一键部署」启动本地站点",
+                "在 App 里点「 探测本地端口」；连不上就先去「 一键部署」启动本地站点",
                 "回控制台把隧道停掉再启动一次，看日志有没有 login/proxy 成功",
                 "复制 App 生成的 frpc.ini / cpolar.yml 片段，逐字段核对 local_port 与域名",
                 "确认浏览器用的是 http:// 而不是 https://（见上一条症状）",
             }),
         new Case("local_ok_public_fail",
-            "🏠 本机 127.0.0.1 能开，公网打不开",
+            " 本机 127.0.0.1 能开，公网打不开",
             "在手机浏览器开 http://127.0.0.1:8080/ 正常，换成公网域名就不行。",
             "本地服务是好的，问题一定在「隧道 → 节点 → 域名 → DNS → 访问协议」这一链路上。",
             "按「本地端口 → 隧道状态 → 域名 → 协议」从内往外逐层排查。",
@@ -100,9 +100,9 @@ public final class AccessDoctor {
                 "节点是不是维护中？看官方公告或换一个节点",
             },
             new String[]{
-                "用「📋 复制访问地址」拿到完整 URL，不要手敲",
+                "用「 复制访问地址」拿到完整 URL，不要手敲",
                 "先开 http:// 版本；能开再考虑 HTTPS",
-                "看「📄 日志中心」里 runtime_chm.log / runtime_cpo.log 的报错行",
+                "看「 日志中心」里 runtime_chm.log / runtime_cpo.log 的报错行",
             }),
         new Case("timeout_502",
             "⏱ 超时 / 502 / 空白页 / 连接被重置",
@@ -116,12 +116,12 @@ public final class AccessDoctor {
                 "手机是否锁屏/省电把进程杀了？把 App 加进电池优化白名单",
             },
             new String[]{
-                "回「🚀 一键部署」确认状态是「● 运行中」",
-                "点「🔌 探测本地端口」确认返回 HTTP 200",
+                "回「 一键部署」确认状态是「● 运行中」",
+                "点「 探测本地端口」确认返回 HTTP 200",
                 "必要时重置示例站点，排除 index.html 写坏的可能",
             }),
         new Case("dns",
-            "🌐 域名解析不到 / DNS 错误",
+            " 域名解析不到 / DNS 错误",
             "ERR_NAME_NOT_RESOLVED、找不到服务器、DNS_PROBE_FINISHED_NXDOMAIN。",
             "域名还没生效、拼错了，或者本地 DNS 污染。",
             "核对域名拼写，等生效，换网络或 DNS。",
@@ -177,16 +177,16 @@ public final class AccessDoctor {
     public static String report(String domain, int port, boolean tunnelOn,
                                 boolean localOpen, String engine) {
         StringBuilder b = new StringBuilder();
-        b.append("🩺 公网访问排障 · 综合报告\n\n")
+        b.append(" 公网访问排障 · 综合报告\n\n")
          .append("  引擎        ").append(engine).append('\n')
          .append("  本地端口    ").append(port).append('\n')
          .append("  访问域名    ").append(domain == null || domain.length() == 0 ? "（未填写）" : domain).append('\n')
          .append("  隧道状态    ").append(tunnelOn ? "● 已连接" : "○ 未连接 / 未知").append('\n')
          .append("  本地服务    ").append(localOpen ? "● 有响应" : "○ 探测不到").append('\n')
          .append("  推荐协议    http://（不是 https://）\n\n");
-        if (!localOpen) b.append("👉 第一步：本地端口没服务，先去「🚀 一键部署」启动本地站点。\n\n");
-        else if (!tunnelOn) b.append("👉 第一步：隧道没连上，回控制台启动隧道并确认「已连接」。\n\n");
-        else b.append("👉 本地与隧道都正常，重点查域名拼写、DNS 生效、以及是不是误用了 https://。\n\n");
+        if (!localOpen) b.append(" 第一步：本地端口没服务，先去「 一键部署」启动本地站点。\n\n");
+        else if (!tunnelOn) b.append(" 第一步：隧道没连上，回控制台启动隧道并确认「已连接」。\n\n");
+        else b.append(" 本地与隧道都正常，重点查域名拼写、DNS 生效、以及是不是误用了 https://。\n\n");
         b.append("两条最常见的坑\n")
          .append("  ① 免费三级域名用 https:// → ERR_SSL_UNRECOGNIZED_NAME_ALERT（-159），改用 http://\n")
          .append("  ② 隧道在线但本地端口没服务 →「页面不存在 / Powered by ChmlFrp」\n\n")

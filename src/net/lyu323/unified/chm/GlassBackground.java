@@ -11,10 +11,10 @@ import android.os.Looper;
 import android.view.View;
 
 /**
- * 液态玻璃背景 v2.6：底色渐变 + 四团漂移光晕 + 呼吸缩放 + 斜向流光扫描。
+ * v5.0.0：纯色背景，无动态装饰。
  *
- * 所有玻璃主题（液态玻璃 / 暗夜玻璃 / 玫瑰金玻璃 / 午夜蓝玻璃）默认都有动态效果；
- * 「液态玻璃动态光斑」开关只控制强度：关掉时画一帧静态光斑，零持续重绘。
+ * 所有卡片样式（卡片样式 / 灰蓝样式 / 玫瑰金玻璃 / 午夜蓝玻璃）默认都有动态效果；
+ * 「卡片样式动态底纹」开关只控制强度：关掉时画一帧静态底纹，零持续重绘。
  * 弹窗通过 setDialogMode(true) 强制开启动态并放大位移幅度，小尺寸下也看得出流动。
  */
 public class GlassBackground extends View {
@@ -45,7 +45,7 @@ public class GlassBackground extends View {
         setWillNotDraw(false);
     }
 
-    /** 非玻璃主题下也呈现玻璃质感（弹窗用），取当前主题明暗给一套中性光斑。 */
+    /** 非卡片样式下也呈现卡片外观（弹窗用），取当前主题明暗给一套中性底纹。 */
     public GlassBackground setForceGlass(boolean v) {
         forceGlass = v;
         palette();
@@ -53,8 +53,8 @@ public class GlassBackground extends View {
     }
 
     /**
-     * 弹窗专用：无论当前是 21 套里的哪一套，都用它的 HEADER/BLUE 生成同色系光斑。
-     * 这样「所有主题都有动态液态半透明玻璃弹窗」，而不是固定蓝紫。
+     * 弹窗专用：无论当前是 21 套里的哪一套，都用它的 HEADER/BLUE 生成同色系底纹。
+     * 这样「所有主题都有动态液态半透明卡片弹窗」，而不是固定蓝紫。
      */
     public GlassBackground setThemeTint(boolean v) {
         themeTint = v;
@@ -64,7 +64,7 @@ public class GlassBackground extends View {
 
     private void palette() {
         if (themeTint) {
-            // 每套主题自己的三团光晕：顶栏起色 / 顶栏终色 / 强调色，再混一点互补色
+            // 每套主题自己的三团底纹：顶栏起色 / 顶栏终色 / 强调色，再混一点互补色
             cBg = Ui.DARK ? mix(0xFF080E18, Ui.HEADER_START, 0.16f)
                           : mix(0xFFEDF2FA, Ui.HEADER_END, 0.12f);
             c1 = Ui.alpha(Ui.HEADER_START, 0x8A);
@@ -110,7 +110,7 @@ public class GlassBackground extends View {
             running = true;
             h.post(tick);
         } else {
-            invalidate();   // 静态光斑：只绘制一次，之后零 CPU/GPU 重绘
+            invalidate();   // 静态底纹：只绘制一次，之后零 CPU/GPU 重绘
         }
     }
 
@@ -121,6 +121,12 @@ public class GlassBackground extends View {
     }
 
     @Override protected void onDraw(Canvas cv) {
+        // v5.0.0：统一系统风，只画纯色底，不画任何动态装饰。
+        cv.drawColor(0xFFF4F5F7);
+    }
+
+    /** 旧版装饰绘制（代码保留，v5.0.0 起不调用）。 */
+    private void onDrawLegacy(Canvas cv) {
         super.onDraw(cv);
         int w = getWidth(), hh = getHeight();
         if (w <= 0 || hh <= 0) return;
@@ -138,7 +144,7 @@ public class GlassBackground extends View {
 
         float s = Math.min(w, hh);
 
-        // ② 四团光晕：位置漂移 + 半径呼吸
+        // ② 四团底纹：位置漂移 + 半径呼吸
         blob(cv, w * (0.16f + 0.18f * amp * fsin(phase)),
                 hh * (0.14f + 0.14f * amp * fcos(phase * 0.8f)),
                 s * (dialogMode ? 0.72f : 0.62f) * breathe, c1);
@@ -155,7 +161,7 @@ public class GlassBackground extends View {
                 hh * (0.78f + 0.14f * amp * fsin(phase * 1.3f)),
                 s * 0.40f * breathe, mix(c1, c2, 0.5f));
 
-        // ③ 斜向流光带：一条很淡的高光缓慢扫过，模拟玻璃反射
+        // ③ 斜向底纹带：一条很淡的高光缓慢扫过，模拟玻璃反射
         float sweep = (phase * 0.09f) % 1.6f - 0.3f;   // -0.3 .. 1.3
         float cx = w * sweep;
         int hi = 0x22FFFFFF;

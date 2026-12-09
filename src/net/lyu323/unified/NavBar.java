@@ -8,14 +8,14 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * 【v4.3.0】底部导航 = 液态玻璃 Dock（委托 {@link GlassDock} 实现）。
+ * 【v4.3.0】底部导航 = 卡片样式 Dock（委托 {@link GlassDock} 实现）。
  *
- * 这一版把用户给的「酷安液态玻璃底栏」五件事接进来了：
+ * 这一版把用户给的「酷安卡片样式底栏」五件事接进来了：
  *  ① 悬浮胶囊（四周留空 / 半透明 / 内容透出 / 选中项浅灰小胶囊）
- *  ② 按住冒出水滴玻璃透镜，松手缩回
- *  ③ 透镜内放大图标 + RGB 错位彩边 + 高光 + 阴影
- *  ④ 跟手移动、快速滑动拉长、松手过冲弹簧吸附到最近 Tab 并切页
- *  ⑤ 胶囊上缘中间「＋」仅点击（快捷菜单），拖拽吸附时不在候选里
+ *  ② 按住冒出浮层玻璃浮层，松手缩回
+ *  ③ 浮层内放大图标 + RGB 错位描边 + 高光 + 阴影
+ *  ④ 跟手移动、快速滑动拉长、松手回弹弹簧对齐到最近 Tab 并切页
+ *  ⑤ 胶囊上缘中间「＋」仅点击（快捷菜单），拖拽对齐时不在候选里
  *
  * 保留 v4.2.0 的全部公开 API（Item / build / select / setBadge），
  * 所以 UiFrame 与既有断言不用改结构。长按底栏可打开参数面板。
@@ -42,7 +42,7 @@ public final class NavBar {
         return build(c, icons, labels, acts, out, null);
     }
 
-    /** 生成整条液态玻璃 Dock；tabs 顺序即页码顺序。 */
+    /** 生成整条卡片样式 Dock；tabs 顺序即页码顺序。 */
     public static LinearLayout build(Context c, String[] icons, String[] labels,
                                      View.OnClickListener[] acts, final Item[] out,
                                      View.OnClickListener onPlus) {
@@ -99,7 +99,7 @@ public final class NavBar {
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT));
 
-            // 普通点击仍由子 View 处理；拖拽由 DockFrame 拦截后统一吸附
+            // 普通点击仍由子 View 处理；拖拽由 DockFrame 拦截后统一对齐
             item.setOnClickListener(acts[i]);
             row.addView(item);
             roots[i] = item;
@@ -108,7 +108,7 @@ public final class NavBar {
         return GlassDock.wrap(c, row, roots, acts, onPlus, null);
     }
 
-    /** 刷新选中态：薄荷图标 + 浅灰小胶囊 + 顶部指示条。 */
+    /** 刷新选中态：蓝色图标 + 浅灰小胶囊 + 顶部指示条。 */
     public static void select(Item[] items, int active) {
         for (int i = 0; i < items.length; i++) {
             Item it = items[i];

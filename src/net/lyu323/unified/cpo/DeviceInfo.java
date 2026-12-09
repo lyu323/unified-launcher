@@ -250,11 +250,11 @@ public final class DeviceInfo {
                 trafficSupported ? 0 : 1, trafficSupported ? 10 : 4, 10);
 
         boolean lowEnd = ramMB > 0 && (ramMB < 3072 || cores <= 4);
-        boolean glass = Theme.of(themeId).glass;   // 新增玻璃主题自动纳入评估
+        boolean glass = Theme.of(themeId).glass;   // 新增卡片样式自动纳入评估
         add(r, "性能与主题", lowEnd ? "◌ " + ramMB + " MB / " + cores + " 核（中低端）"
                         : "✓ " + (ramMB > 0 ? ramMB + " MB" : "未知") + " / " + cores + " 核",
                 (glass && glassMotion && lowEnd)
-                        ? "当前是玻璃主题且开启动态光斑，建议关掉「液态玻璃动态光斑」省电。"
+                        ? "当前是卡片样式且开启动态底纹，建议关掉「卡片样式动态底纹」省电。"
                         : "当前配置无额外持续重绘开销。",
                 (glass && glassMotion && lowEnd) ? 1 : 0, 10, 10)
                 .fix((glass && glassMotion && lowEnd) ? "motion" : "");
@@ -271,11 +271,11 @@ public final class DeviceInfo {
             r.extras.add("通知渠道重要性 " + channelImportance
                     + "（LOW 静默显示，适合常驻前台服务）。");
         }
-        if (powerSave) r.extras.add("系统省电模式开启：会压后台与刷新率，建议关掉动态光斑。");
+        if (powerSave) r.extras.add("系统省电模式开启：会压后台与刷新率，建议关掉动态底纹。");
         if (!kernelPresent) r.extras.add("未找到 libfrpc.so：请确认安装的是完整 APK。");
         if (wasKilled) r.extras.add("检测到上次服务异常终止，优先修「后台保活」。");
         if (ramMB > 0 && lowEnd) r.extras.add("内存偏小 / 核数偏少：玻璃动态效果可减负。");
-        if (glass && glassMotion) r.extras.add("玻璃主题动态光斑运行中（4 套玻璃主题均带流动效果）。");
+        if (glass && glassMotion) r.extras.add("卡片样式动态底纹运行中（4 套卡片样式均带流动效果）。");
         if (r.extras.isEmpty()) r.extras.add("无额外观察项。");
 
         int total = 0;

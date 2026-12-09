@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
             log("[提示] v3.0：修复守护竞态，网络恢复后不再反复 code=143 自杀重连");
             log("[提示] v3.0：停止导致的读取中断统一记为正常收尾，不再报红色 [异常]");
             log("[提示] v3.0：令牌校验结果收敛，状态不变或 5 分钟内不重复刷日志");
-            log("[提示] v3.0：签到中心默认折叠、标题单行、玻璃弹窗遮罩加深");
+            log("[提示] v3.0：签到中心默认折叠、标题单行、卡片弹窗遮罩加深");
             log("[提示] v3.0：快捷操作新增「一键自检」与「v3.0 更新」");
             log("[提示] 流程：面板建隧道 → OAuth 登录 → 选节点 → 拉取配置 → 启动");
             log("[提示] 后台易断请允许后台运行、关闭电池优化，国产 ROM 建议锁定后台");
@@ -419,7 +419,7 @@ public class MainActivity extends Activity {
 
         // v4.3.6：新 UI 架构 —— ConsoleFrame 与统一壳 UiFrame 同构：
         // AppBar 槽 + 4 个 ScrollView（切页只切 visibility，不重建 View）
-        // + 操作条槽 + 悬浮玻璃 Dock 槽。Aurora 2 色板与统一壳完全一致。
+        // + 操作条槽 + 悬浮玻璃 Dock 槽。统一版 色板与统一壳完全一致。
         final ConsoleFrame.Frame cf = ConsoleFrame.build(this);
         consoleFrame = cf;
         pages = cf.scrolls;              // switchPage 沿用原逻辑，内容不重建
@@ -481,7 +481,7 @@ public class MainActivity extends Activity {
     }
 
     private View header() {
-        // v4.3.7：紧凑 Aurora 头部。固定深色玻璃，不再随 21 套主题染成玫红 /
+        // v4.3.7：紧凑 统一版 头部。固定深色玻璃，不再随 21 套主题染成玫红 /
         // 蓝紫（图94）；标题 16sp 单行（原来 22sp 且被挤成两行），副标题与
         // 运行时长合并一行，整体高度从 ~104dp 降到约 60dp。
         // 「联系作者 / QQ」入口移到原来的 authorDialog()，头部不再单独占一行。
@@ -722,9 +722,9 @@ public class MainActivity extends Activity {
         box.addView(grid);
 
         holder[0] = new GlassDialog.Builder(this)
-                .setTitle("选择主题（" + Theme.count() + " 套 · 5 套液态玻璃）")
+                .setTitle("选择主题（" + Theme.count() + " 套 · 5 套卡片样式）")
                 .setSubtitle("当前：" + Theme.of(themeId).name + " · 点击即时切换")
-                .setTip("21 套主题全部套用动态液态半透明玻璃弹窗；5 套玻璃主题带流动光斑", 0)
+                .setTip("21 套主题全部套用动态液态半透明卡片弹窗；5 套卡片样式带流动底纹", 0)
                 .setView(box)
                 .setNeutralButton("惊喜一下", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
@@ -1080,10 +1080,10 @@ public class MainActivity extends Activity {
                 Ui.button(this, "刷新 / 选隧道", 1, tunnelsClick),
                 Ui.button(this, "拉取配置", 2, configClick)));
         c.addView(Ui.row(this,
-                Ui.button(this, "📋 所有隧道", 1, new View.OnClickListener() {
+                Ui.button(this, " 所有隧道", 1, new View.OnClickListener() {
                     @Override public void onClick(View v) { allTunnelsDialog(); }
                 }),
-                Ui.button(this, "🔑 登录方式", 2, new View.OnClickListener() {
+                Ui.button(this, " 登录方式", 2, new View.OnClickListener() {
                     @Override public void onClick(View v) { loginMethodsDialog(); }
                 })), Ui.gap(this, 6));
         c.addView(Ui.button(this, "⚡ 一键拉取并启动", 0, oneClickClick));
@@ -1126,20 +1126,20 @@ public class MainActivity extends Activity {
                 Ui.button(this, "架构说明", 2, new View.OnClickListener() {
                     @Override public void onClick(View v) { architectureDialog(); }
                 })));
-        c.addView(Ui.button(this, "🔑 官方参数启动（-u / -p，实验）", 2,
+        c.addView(Ui.button(this, " 官方参数启动（-u / -p，实验）", 2,
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { officialStartDialog(); }
                 }));
         // v4.0.3：连接测试 + 令牌机制说明（图 46 那句 toast 的完整答案）
         c.addView(Ui.row(this,
-                Ui.button(this, "📶 连接测试 / 延迟", 1, new View.OnClickListener() {
+                Ui.button(this, " 连接测试 / 延迟", 1, new View.OnClickListener() {
                     @Override public void onClick(View v) { connectionTest(); }
                 }),
-                Ui.button(this, "🔐 令牌状态 / 为何过期", 2, new View.OnClickListener() {
+                Ui.button(this, " 令牌状态 / 为何过期", 2, new View.OnClickListener() {
                     @Override public void onClick(View v) { tokenWhyDialog(); }
                 })), Ui.gap(this, 6));
         c.addView(Ui.row(this,
-                Ui.button(this, "🔎 一键自检", 1, new View.OnClickListener() {
+                Ui.button(this, " 一键自检", 1, new View.OnClickListener() {
                     @Override public void onClick(View v) { fullSelfCheck(); }
                 }),
                 Ui.button(this, "v3.0 更新", 2, new View.OnClickListener() {
@@ -1397,20 +1397,20 @@ public class MainActivity extends Activity {
                 })), Ui.gap(this, 10));
 
         c.addView(Ui.section(this, "权限体检"));
-        c.addView(Ui.button(this, "🔑 一键获取权限 / 查看权限状态", 1,
+        c.addView(Ui.button(this, " 一键获取权限 / 查看权限状态", 1,
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { oneKeyPermissions(); }
                 }), Ui.gap(this, 10));
 
         c.addView(Ui.section(this, "外观与地址"));
         cbGlassMotion = new CheckBox(this);
-        cbGlassMotion.setText("液态玻璃动态光斑 · 5 套玻璃主题通用（关闭可省电）");
+        cbGlassMotion.setText("卡片样式动态底纹 · 5 套卡片样式通用（关闭可省电）");
         cbGlassMotion.setTextSize(13);
         cbGlassMotion.setTextColor(Ui.TEXT);
         c.addView(cbGlassMotion, Ui.gap(this, 4));
         TextView perfTip = new TextView(this);
-        perfTip.setText("动态光斑会持续重绘全屏并叠加半透明层；\n"
-                + "关闭后玻璃主题改为静态光斑，观感接近但几乎不耗额外电量。");
+        perfTip.setText("动态底纹会持续重绘全屏并叠加半透明层；\n"
+                + "关闭后卡片样式改为静态底纹，观感接近但几乎不耗额外电量。");
         perfTip.setTextSize(11);
         perfTip.setTextColor(Ui.MUTED);
         perfTip.setPadding(Ui.dp(this, 4), 0, 0, Ui.dp(this, 8));
@@ -1504,7 +1504,7 @@ public class MainActivity extends Activity {
                     @Override public void onClick(View v) { openGithub(UpdateChecker.REPO_URL); }
                 })), Ui.gap(this, 6));
         // v4.0.7：自动识别 ChmlFrp 模块版本 / 包型 / ABI / 内核
-        upd.addView(Ui.button(this, "🔍 引擎 / 版本自检（自动识别）", 1,
+        upd.addView(Ui.button(this, " 引擎 / 版本自检（自动识别）", 1,
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { engineSelfCheck(); }
                 }), Ui.gap(this, 6));
@@ -2822,10 +2822,10 @@ public class MainActivity extends Activity {
                 .setNegativeButton("取消", null).show();
     }
 
-    /** 弹窗玻璃强度：0 通透 / 1 标准 / 2 厚实，三档都保留动态光斑。 */
+    /** 弹窗玻璃强度：0 通透 / 1 标准 / 2 厚实，三档都保留动态底纹。 */
     private void glassLevelDialog() {
         final String[] labels = {
-                "通透 · 光斑最明显，背景内容隐约可见",
+                "通透 · 底纹最明显，背景内容隐约可见",
                 "标准（推荐）· 平衡通透与文字可读性",
                 "厚实 · 可读性最好，仍保留高光与描边",
         };
@@ -3330,7 +3330,7 @@ public class MainActivity extends Activity {
             box.addView(scr, new android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 320)));
             new GlassDialog.Builder(this)
-                    .setTitle("🔍 引擎 / 版本自检")
+                    .setTitle(" 引擎 / 版本自检")
                     .setTip("自动识别模块版本 · 包型 · ABI · 内核", 2)
                     .setView(box)
                     .setPositiveButton("复制报告", new android.content.DialogInterface.OnClickListener() {
@@ -3750,8 +3750,8 @@ public class MainActivity extends Activity {
         new GlassDialog.Builder(this)
                 .setTitle("关于与文档")
                 .setMessage("全部使用说明、功能一览、更新记录、版本与源码、免责与常见问题"
-                        + "已整理到「📖 文档详情」。设置页第一行可直接打开。")
-                .setPositiveButton("📖 打开文档详情", new DialogInterface.OnClickListener() {
+                        + "已整理到「 文档详情」。设置页第一行可直接打开。")
+                .setPositiveButton(" 打开文档详情", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) { AppDocs.show(MainActivity.this); }
                 })
                 .setNeutralButton("免责声明", new DialogInterface.OnClickListener() {
@@ -3828,7 +3828,7 @@ public class MainActivity extends Activity {
                                 sp.edit().putString("tokenVerify", "stale").commit();
                                 updateLoginBadge();
                                 // v4.0.3：只在「正常 → 失效」这一次提示，不再每次刷新都弹；
-                                // 想知道原因去「🔐 令牌状态 / 为何过期」，那里讲完整机制。
+                                // 想知道原因去「 令牌状态 / 为何过期」，那里讲完整机制。
                                 if (!"stale".equals(sp.getString("lastTokenToastState", ""))) {
                                     sp.edit().putString("lastTokenToastState", "stale").commit();
                                     toast("令牌过期 · 隧道不受影响（可看令牌状态）");
@@ -4206,14 +4206,14 @@ public class MainActivity extends Activity {
                 + "重新 OAuth 登录一次即可全部恢复。", 2);
         box.addView(note, Ui.gap(this, 10));
         TextView why = new TextView(this);
-        why.setText("🔎 想看「为什么会过期 / 为什么不能永久」：控制台快捷操作 → "
-                + "「🔐 令牌状态 / 为何过期」。");
+        why.setText(" 想看「为什么会过期 / 为什么不能永久」：控制台快捷操作 → "
+                + "「 令牌状态 / 为何过期」。");
         why.setTextSize(11);
         why.setTextColor(Ui.MUTED);
         why.setPadding(0, Ui.dp(this, 8), 0, 0);
         box.addView(why);
         new GlassDialog.Builder(this)
-                .setTitle("🔐 令牌状态")
+                .setTitle(" 令牌状态")
                 .setTip("四行分别说清：本机令牌、续期令牌、面板校验、到期时间", 0)
                 .setView(box)
                 .setPositiveButton("重新 OAuth 登录", new DialogInterface.OnClickListener() {
@@ -4268,7 +4268,7 @@ public class MainActivity extends Activity {
         // v2.9：设备信息卡，全部由 Build.* / 系统服务实时读取，不写死任何机型
         LinearLayout dev = Ui.card(this);
         TextView dh = new TextView(this);
-        dh.setText("📱 本机设备（系统实时读取）");
+        dh.setText(" 本机设备（系统实时读取）");
         dh.setTextSize(14);
         dh.setTypeface(Typeface.DEFAULT_BOLD);
         dh.setTextColor(Ui.BLUE);
@@ -4329,7 +4329,7 @@ public class MainActivity extends Activity {
         box.addView(privacy);
 
         new GlassDialog.Builder(this)
-                .setTitle("🧩 架构分层说明")
+                .setTitle(" 架构分层说明")
                 .setTip("自动读取本机：" + i.brand + " " + i.model
                         + " · Android " + i.android + " · " + i.primaryAbi, 2)
                 .setView(box)
@@ -4481,7 +4481,7 @@ public class MainActivity extends Activity {
         box.addView(note);
 
         new GlassDialog.Builder(this)
-                .setTitle("🔑 一键获取权限")
+                .setTitle(" 一键获取权限")
                 .setView(box)
                 .setPositiveButton("一键申请并引导", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
@@ -4561,7 +4561,7 @@ public class MainActivity extends Activity {
                 Ui.button(this, "复制信息", 2, new View.OnClickListener() {
                     @Override public void onClick(View v) { copy(deviceText()); }
                 })));
-        c.addView(Ui.button(this, "🧩 架构说明 · ROM / 内核 / 全新架构分清楚", 1,
+        c.addView(Ui.button(this, " 架构说明 · ROM / 内核 / 全新架构分清楚", 1,
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { architectureDialog(); }
                 }), Ui.gap(this, 8));
@@ -4794,7 +4794,7 @@ public class MainActivity extends Activity {
         } else if ("motion".equals(key)) {
             sp.edit().putBoolean("glassMotion", false).commit();
             if (cbGlassMotion != null) cbGlassMotion.setChecked(false);
-            toast("已关闭动态光斑，静态玻璃更省电");
+            toast("已关闭动态底纹，静态玻璃更省电");
             renderDevice();
             recreate();
         } else {
@@ -5138,7 +5138,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         new GlassDialog.Builder(MainActivity.this)
-                                .setTitle("📶 连接测试")
+                                .setTitle(" 连接测试")
                                 .setSubtitle("TCP 握手 × 4 · 非 ICMP PING")
                                 .setMessage(r.report())
                                 .setScrollable(true).setAutoShrink(true)
@@ -5161,7 +5161,7 @@ public class MainActivity extends Activity {
         tv.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         box.addView(tv);
         new GlassDialog.Builder(this)
-                .setTitle("🔐 令牌为什么会过期")
+                .setTitle(" 令牌为什么会过期")
                 .setSubtitle(TokenCare.state(this))
                 .setView(box)
                 .setScrollable(true).setAutoShrink(true)
@@ -5232,7 +5232,7 @@ public class MainActivity extends Activity {
         t.setTextIsSelectable(true);
         box.addView(t);
         new GlassDialog.Builder(this)
-                .setTitle("🔎 一键自检")
+                .setTitle(" 一键自检")
                 .setSubtitle("本机状态汇总 · 不含令牌与配置内容")
                 .setView(box)
                 .setPositiveButton("复制结论", new DialogInterface.OnClickListener() {

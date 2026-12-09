@@ -83,10 +83,10 @@ public final class ArchInfo {
         else tips.add("✓ 通知权限已授予");
 
         if (p.getBoolean("glassAnim", true) && Build.VERSION.SDK_INT < 29)
-            tips.add("💡 低端机建议关掉「液态玻璃动态光斑」，滚动更顺、更省电");
+            tips.add(" 低端机建议关掉「卡片样式动态底纹」，滚动更顺、更省电");
         else tips.add("✓ 玻璃动效按设备档位设置");
 
-        tips.add("💡 国产 ROM 还需在 i管家/手机管家 里开自启动 + 关联启动并锁定多任务卡片");
+        tips.add(" 国产 ROM 还需在 i管家/手机管家 里开自启动 + 关联启动并锁定多任务卡片");
         s.value = Math.max(0, Math.min(100, v));
         s.tips = tips.toArray(new String[0]);
         return s;

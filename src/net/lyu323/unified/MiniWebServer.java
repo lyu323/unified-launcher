@@ -339,7 +339,7 @@ public final class MiniWebServer {
          .append("body{background:#0f1b2d;color:#d7e6f5;font:15px/1.7 system-ui;padding:22px}")
          .append("a{color:#63c8ff;text-decoration:none}h1{font-size:19px}")
          .append("li{margin:6px 0;border-bottom:1px solid #22364d;padding:4px 0}")
-         .append("</style></head><body><h1>📂 ").append(esc(path)).append("</h1><ul>");
+         .append("</style></head><body><h1> ").append(esc(path)).append("</h1><ul>");
         File[] fs = dir.listFiles();
         if (fs != null) {
             java.util.Arrays.sort(fs);
@@ -418,10 +418,10 @@ public final class MiniWebServer {
         return "（未获取到局域网 IP，请确认已连 Wi-Fi）";
     }
 
-    /** 给「🌐 本地站点」页直接显示的状态报告。 */
+    /** 给「 本地站点」页直接显示的状态报告。 */
     public String status() {
         StringBuilder b = new StringBuilder();
-        b.append("🌐 MiniWeb · 本地站点服务器\n\n");
+        b.append(" MiniWeb · 本地站点服务器\n\n");
         b.append("  状态        ").append(running ? "● 运行中" : "○ 未运行").append('\n');
         b.append("  站点目录    ").append(rootPath()).append('\n');
         b.append("  监听        ").append(lan ? "0.0.0.0（局域网可访问）" : "127.0.0.1（仅本机）")

@@ -42,7 +42,7 @@ import java.util.zip.ZipInputStream;
  * Cpolar 启动器 v1.3.0 · 主界面
  *
  * 「结合历史聊天记录」：沿用前几版启动器的设计语言与工程约定
- *   · 纯 Java 原生、零第三方依赖、21 套主题 + 动态液态玻璃弹窗
+ *   · 纯 Java 原生、零第三方依赖、21 套主题 + 动态卡片样式弹窗
  *   · 四页底部导航、通知栏启停、隐藏后台四项、免责声明、联系作者
  *   · 多隧道 + 显示所有隧道（这里对应 cpolar.yml 的 tunnels 多段 + start-all）
  *   · 本机配置 / 日志 / 地址全部只存本机，不上传
@@ -158,7 +158,7 @@ public class MainActivity extends Activity {
     private void buildUi() {
         // v4.3.6：新 UI 架构 —— ConsoleFrame 与统一壳 UiFrame 同构：
         // AppBar 槽 + 4 个 ScrollView（切页只切 visibility，不重建 View）
-        // + 操作条槽 + 悬浮玻璃 Dock 槽。Aurora 2 色板与统一壳完全一致。
+        // + 操作条槽 + 悬浮玻璃 Dock 槽。统一版 色板与统一壳完全一致。
         final ConsoleFrame.Frame cf = ConsoleFrame.build(this);
         consoleFrame = cf;
         pages = cf.scrolls;              // switchPage 沿用原逻辑，内容不重建
@@ -191,7 +191,7 @@ public class MainActivity extends Activity {
     }
 
     private View header() {
-        // v4.3.7：紧凑 Aurora 头部。固定深色玻璃，不再随 21 套主题染成玫红 /
+        // v4.3.7：紧凑 统一版 头部。固定深色玻璃，不再随 21 套主题染成玫红 /
         // 蓝紫（图94）；标题 16sp 单行（原来 22sp 且被挤成两行），副标题与
         // 运行时长合并一行，整体高度从 ~104dp 降到约 60dp。
         // 「联系作者 / QQ」入口移到原来的 authorDialog()，头部不再单独占一行。
@@ -368,7 +368,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 4; i++) {
             pages[i].setVisibility(i == p ? View.VISIBLE : View.GONE);
             tabs[i].setTextColor(i == p ? Ui.BLUE : Ui.MUTED);
-            // v4.3.0：选中项用液态玻璃 Dock 的浅灰小胶囊
+            // v4.3.0：选中项用卡片样式 Dock 的浅灰小胶囊
             tabs[i].setBackground(i == p ? GlassDock.selectedPill(this) : null);
             tabInd[i].setVisibility(i == p ? View.VISIBLE : View.INVISIBLE);
         }
@@ -434,7 +434,7 @@ public class MainActivity extends Activity {
                 })), Ui.gap(this, 6));
         // v4.0.3：官方没有第三方 OAuth 端点，补「浏览器登录辅助」而不是伪造授权页
         auth.addView(Ui.row(this,
-                Ui.button(this, "🌐 打开官网登录", 1, new View.OnClickListener() {
+                Ui.button(this, " 打开官网登录", 1, new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         BrowserLogin.open(MainActivity.this, BrowserLogin.LOGIN_URL);
                         toast("登录后到「验证」页复制 authtoken，回来自动识别");
@@ -508,17 +508,17 @@ public class MainActivity extends Activity {
         box.addView(Extras.consoleButtons(this), Ui.gap(this, 8));
         // v4.0.3：补齐与 chm 对齐的快捷操作 + 新增连接测试 / 内核体检 / 浏览器登录
         box.addView(Ui.row(this,
-                Ui.button(this, "📶 连接测试 / 延迟", 1, new View.OnClickListener() {
+                Ui.button(this, " 连接测试 / 延迟", 1, new View.OnClickListener() {
                     @Override public void onClick(View v) { connectionTest(); }
                 }),
-                Ui.button(this, "🔬 内核体检", 2, new View.OnClickListener() {
+                Ui.button(this, " 内核体检", 2, new View.OnClickListener() {
                     @Override public void onClick(View v) { kernelCheck(); }
                 })), Ui.gap(this, 6));
         box.addView(Ui.row(this,
-                Ui.button(this, "📄 看运行日志", 2, new View.OnClickListener() {
+                Ui.button(this, " 看运行日志", 2, new View.OnClickListener() {
                     @Override public void onClick(View v) { switchPage(2); }
                 }),
-                Ui.button(this, "🌐 打开官网登录", 2, new View.OnClickListener() {
+                Ui.button(this, " 打开官网登录", 2, new View.OnClickListener() {
                     @Override public void onClick(View v) {
                         BrowserLogin.open(MainActivity.this, BrowserLogin.LOGIN_URL);
                     }
@@ -576,7 +576,7 @@ public class MainActivity extends Activity {
             }
         }));
         kc.addView(Ui.row(this,
-                Ui.button(this, "🔬 内核体检报告", 1, new View.OnClickListener() {
+                Ui.button(this, " 内核体检报告", 1, new View.OnClickListener() {
                     @Override public void onClick(View v) { kernelCheck(); }
                 }),
                 Ui.button(this, "⬇ 官方下载页", 2, new View.OnClickListener() {
@@ -669,7 +669,7 @@ public class MainActivity extends Activity {
         run.addView(cbAutostart, Ui.gap(this, 4));
         run.addView(cbWebUI, Ui.gap(this, 4));
         run.addView(cbNotifyEvents, Ui.gap(this, 6));
-        run.addView(Ui.button(this, "🔑 权限体检 / 电池优化", 1, new View.OnClickListener() {
+        run.addView(Ui.button(this, " 权限体检 / 电池优化", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { permissionsDialog(); }
         }), Ui.gap(this, 6));
         box.addView(run, Ui.gap(this, 10));
@@ -708,7 +708,7 @@ public class MainActivity extends Activity {
                     @Override public void onClick(View v) { openGithub(UpdateChecker.REPO_URL); }
                 })), Ui.gap(this, 6));
         // v4.0.7：自动识别 Cpolar 模块版本 / 包型 / ABI / 内核
-        upd.addView(Ui.button(this, "🔍 引擎 / 版本自检（自动识别）", 1,
+        upd.addView(Ui.button(this, " 引擎 / 版本自检（自动识别）", 1,
                 new View.OnClickListener() {
                     @Override public void onClick(View v) { engineSelfCheck(); }
                 }), Ui.gap(this, 6));
@@ -1073,7 +1073,7 @@ public class MainActivity extends Activity {
                     + "\n   " + d.desc;
         }
         new GlassDialog.Builder(this)
-                .setTitle("选择主题（" + Theme.count() + " 套 · 5 套液态玻璃）")
+                .setTitle("选择主题（" + Theme.count() + " 套 · 5 套卡片样式）")
                 .setSubtitle("当前：" + Theme.of(themeId).name)
                 .setTip("所有弹窗都会按当前主题套用动态液态半透明玻璃", 0)
                 .setSingleChoiceItems(items, themeId, new DialogInterface.OnClickListener() {
@@ -1319,7 +1319,7 @@ public class MainActivity extends Activity {
             box.addView(scr, new android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 320)));
             new GlassDialog.Builder(this)
-                    .setTitle("🔍 引擎 / 版本自检")
+                    .setTitle(" 引擎 / 版本自检")
                     .setTip("自动识别模块版本 · 包型 · ABI · 内核", 2)
                     .setView(box)
                     .setPositiveButton("复制报告", new android.content.DialogInterface.OnClickListener() {
@@ -1738,8 +1738,8 @@ public class MainActivity extends Activity {
         new GlassDialog.Builder(this)
                 .setTitle("关于与文档")
                 .setMessage("全部使用说明、功能一览、更新记录、版本与源码、免责与常见问题"
-                        + "已整理到「📖 文档详情」。设置页第一行可直接打开。")
-                .setPositiveButton("📖 打开文档详情", new DialogInterface.OnClickListener() {
+                        + "已整理到「 文档详情」。设置页第一行可直接打开。")
+                .setPositiveButton(" 打开文档详情", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) { AppDocs.show(MainActivity.this); }
                 })
                 .setNeutralButton("免责声明", new DialogInterface.OnClickListener() {
@@ -2065,7 +2065,7 @@ public class MainActivity extends Activity {
     /** v4.0.3：为什么 Cpolar 没有浏览器 OAuth 登录。 */
     private void loginWhy() {
         new GlassDialog.Builder(this)
-                .setTitle("🌐 为什么没有 OAuth 登录")
+                .setTitle(" 为什么没有 OAuth 登录")
                 .setSubtitle("官方认证方式与 ChmlFrp 不同")
                 .setMessage(BrowserLogin.guide())
                 .setScrollable(true).setAutoShrink(true)
@@ -2086,7 +2086,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         new GlassDialog.Builder(MainActivity.this)
-                                .setTitle("📶 连接测试")
+                                .setTitle(" 连接测试")
                                 .setSubtitle("TCP 握手 × 4 · 非 ICMP PING")
                                 .setMessage(r.report())
                                 .setScrollable(true).setAutoShrink(true)
@@ -2102,7 +2102,7 @@ public class MainActivity extends Activity {
     private void kernelCheck() {
         final String text = net.lyu323.unified.KernelInspector.report(this);
         new GlassDialog.Builder(this)
-                .setTitle("🔬 客户端内核体检")
+                .setTitle(" 客户端内核体检")
                 .setSubtitle(net.lyu323.unified.KernelInspector.inspect(this).verdict)
                 .setMessage(text)
                 .setScrollable(true).setAutoShrink(true)

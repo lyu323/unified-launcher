@@ -67,17 +67,17 @@ public final class PortProbe {
     /** 给弹窗直接显示的一段人话。 */
     public static String report(int port, Result r) {
         StringBuilder b = new StringBuilder();
-        b.append("🔌 本地端口 ").append(port).append(" 探测\n\n");
+        b.append(" 本地端口 ").append(port).append(" 探测\n\n");
         if (r.tcp) {
             b.append("  ● TCP 监听：有进程在跑（").append(r.ms).append(" ms）\n");
             if (r.http) b.append("  ● HTTP 响应：").append(r.status).append("\n");
             else b.append("  △ 不是 HTTP 服务：").append(r.status).append("\n");
             b.append("\n✅ 本地服务正常。如果公网仍打不开，问题在隧道/域名/DNS/访问协议，\n")
-             .append("   去「🩺 公网访问排障」按症状查。\n");
+             .append("   去「 公网访问排障」按症状查。\n");
         } else {
             b.append("  ○ TCP 监听：连不上（").append(r.error).append("）\n\n")
              .append("❌ 本地端口上没有任何服务，隧道转发必然失败。\n")
-             .append("   先去「🚀 一键部署」点「▶ 启动本地站点」，\n")
+             .append("   先去「 一键部署」点「▶ 启动本地站点」，\n")
              .append("   或确认你自己的服务已经在这个端口监听，再启动隧道。\n");
         }
         return b.toString();

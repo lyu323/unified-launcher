@@ -9,8 +9,8 @@ package net.lyu323.unified.chm;
  * ScrollView / header / bottomBar，四份代码长得不一样、状态栏处理也各写各的；
  * 现在全部收拢到这里，四个控制台（内嵌 chm/cpo + 独立 chm/cpo）共用同一份。
  *
- * 视觉与统一壳完全对齐（Aurora 2 色板）：
- *   · 深色背景、深蓝玻璃卡、薄荷强调色、渐变竖条分组标题
+ * 视觉与统一壳完全对齐（统一版 色板）：
+ *   · 深色背景、深蓝玻璃卡、蓝色强调色、渐变竖条分组标题
  *   · 底部导航由 GlassDock.wrap 提供悬浮胶囊（五个 APK 同一份模板）
  *   · 启动/停止操作条放在胶囊上方的一张玻璃卡里，不再贴底硬条
  *
@@ -37,7 +37,7 @@ import android.widget.TextView;
 public final class ConsoleFrame {
     private ConsoleFrame() {}
 
-    // ---- Aurora 2 色板：与统一壳 Design / GlassDock 完全一致 ----
+    // ---- 统一版 色板：与统一壳 Design / GlassDock 完全一致 ----
     public static final int BG      = 0xFF080C13;
     public static final int CARD    = 0xE6162436;
     public static final int CARD_HI = 0xE62A3C52;
@@ -54,7 +54,7 @@ public final class ConsoleFrame {
     /** 页面骨架的句柄。Activity 持有它，把内容挂进各个槽位。 */
     public static final class Frame {
         public final FrameLayout root;            // setContentView 用
-        public final FrameLayout backdrop;        // 最底层：玻璃光斑 / 主题背景
+        public final FrameLayout backdrop;        // 最底层：玻璃底纹 / 主题背景
         public final LinearLayout column;         // 竖列：appBar / content / action / nav
         public final LinearLayout appBarSlot;     // 顶部标题栏（Activity 的 header）
         public final FrameLayout content;         // 4 个 ScrollView 叠放
@@ -121,7 +121,7 @@ public final class ConsoleFrame {
         column.addView(content, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        // ---- 操作条槽：启动/停止放进一张 Aurora 玻璃卡，悬在 Dock 上方 ----
+        // ---- 操作条槽：启动/停止放进一张 统一版 玻璃卡，悬在 Dock 上方 ----
         LinearLayout action = new LinearLayout(c);
         action.setOrientation(LinearLayout.HORIZONTAL);
         GradientDrawable ag = new GradientDrawable(
@@ -167,7 +167,7 @@ public final class ConsoleFrame {
 
     // ================================================================ 统一视觉组件
     // 旧页面继续走 Ui.*，但 Ui 的色板与 section()/card() 已在 v4.3.6 对齐到
-    // 同一套 Aurora 值，所以新架构与旧页面视觉一致。下面给新写的页面用。
+    // 同一套 统一版 值，所以新架构与旧页面视觉一致。下面给新写的页面用。
 
     /** 玻璃卡片：与统一壳 card() 同款。 */
     public static LinearLayout card(Context c) {
@@ -183,7 +183,7 @@ public final class ConsoleFrame {
         return l;
     }
 
-    /** 分组标题：左侧 3dp 薄荷竖条（与统一 UiFrame.groupTitle 一致）。 */
+    /** 分组标题：左侧 3dp 蓝色竖条（与统一 UiFrame.groupTitle 一致）。 */
     public static LinearLayout section(Context c, String s) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.HORIZONTAL);

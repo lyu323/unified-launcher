@@ -65,7 +65,7 @@ public final class TokenCare {
 
     public static String statusText(Context c) {
         SharedPreferences p = sp(c);
-        StringBuilder b = new StringBuilder("🔐 令牌状态\n\n");
+        StringBuilder b = new StringBuilder(" 令牌状态\n\n");
         b.append("当前状态  ").append(state(c)).append('\n');
         b.append("剩余时间  ").append(remaining(c)).append('\n');
         b.append("续期凭证  ").append(p.getBoolean("refreshInvalid", false) ? "已失效"

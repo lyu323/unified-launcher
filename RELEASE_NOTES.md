@@ -26,8 +26,8 @@ Cpolar 官方没有，不伪造。两个引擎的隧道与内核仍各自独立�
 
 ## ③ chm / cpo 头部重做
 
-固定 Aurora 深色玻璃 `0xE62A3C52 → 0xE6162436` + 薄荷描边，不再随主题染成玫红；
-标题 **16sp 单行 ellipsize**（原来 22sp 被挤成两行）+ 薄荷版本 chip；
+固定 统一版 深色玻璃 `0xE62A3C52 → 0xE6162436` + 蓝色描边，不再随主题染成玫红；
+标题 **16sp 单行 ellipsize**（原来 22sp 被挤成两行）+ 蓝色版本 chip；
 副标题与运行时长合并一行；主题按钮 38→32dp；整体 **~104dp → ~60dp**。
 QQ 直达不丢，移到「联系作者」弹窗。
 
@@ -69,11 +69,11 @@ javac 990 / 356 / 272，5 个 APK v1/v2/v3 签名，静态断言全过。
 
 ```
 FrameLayout root
- ├ backdrop      最底层玻璃光斑
+ ├ backdrop      最底层玻璃底纹
  └ LinearLayout column
     ├ appBarSlot     顶部标题栏
     ├ FrameLayout    4 个 ScrollView，切页只切 visibility、不重建 View
-    ├ actionSlot     启动/停止，放在 Aurora 玻璃卡里（不再贴底硬条）
+    ├ actionSlot     启动/停止，放在 统一版 玻璃卡里（不再贴底硬条）
     └ navSlot        GlassDock.wrap 悬浮玻璃胶囊
 ```
 
@@ -82,10 +82,10 @@ FrameLayout root
 `switchPage()` 全部保留，`pages = cf.scrolls` 让原切页逻辑继续生效，
 另加 `consoleFrame.select(page)` 走新骨架。
 
-## ③ 玻璃主题统一
+## ③ 卡片样式统一
 
-`ConsoleFrame` 自带 Aurora 2 色板，与统一 `Design` / `GlassDock` 逐值一致；
-`Ui.section()` 改成「▍ 薄荷竖条 + 白色加粗」；`Ui.card()` 深色玻璃卡改成
+`ConsoleFrame` 自带 统一版 色板，与统一 `Design` / `GlassDock` 逐值一致；
+`Ui.section()` 改成「▍ 蓝色竖条 + 白色加粗」；`Ui.card()` 深色玻璃卡改成
 `0xE62A3C52 → 0xE6162436` + `0x66B9E8FF` 描边（浅色主题仍保留白玻璃卡）；
 底栏本来就是同一份 `GlassDock.java`；去掉 `bottomBar()` 双层背景。
 
@@ -106,14 +106,14 @@ javac 968 / 349 / 265，5 个 APK v1/v2/v3 签名，静态断言全过。
 **仍无真机验证**：装上先点「关于」看版本信息是否都在，再切四个控制台 Tab
 看输入是否保留、底栏玻璃是否和统一一致。
 
-# v4.3.5 · 做减法：删终端、删水滴、UI 保持简洁
+# v4.3.5 · 做减法：删终端、删浮层、UI 保持简洁
 
-## ① 液态玻璃底栏：不再冒东西
+## ① 卡片样式底栏：不再冒东西
 
-图91/92 里按住底栏冒出的带彩边大圈（盖住「一键启动」卡片）连同整套实现删除：
+图91/92 里按住底栏冒出的带描边大圈（盖住「一键启动」卡片）连同整套实现删除：
 
-- 水滴透镜类、抓屏放大、RGB 色散、内边缘暗角
-- 长按计时器、拖拽拦截、过冲弹簧吸附
+- 浮层浮层类、抓屏放大、RGB 色散、内边缘暗角
+- 长按计时器、拖拽拦截、回弹弹簧对齐
 - 参数面板（5 开关 + 4 滑杆）与整套偏好读写
 
 `DockFrame` 现在不 setClickable、不覆写任何触摸方法，DOWN/MOVE/UP 全交给
@@ -154,7 +154,7 @@ javac **975 / 347 / 262 classes**（上一版 1123 / 395 / 310），
 再看首页是否清爽。
 
 
-# v4.3.4 · 终端真能跑 + 液态玻璃真放大 + 全部内置的物理边界
+# v4.3.4 · 终端真能跑 + 卡片样式真放大 + 全部内置的物理边界
 
 ## 先如实说：全部语言内置做不到
 
@@ -186,9 +186,9 @@ Android 10 起私有目录 W^X 禁止执行二进制；公共存储 `/storage/em
 - 「仅生成脚本并运行」可不下载
 - 🔎 扫描本机：扫公共存储 3 层找已解压运行时，如实提示 noexec
 
-## 液态玻璃 Dock
+## 卡片样式 Dock
 
-`PixelCopy.request()` 抓 window 底层像素 → 水滴 `clipPath` 内按 zoom 倍
+`PixelCopy.request()` 抓 window 底层像素 → 浮层 `clipPath` 内按 zoom 倍
 真局部放大 → RGB 通道错位色散 + 内边缘暗角 + 左上高光。软件层保证
 clipPath 生效，抓图帧不画自己避免自反馈，低版本/失败降级。长按弹窗仍无。
 
@@ -202,16 +202,16 @@ clipPath 生效，抓图帧不画自己避免自反馈，低版本/失败降级�
 
 三仓库 javac 1123 / 395 / 310，5 个 APK v1/v2/v3 签名，静态断言全过。
 **仍无真机验证**：切 JavaScript 跑示例 → 点「⬇ 下载并运行」→ 拖底栏看
-透镜里有没有真的放大内容。
+浮层里有没有真的放大内容。
 
-液态玻璃仍是 Canvas 近似，非系统级 backdrop 折射，不需要 Root / LSPosed。
+卡片样式仍是 Canvas 近似，非系统级 backdrop 折射，不需要 Root / LSPosed。
 每轮同步 GitHub（三仓库 main + tag + 正式 Release + 归档）。
 
 # v4.3.3 · 去长按弹窗 + 悬浮胶囊 + 能真跑的终端 + 多版本更新选择
 
 ## ① UI（图5 / 图81 / 图82）
 
-- **彻底移除长按底栏弹参数面板**，底栏只保留点击切页 / 拖拽吸附；
+- **彻底移除长按底栏弹参数面板**，底栏只保留点击切页 / 拖拽对齐；
   参数面板从设置页或「＋」菜单进
 - Dock 按图5 应用商店悬浮胶囊重做：28dp 圆角、渐变玻璃、双层冷色描边、
   顶部高光 + 底部冷光、elevation、提亮选中胶囊、＋ 渐变阴影
@@ -259,9 +259,9 @@ clipPath 生效，抓图帧不画自己避免自反馈，低版本/失败降级�
 
 三份模板各生成 5 份 Java；三仓库 javac 1087 / 383 / 298 classes，
 5 个 APK v1/v2/v3 签名，静态断言全过。**仍无真机验证**：装上先点底栏
-（不弹窗）→ 拖一下看透镜 → 终端切 Python 跑示例 → 检查更新看两张卡。
+（不弹窗）→ 拖一下看浮层 → 终端切 Python 跑示例 → 检查更新看两张卡。
 
-液态玻璃仍是 Canvas 近似，非系统级 backdrop 折射，不需要 Root / LSPosed。
+卡片样式仍是 Canvas 近似，非系统级 backdrop 折射，不需要 Root / LSPosed。
 每轮同步 GitHub（三仓库 main + tag + 正式 Release + 归档）。
 
 # v4.3.2 · 点击误触修复 + 深色面板 + 多语言终端（5 个 APK 统一）
@@ -269,7 +269,7 @@ clipPath 生效，抓图帧不画自己避免自反馈，低版本/失败降级�
 ## 真机截图反馈
 
 图79：底栏「＋」与工具页按钮「进入 ChmlFrp 控制台」断行被裁。
-图80：参数面板是系统白底，薄荷 / 浅灰文字几乎看不见。另反馈
+图80：参数面板是系统白底，蓝色 / 浅灰文字几乎看不见。另反馈
 「一点击底部导航栏就弹出 dock 参数面板」。
 
 ## 三个根因与修复
@@ -277,8 +277,8 @@ clipPath 生效，抓图帧不画自己避免自反馈，低版本/失败降级�
 | 现象 | 根因 | 修复 |
 | --- | --- | --- |
 | 点一下就弹参数面板 | 长按计时在 `onInterceptTouchEvent` 的 DOWN `postDelayed`，`UP` 被子 Tab 消费后不回父 `onTouchEvent`，`removeCallbacks` 没执行 | 计时改到 `dispatchTouchEvent` 成对收发 |
-| 点一下闪透镜 | DOWN 就 `lens.show()` | DOWN `hide()`，MOVE 超 12dp 才 `show()` |
-| 面板白底字看不清 | 系统浅色 AlertDialog + 深色 Aurora 亮色文字 | 自定义 View 与 window 铺 `0xFF0E1622` 深蓝玻璃底、薄荷描边、按钮染色；＋ 菜单同步深色化 |
+| 点一下闪浮层 | DOWN 就 `lens.show()` | DOWN `hide()`，MOVE 超 12dp 才 `show()` |
+| 面板白底字看不清 | 系统浅色 AlertDialog + 深色 统一版 亮色文字 | 自定义 View 与 window 铺 `0xFF0E1622` 深蓝玻璃底、蓝色描边、按钮染色；＋ 菜单同步深色化 |
 
 按钮断行：`btn()` 全局单行 + 末尾省略 + 长文案降字号，文案缩短。
 
@@ -307,18 +307,18 @@ clipPath 生效，抓图帧不画自己避免自反馈，低版本/失败降级�
 `GlassDock.java` 与 `LangTerminal.java` 各 5 份同模板生成（只换 package）。
 三仓库 javac 1060 / 374 / 289 classes，5 个 APK v1/v2/v3 签名，静态断言全过。
 
-**仍无真机验证**：装上先点一下底栏（不应弹面板、不应闪透镜），
-再按住拖动看水滴，最后进终端跑 `echo hello` 与切换语言。
+**仍无真机验证**：装上先点一下底栏（不应弹面板、不应闪浮层），
+再按住拖动看浮层，最后进终端跑 `echo hello` 与切换语言。
 
-液态玻璃本身仍是 Canvas 近似，非系统级 backdrop 折射，不需要 Root / LSPosed。
+卡片样式本身仍是 Canvas 近似，非系统级 backdrop 折射，不需要 Root / LSPosed。
 每轮同步 GitHub（三仓库 main + tag + 正式 Release + 归档）。
 
-# v4.3.1 · 液态玻璃底栏布局修复（5 个 APK 统一）
+# v4.3.1 · 卡片样式底栏布局修复（5 个 APK 统一）
 
 ## 真机截图反馈
 
 统一壳与 ChmlFrp 独立控制台装上 v4.3.0 后：底栏"跑到顶部"、
-页面主体一片空白、按住拖出的水滴透镜被拉成贯穿屏幕的巨柱。
+页面主体一片空白、按住拖出的浮层浮层被拉成贯穿屏幕的巨柱。
 
 ## 根因
 
@@ -329,13 +329,13 @@ clipPath 生效，抓图帧不画自己避免自反馈，低版本/失败降级�
 | --- | --- |
 | 底栏看似置顶 + 大圆角空框 | 底栏容器占满全屏，Tab 条画在其顶部 |
 | 内容区全空 | `weight=1` 的内容区被挤成 0 高 |
-| 水滴巨柱 | `itemH = getHeight()` 是整屏高，`baseRy = itemH*0.62` |
+| 浮层巨柱 | `itemH = getHeight()` 是整屏高，`baseRy = itemH*0.62` |
 
 ## 修复
 
 1. LensView 挂 **Activity decor 全屏 overlay**，不参与底栏测量；
-   触摸点用 `decorXY()` / `decorX()` 换算（含弹簧吸附目标点）。
-2. 透镜基准**固定 58dp**，不再读 `getHeight()`。
+   触摸点用 `decorXY()` / `decorX()` 换算（含弹簧对齐目标点）。
+2. 浮层基准**固定 58dp**，不再读 `getHeight()`。
 3. **外层透明容器**保住 14dp 悬浮留白（`addView` 不带 params 会覆盖
    子 View 自带 margin）。
 4. AppBar 按 `status_bar_height` 加顶部 padding，避开挖孔/状态栏。
@@ -359,11 +359,11 @@ clipPath 生效，抓图帧不画自己避免自反馈，低版本/失败降级�
 - 静态断言：decor overlay / 固定 58dp / outer 容器 / 动态副标题 /
   AppBar 状态栏留白 / 五份类一致
 - **仍无真机验证**：装上先确认底栏回到屏幕底部、内容区有内容，
-  再按住拖一下看透镜大小与吸附手感
-- 液态玻璃本身仍是 **Canvas 近似**，不是系统级 backdrop 折射，
+  再按住拖一下看浮层大小与对齐手感
+- 卡片样式本身仍是 **Canvas 近似**，不是系统级 backdrop 折射，
   不需要 Root / LSPosed；抖音短链只返回页面壳，实现依据是你给的文档
 - 每轮同步 GitHub（三仓库 main + tag + 正式 Release + 归档）
-# 统一隧道启动器 v4.3.0 · 液态玻璃底栏（5 个 APK 全量同步）
+# 统一隧道启动器 v4.3.0 · 卡片样式底栏（5 个 APK 全量同步）
 
 ## 先说链接
 
@@ -377,21 +377,21 @@ clipPath 生效，抓图帧不画自己避免自反馈，低版本/失败降级�
 文档里的 `backdrop-filter` / WebGL Shader / SVG 滤镜是前端方案，
 LSPosed / `UIGlassEffect` 是系统级方案。我们是纯 Java Canvas 的 Android View，
 **拿不到底层已绘制像素做实时折射**，做的是等价观感：半透明玻璃层 +
-RGB 三通道错位描边（彩边）+ 图标放大重绘 + 左上高光弧 + 柔和阴影。
+RGB 三通道错位描边（描边）+ 图标放大重绘 + 左上高光弧 + 柔和阴影。
 零第三方依赖、**不是系统级实时折射**、不需要 Root / LSPosed / 系统 API、minSdk 23 可用。
 
 ## 五件事
 
 | # | 效果 | 实现 |
 | --- | --- | --- |
-| ① | 悬浮胶囊：不贴底、四周留空、内容滚动透出、选中项薄荷图标 + 浅灰小胶囊 | `GlassDock.wrap()` 外壳 `0xCC101827` / 26dp 圆角 / 14dp 左右留空；页面底部 padding 92dp；`selectedPill()` |
-| ② | 按压水滴透镜：超出胶囊上缘，松手缩回 | `LensView` 贝塞尔 Path 上尖下圆，DOWN 弹出、UP/CANCEL 隐藏 |
-| ③ | 光学：放大、彩边、高光、阴影 | 图标按 `zoom%` 放大重绘；红/绿/蓝三次错位描边；`RadialGradient` + 高光弧 + 阴影 |
-| ④ | 跟手 / 快速滑动拉长 / 过冲弹簧吸附到最近图标并切页 | `onInterceptTouchEvent` DOWN 不拦截、MOVE 超 12dp 接管；速度→`stretch`；`ValueAnimator + OvershootInterpolator(1.55)` |
-| ⑤ | 中间＋仅点击，拖拽跳过、吸附到两侧 | `quickPlus()` 悬浮按钮，**不在 `items[]` 候选里**，拖拽天然跳过 |
+| ① | 悬浮胶囊：不贴底、四周留空、内容滚动透出、选中项蓝色图标 + 浅灰小胶囊 | `GlassDock.wrap()` 外壳 `0xCC101827` / 26dp 圆角 / 14dp 左右留空；页面底部 padding 92dp；`selectedPill()` |
+| ② | 按压浮层浮层：超出胶囊上缘，松手缩回 | `LensView` 贝塞尔 Path 上尖下圆，DOWN 弹出、UP/CANCEL 隐藏 |
+| ③ | 光学：放大、描边、高光、阴影 | 图标按 `zoom%` 放大重绘；红/绿/蓝三次错位描边；`RadialGradient` + 高光弧 + 阴影 |
+| ④ | 跟手 / 快速滑动拉长 / 回弹弹簧对齐到最近图标并切页 | `onInterceptTouchEvent` DOWN 不拦截、MOVE 超 12dp 接管；速度→`stretch`；`ValueAnimator + OvershootInterpolator(1.55)` |
+| ⑤ | 中间＋仅点击，拖拽跳过、对齐到两侧 | `quickPlus()` 悬浮按钮，**不在 `items[]` 候选里**，拖拽天然跳过 |
 
 **参数面板**：长按底栏 / 外观页 / ＋菜单进入，5 个模块独立开关 +
-透镜大小(100~170%) / 放大(110~200%) / 彩边(0~100) / 刚度(120~400)
+浮层大小(100~170%) / 放大(110~200%) / 描边(0~100) / 刚度(120~400)
 四个 SeekBar + 恢复默认。`isLowRamDevice()` 或 `maxMemory < 128MB`
 默认关光学，可手动开。
 
@@ -411,7 +411,7 @@ RGB 三通道错位描边（彩边）+ 图标放大重绘 + 左上高光弧 + �
 
 - 三仓库全量 javac：统一壳 **993 classes** / chm **352** / cpo **267**
 - 5 个 APK 均 v1/v2/v3 签名；统一两包 dex 完全一致；权限 8 项不变
-- **没有真机验证**：本地编译、5 包签名与静态断言都过了；透镜冒出上缘
-  是否被 ROM 父容器裁剪、触摸拦截与过冲手感建议装一次确认
+- **没有真机验证**：本地编译、5 包签名与静态断言都过了；浮层冒出上缘
+  是否被 ROM 父容器裁剪、触摸拦截与回弹手感建议装一次确认
 - 本 App 不提供任何服务器、节点、域名或证书
 - 每轮同步 GitHub（三仓库 main + tag + 正式 Release + 归档），不用提醒

@@ -55,7 +55,7 @@ public final class SiteTemplates {
         switch (i) {
             case 1: return shell("JSON 迷你后端演示",
                 "<div class=\"c\"><b>这个页面演示怎么用 /api/run</b><br>"
-              + "先在 App「⚙️ 部署设置」里勾选「开启 /api/run 脚本接口（需 token）」，"
+              + "先在 App「⚙ 部署设置」里勾选「开启 /api/run 脚本接口（需 token）」，"
               + "再点下面的按钮。没开接口会返回 404，属于正常现象。</div>"
               + "<div class=\"c\"><button onclick=\"go()\">调用一次 /api/run</button>"
               + "<pre id='o'>点上面按钮看结果…</pre></div>"
@@ -78,11 +78,11 @@ public final class SiteTemplates {
               + "公网可用性由 ChmlFrp / Cpolar 官方决定。</div>", "");
             case 3: return shell("维护中",
                 "<div class=\"c\" style='text-align:center;padding:34px 20px'>"
-              + "<div style='font-size:40px'>🛠</div><h2 style='color:#fBBF24;margin:10px 0'>"
+              + "<div style='font-size:40px'></div><h2 style='color:#fBBF24;margin:10px 0'>"
               + "站点正在维护</h2><div style='color:#8fa9c4'>"
               + "服务稍后恢复。隧道与本地服务仍在运行，不用重启。</div></div>"
-              + "<div class=\"c\">维护完成：回 App「🌐 本地建站 → 站点模板」换回起始页即可。</div>", "");
-            default: return shell("你好，这是你的站点 👋",
+              + "<div class=\"c\">维护完成：回 App「 本地建站 → 站点模板」换回起始页即可。</div>", "");
+            default: return shell("你好，这是你的站点 ",
                 "<div class=\"c\"><b>本地服务已经跑起来了</b><br>"
               + "这个页面由 App 内置的 MiniWeb 提供，纯静态、零依赖、离线可用。</div>"
               + "<div class=\"c\"><b>下一步做这三件事</b><ol>"
@@ -92,7 +92,7 @@ public final class SiteTemplates {
               + "</ol></div>"
               + "<div class=\"c\">免费三级域名请用 <code>http://</code>，"
               + "用 <code>https://</code> 会报证书名不匹配（-159）。<br>"
-              + "想换页面：回 App「🌐 本地建站 → 📑 站点模板」一键切换。</div>", "");
+              + "想换页面：回 App「 本地建站 →  站点模板」一键切换。</div>", "");
         }
     }
 

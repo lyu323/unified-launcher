@@ -26,7 +26,7 @@ import java.util.List;
  *
  * 设计上刻意做成**一个自包含类**：MainActivity 只加两行
  * （consolePage 末尾 + settingsPage 末尾），不改它原有 1974 行里的任何布局逻辑，
- * 避免破坏已经验证过的四页导航 / 玻璃弹窗 / 更新流程。
+ * 避免破坏已经验证过的四页导航 / 卡片弹窗 / 更新流程。
  *
  * 对齐清单：
  *  ① 启动预检              ② 一键自检
@@ -74,10 +74,10 @@ public final class Extras {
             Ui.button(a, "⚡ 启动预检", 1, new View.OnClickListener() {
                 @Override public void onClick(View v) { precheck(a); }
             }),
-            Ui.button(a, "🔎 一键自检", 1, new View.OnClickListener() {
+            Ui.button(a, " 一键自检", 1, new View.OnClickListener() {
                 @Override public void onClick(View v) { selfCheck(a); }
             }),
-            Ui.button(a, "📋 所有隧道 / 多选", 2, new View.OnClickListener() {
+            Ui.button(a, " 所有隧道 / 多选", 2, new View.OnClickListener() {
                 @Override public void onClick(View v) { tunnels(a); }
             }));
     }
@@ -94,29 +94,29 @@ public final class Extras {
                 + "没有 OAuth / 签到接口就不伪造，全部标注本地口径。", 0), Ui.gap(a, 8));
 
         LinearLayout card = Ui.card(a);
-        addBtn(card, a, "🔎 一键自检（内核 / ABI / 配置 / 令牌 / 守护 / QQ）", 1,
+        addBtn(card, a, " 一键自检（内核 / ABI / 配置 / 令牌 / 守护 / QQ）", 1,
                 new View.OnClickListener() { @Override public void onClick(View v) { selfCheck(a); } });
         addBtn(card, a, "⚡ 启动预检（一次汇总能否启动）", 2,
                 new View.OnClickListener() { @Override public void onClick(View v) { precheck(a); } });
-        addBtn(card, a, "🔐 令牌状态 / 多账号 / 粘贴导入 / 退出登录", 2,
+        addBtn(card, a, " 令牌状态 / 多账号 / 粘贴导入 / 退出登录", 2,
                 new View.OnClickListener() { @Override public void onClick(View v) { accounts(a); } });
-        addBtn(card, a, "📋 所有隧道 / 多选启动 / 清空缓存 / 复制清单", 2,
+        addBtn(card, a, " 所有隧道 / 多选启动 / 清空缓存 / 复制清单", 2,
                 new View.OnClickListener() { @Override public void onClick(View v) { tunnels(a); } });
-        addBtn(card, a, "🧩 四层架构说明 + 适配度评分", 2,
+        addBtn(card, a, " 四层架构说明 + 适配度评分", 2,
                 new View.OnClickListener() { @Override public void onClick(View v) { arch(a); } });
-        addBtn(card, a, "🌐 节点连通测试 / 延迟评级", 2,
+        addBtn(card, a, " 节点连通测试 / 延迟评级", 2,
                 new View.OnClickListener() { @Override public void onClick(View v) { netTest(a); } });
-        addBtn(card, a, "🗓 每日提醒 / 本地打卡（官方无签到接口）", 2,
+        addBtn(card, a, " 每日提醒 / 本地打卡（官方无签到接口）", 2,
                 new View.OnClickListener() { @Override public void onClick(View v) { daily(a); } });
-        addBtn(card, a, "🧾 配置模板 / 配置自检 / 导出分享", 2,
+        addBtn(card, a, " 配置模板 / 配置自检 / 导出分享", 2,
                 new View.OnClickListener() { @Override public void onClick(View v) { templates(a); } });
-        addBtn(card, a, "🔔 通知栏内容（15 字段 / 密度 / 动作组合）", 2,
+        addBtn(card, a, " 通知栏内容（15 字段 / 密度 / 动作组合）", 2,
                 new View.OnClickListener() { @Override public void onClick(View v) { notifyFields(a); } });
-        addBtn(card, a, "🛡 守护自动重连上限（0 / 3 / 5 / 10）", 2,
+        addBtn(card, a, " 守护自动重连上限（0 / 3 / 5 / 10）", 2,
                 new View.OnClickListener() { @Override public void onClick(View v) { guardLimit(a); } });
-        addBtn(card, a, "📊 刷新面板状态（本机 4040 口径）", 2,
+        addBtn(card, a, " 刷新面板状态（本机 4040 口径）", 2,
                 new View.OnClickListener() { @Override public void onClick(View v) { panelStatus(a); } });
-        addBtn(card, a, "📄 复制脱敏运行诊断", 2,
+        addBtn(card, a, " 复制脱敏运行诊断", 2,
                 new View.OnClickListener() { @Override public void onClick(View v) { copy(a, diag(a)); } });
 
         box.addView(card, Ui.gap(a, 10));
@@ -153,7 +153,7 @@ public final class Extras {
         b.append("\n自检全在本机完成，不向任何服务器发送 Token；"
                 + "「面板」读的是 127.0.0.1:4040，隧道没启动时显示不可用属正常。");
 
-        new GlassDialog.Builder(a).setTitle("🔎 一键自检")
+        new GlassDialog.Builder(a).setTitle(" 一键自检")
                 .setSubtitle("一次看完全部环境项")
                 .setMessage(b.toString())
                 .setScrollable(true).setAutoShrink(true)
@@ -220,7 +220,7 @@ public final class Extras {
 
         String[] items = {"粘贴 / 导入 authtoken", "切换到已存档案", "删除某个档案",
                           "退出登录（保留隧道配置）", "复制脱敏状态"};
-        new GlassDialog.Builder(a).setTitle("🔐 令牌与多账号")
+        new GlassDialog.Builder(a).setTitle(" 令牌与多账号")
                 .setSubtitle("Cpolar 官方没有公开 OAuth 端点，不伪造续期请求")
                 .setMessage(b.toString())
                 .setItems(items, new DialogInterface.OnClickListener() {
@@ -312,7 +312,7 @@ public final class Extras {
 
         String[] items = {"勾选隧道并启动", "复制隧道清单", "粘贴 JSON 导入清单",
                           "清空隧道缓存", "查看原始响应诊断"};
-        new GlassDialog.Builder(a).setTitle("📋 所有隧道 / 多选启动")
+        new GlassDialog.Builder(a).setTitle(" 所有隧道 / 多选启动")
                 .setSubtitle("与 ChmlFrp 的「显示所有隧道 + 多选」对齐")
                 .setMessage(b.toString())
                 .setItems(items, new DialogInterface.OnClickListener() {
@@ -400,7 +400,7 @@ public final class Extras {
         for (String t : s.tips) b.append("  ").append(t).append('\n');
         b.append("\n评分只反映本机条件（ABI / 内核 / 令牌 / 电池白名单 / 通知 / 动效档位），"
                 + "不代表隧道一定连得上；ROM 后台策略需按品牌单独放行。");
-        new GlassDialog.Builder(a).setTitle("🧩 四层架构说明 + 适配度")
+        new GlassDialog.Builder(a).setTitle(" 四层架构说明 + 适配度")
                 .setSubtitle("本机实时读取 · 不读 IMEI / MAC / 位置 / 通讯录 / 账号 / 应用列表")
                 .setMessage(b.toString())
                 .setScrollable(true).setAutoShrink(true)
@@ -411,7 +411,7 @@ public final class Extras {
 
     private static void netTest(final Activity a) {
         final GlassDialog.Builder b = new GlassDialog.Builder(a)
-                .setTitle("🌐 节点连通测试")
+                .setTitle(" 节点连通测试")
                 .setSubtitle("纯 TCP connect，正在测…")
                 .setMessage("请稍候…")
                 .setNegativeButton("关闭", null);
@@ -422,7 +422,7 @@ public final class Extras {
                 a.runOnUiThread(new Runnable() {
                     @Override public void run() {
                         CpolarService.append(a, "[连通] " + r.replace('\n', ' '));
-                        new GlassDialog.Builder(a).setTitle("🌐 节点连通测试")
+                        new GlassDialog.Builder(a).setTitle(" 节点连通测试")
                                 .setSubtitle("延迟评级：优 <200ms / 良 <500ms / 偏差 >1500ms")
                                 .setMessage(r)
                                 .setScrollable(true).setAutoShrink(true)
@@ -437,7 +437,7 @@ public final class Extras {
     // ------------------------------------------------------------ ⑦ 每日提醒 / 打卡
 
     private static void daily(final Activity a) {
-        new GlassDialog.Builder(a).setTitle("🗓 每日提醒 / 本地打卡")
+        new GlassDialog.Builder(a).setTitle(" 每日提醒 / 本地打卡")
                 .setSubtitle("与 ChmlFrp「签到中心」对齐，但按 Cpolar 事实改写")
                 .setMessage(CpolarSign.summary(a))
                 .setScrollable(true).setAutoShrink(true)
@@ -460,7 +460,7 @@ public final class Extras {
     // ------------------------------------------------------------ ⑧ 模板 / 自检 / 导出
 
     private static void templates(final Activity a) {
-        new GlassDialog.Builder(a).setTitle("🧾 cpolar.yml 模板")
+        new GlassDialog.Builder(a).setTitle(" cpolar.yml 模板")
                 .setSubtitle("5 套常用配置，自动填入当前 Token")
                 .setSingleChoiceItems(Templates.names(), -1,
                         new DialogInterface.OnClickListener() {
@@ -517,7 +517,7 @@ public final class Extras {
         final long mask = NotifyFields.read(sp(a));
         final boolean[] ck = new boolean[NotifyFields.count()];
         for (int i = 0; i < ck.length; i++) ck[i] = NotifyFields.has(mask, i);
-        new GlassDialog.Builder(a).setTitle("🔔 通知栏显示字段")
+        new GlassDialog.Builder(a).setTitle(" 通知栏显示字段")
                 .setSubtitle("共 " + NotifyFields.count() + " 项 · 部分 ROM 展开区有行数上限")
                 .setMultiChoiceItems(NotifyFields.LABELS, ck,
                         new DialogInterface.OnMultiChoiceClickListener() {
@@ -542,7 +542,7 @@ public final class Extras {
         final SharedPreferences p = sp(a);
         String[] groups = {"显示密度（紧凑 / 标准 / 全量）", "动作组合（5 组）",
                            "折叠行显示内容", "事件通知渠道", "每 3 秒刷新速度", "恢复默认"};
-        new GlassDialog.Builder(a).setTitle("🔔 通知栏更多设置")
+        new GlassDialog.Builder(a).setTitle(" 通知栏更多设置")
                 .setItems(groups, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         if (w == 0) single(a, "显示密度",
@@ -624,7 +624,7 @@ public final class Extras {
         int cur = p.getInt("maxRestart", 5);
         int idx = 2;
         for (int i = 0; i < vals.length; i++) if (vals[i] == cur) idx = i;
-        new GlassDialog.Builder(a).setTitle("🛡 守护自动重连上限")
+        new GlassDialog.Builder(a).setTitle(" 守护自动重连上限")
                 .setSubtitle("当前：" + CpolarService.guardLabel(a))
                 .setTip("参数 / 认证 / 配置类错误判定为不可重连，会立刻停下并给诊断，不会空转", 0)
                 .setSingleChoiceItems(labels, idx, new DialogInterface.OnClickListener() {
@@ -653,7 +653,7 @@ public final class Extras {
                 + "由后台轮询每 6 秒刷新一次（v4.0.1 起主线程不再发网络请求，"
                 + "避免 NetworkOnMainThreadException 导致闪退）；"
                 + "不是服务端统计，官方面板的连接数 / 近七日流量以网页为准，App 不伪造。");
-        new GlassDialog.Builder(a).setTitle("📊 面板状态（本机口径）")
+        new GlassDialog.Builder(a).setTitle(" 面板状态（本机口径）")
                 .setMessage(b.toString()).setScrollable(true).setAutoShrink(true)
                 .setNeutralButton("打开官方面板", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {

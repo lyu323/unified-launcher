@@ -118,7 +118,7 @@ public class UnifiedActivity extends Activity {
         uiFrame = UiFrame.build(this, new UiFrame.OnTab() {
             @Override public void onTab(int index) { switchTab(index); }
         }, GlassDock.quickPlus(this,
-                new String[]{"🚀  一键部署", "🩺  访问排障", "📦  下载中心"},
+                new String[]{"  一键部署", "  访问排障", "  下载中心"},
                 new Runnable[]{
                     new Runnable() { @Override public void run() { deployHub(); } },
                     new Runnable() { @Override public void run() { accessDoctor(); } },
@@ -311,13 +311,13 @@ public class UnifiedActivity extends Activity {
         p.addView(statusOverview(), lp(0, 12));
         // ③ 三个主行动
         p.addView(UiFrame.groupTitle(this, "开始使用"), lp(0, 18));
-        p.addView(actionRow("🚀", "一键启动", "预检 → 起站点 → 配隧道", new View.OnClickListener() {
+        p.addView(actionRow("", "一键启动", "预检 → 起站点 → 配隧道", new View.OnClickListener() {
             @Override public void onClick(View v) { quickStart(); }
         }));
-        p.addView(actionRow("🌐", "本地建站", "启动 / 预览 / 编辑 / 模板", new View.OnClickListener() {
+        p.addView(actionRow("", "本地建站", "启动 / 预览 / 编辑 / 模板", new View.OnClickListener() {
             @Override public void onClick(View v) { uiFrame.select(UiFrame.TAB_SITE); }
         }));
-        p.addView(actionRow("🩺", "访问排障", "页面不存在 / 证书报错 / 502", new View.OnClickListener() {
+        p.addView(actionRow("", "访问排障", "页面不存在 / 证书报错 / 502", new View.OnClickListener() {
             @Override public void onClick(View v) { accessDoctor(); }
         }));
         TextView jump = text("更多工具与设置  ›", 12, Design.ACCENT, true);
@@ -342,22 +342,22 @@ public class UnifiedActivity extends Activity {
 
         p.addView(UiFrame.groupTitle(this, "本地站点"), lp(0, 18));
         LinearLayout c1 = card();
-        c1.addView(menuRow("🚀  一键部署（启动 / 停止 / 预览）", 1, new View.OnClickListener() {
+        c1.addView(menuRow("  一键部署（启动 / 停止 / 预览）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { deployHub(); }
         }));
-        c1.addView(menuRow("📁  站点文件（浏览 / 新建 / 复制路径）", 1, new View.OnClickListener() {
+        c1.addView(menuRow("  站点文件（浏览 / 新建 / 复制路径）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { siteFiles(); }
         }));
-        c1.addView(menuRow("✏️  编辑 index.html", 1, new View.OnClickListener() {
+        c1.addView(menuRow("✏  编辑 index.html", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { siteEditor("index.html"); }
         }));
-        c1.addView(menuRow("📑  站点模板库（4 套零依赖页面）", 1, new View.OnClickListener() {
+        c1.addView(menuRow("  站点模板库（4 套零依赖页面）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { templatesHub(); }
         }));
-        c1.addView(menuRow("🌐  状态与访问日志", 1, new View.OnClickListener() {
+        c1.addView(menuRow("  状态与访问日志", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { siteStatus(); }
         }));
-        c1.addView(menuRow("🔢  端口速查 / 改端口", 1, new View.OnClickListener() {
+        c1.addView(menuRow("  端口速查 / 改端口", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { portCheatSheet(); }
         }));
         p.addView(c1, lp(0, 8));
@@ -365,16 +365,16 @@ public class UnifiedActivity extends Activity {
 
         p.addView(UiFrame.groupTitle(this, "后端 · 不只 HTML"), lp(0, 20));
         LinearLayout c2 = card();
-        c2.addView(menuRow("🧠  扫描站点：识别后端语言与工程类型", 1, new View.OnClickListener() {
+        c2.addView(menuRow("  扫描站点：识别后端语言与工程类型", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { backendHub(); }
         }));
-        c2.addView(menuRow("📖  为什么是 HTML？别的语言怎么跑", 1, new View.OnClickListener() {
+        c2.addView(menuRow("  为什么是 HTML？别的语言怎么跑", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { backendGuide(".html"); }
         }));
-        c2.addView(menuRow("🔌  外部服务接入（任意语言后端填端口）", 1, new View.OnClickListener() {
+        c2.addView(menuRow("  外部服务接入（任意语言后端填端口）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { externalServiceHub(); }
         }));
-        c2.addView(menuRow("💻  代码速跑 / 脚本运行器（sh）", 1, new View.OnClickListener() {
+        c2.addView(menuRow("  代码速跑 / 脚本运行器（sh）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { snippetRunner(); }
         }));
         p.addView(c2, lp(0, 8));
@@ -384,19 +384,19 @@ public class UnifiedActivity extends Activity {
 
         p.addView(UiFrame.groupTitle(this, "创意工具"), lp(0, 20));
         LinearLayout c3 = card();
-        c3.addView(menuRow("🔎  本机端口速扫（一次扫常用端口）", 1, new View.OnClickListener() {
+        c3.addView(menuRow("  本机端口速扫（一次扫常用端口）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { portScanHub(); }
         }));
-        c3.addView(menuRow("📤  分享 / 复制当前公网地址", 1, new View.OnClickListener() {
+        c3.addView(menuRow("  分享 / 复制当前公网地址", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { sharePublicUrl(); }
         }));
-        c3.addView(menuRow("📋  复制隧道配置片段", 1, new View.OnClickListener() {
+        c3.addView(menuRow("  复制隧道配置片段", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 copy("统一隧道 隧道配置片段",
                         DeployStore.tunnelSnippets(DeployStore.port(UnifiedActivity.this)));
             }
         }));
-        c3.addView(menuRow("⚙️  部署设置（端口 / 目录 / 开关）", 1, new View.OnClickListener() {
+        c3.addView(menuRow("⚙  部署设置（端口 / 目录 / 开关）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { deploySettings(); }
         }));
         p.addView(c3, lp(0, 8));
@@ -427,11 +427,11 @@ public class UnifiedActivity extends Activity {
 
         // 三个分类，各自独立折叠（原来是 27 项一个大折叠）
         p.addView(foldGroup(p, "toolDiag", "诊断与自检", new String[]{
-            "🔍  启动前预检（两个引擎）", "📄  日志中心（运行 + 崩溃）",
-            "🛡  安全模式（关 3D / 关面板字段 / 关守护）", "🧪  通知体检",
-            "🔍  本机体检（版本 / 包型 / 兼容 / 冲突）", "🧩  引擎能力对比",
-            "📶  连接测试 · 延迟 / 抖动评级", "🩺  运行健康分（0~100）",
-            "📦  配置快照 / 存储 / 内核"
+            "  启动前预检（两个引擎）", "  日志中心（运行 + 崩溃）",
+            "  安全模式（关 3D / 关面板字段 / 关守护）", "  通知体检",
+            "  本机体检（版本 / 包型 / 兼容 / 冲突）", "  引擎能力对比",
+            "  连接测试 · 延迟 / 抖动评级", "  运行健康分（0~100）",
+            "  配置快照 / 存储 / 内核"
         }, new Runnable[]{
             new Runnable() { @Override public void run() { showBothPrecheck(); } },
             new Runnable() { @Override public void run() { logCenter(); } },
@@ -445,9 +445,9 @@ public class UnifiedActivity extends Activity {
         }), lp(0, 14));
 
         p.addView(foldGroup(p, "toolLook", "外观与偏好", new String[]{
-            "🎨  外观与易用性（字号 / 密度 / 动效）", "🎬  启动动画（样式 · 时长 · 跳过）",
-            "🎨  强调色（4 色主题）", "🕘  本机使用记录", "📋  设置备份 / 恢复",
-            "🔋  电池优化 / 权限引导"
+            "  外观与易用性（字号 / 密度 / 动效）", "  启动动画（样式 · 时长 · 跳过）",
+            "  强调色（4 色主题）", "  本机使用记录", "  设置备份 / 恢复",
+            "  电池优化 / 权限引导"
         }, new Runnable[]{
             new Runnable() { @Override public void run() { appearanceHub(); } },
             new Runnable() { @Override public void run() { splashSettings(); } },
@@ -509,7 +509,7 @@ public class UnifiedActivity extends Activity {
         c.addView(text("ChmlFrp 控制台 v" + net.lyu323.unified.chm.EngineInfo.VERSION
                 + " · Cpolar 控制台 v" + net.lyu323.unified.cpo.EngineInfo.VERSION,
                 11, Design.MUTED, false), lp(0, 2));
-        c.addView(text("四 Tab 架构 · Aurora 2 色板 · 纯代码绘制 · 零第三方 UI 依赖",
+        c.addView(text("四 Tab 架构 · 统一版 色板 · 纯代码绘制 · 零第三方 UI 依赖",
                 11, Design.INFO, false), lp(0, 8));
         p.addView(c, lp(0, 16));
 
@@ -517,22 +517,22 @@ public class UnifiedActivity extends Activity {
         // 原有 4 项去重后合成一张卡；工具页不再重复。
         p.addView(UiFrame.groupTitle(this, "源码与版本"), lp(0, 18));
         LinearLayout c2 = card();
-        c2.addView(menuRow("🌐  线上版本核对（直开 GitHub 源码）", 1, new View.OnClickListener() {
+        c2.addView(menuRow("  线上版本核对（直开 GitHub 源码）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { onlineVersionCheck(); }
         }));
-        c2.addView(menuRow("🔗  三个开源仓库", 1, new View.OnClickListener() {
+        c2.addView(menuRow("  三个开源仓库", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { repos(); }
         }));
-        c2.addView(menuRow("📦  全版本下载中心（5 个 APK）", 1, new View.OnClickListener() {
+        c2.addView(menuRow("  全版本下载中心（5 个 APK）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { downloadHub(); }
         }));
-        c2.addView(menuRow("🔄  检查更新 · GitHub", 1, new View.OnClickListener() {
+        c2.addView(menuRow("  检查更新 · GitHub", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { checkUpdate(); }
         }));
-        c2.addView(menuRow("🕘  版本历史 · 归档下载", 1, new View.OnClickListener() {
+        c2.addView(menuRow("  版本历史 · 归档下载", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { versionHistory(); }
         }));
-        c2.addView(menuRow("📋  复制脱敏运行诊断", 1, new View.OnClickListener() {
+        c2.addView(menuRow("  复制脱敏运行诊断", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 copy("统一隧道 运行诊断", diagnostics());
             }
@@ -546,7 +546,7 @@ public class UnifiedActivity extends Activity {
         c3.addView(menuRow("❓  新手引导（5 步）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { onboarding(0); }
         }));
-        c3.addView(menuRow("🛡  免责声明 / 域名清单", 1, new View.OnClickListener() {
+        c3.addView(menuRow("  免责声明 / 域名清单", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { showDisclaimer(); }
         }));
         c3.addView(menuRow("✉  联系作者 / 加 QQ 好友", 1, new View.OnClickListener() {
@@ -584,14 +584,14 @@ public class UnifiedActivity extends Activity {
 
         LinearLayout acts = new LinearLayout(this);
         acts.setOrientation(LinearLayout.HORIZONTAL);
-        acts.addView(btn("📋  复制", 1, new View.OnClickListener() {
+        acts.addView(btn("  复制", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String t = PublicUrl.shareText();
                 if (t.length() == 0) { toast("还没有公网地址"); return; }
                 copy("统一隧道 公网地址", t);
             }
         }), new LinearLayout.LayoutParams(0, dp(40), 1));
-        acts.addView(btn("🌐  打开", 1, new View.OnClickListener() {
+        acts.addView(btn("  打开", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String u = PublicUrl.firstUrl();
                 if (u.length() == 0) { toast("还没有公网地址"); return; }
@@ -599,7 +599,7 @@ public class UnifiedActivity extends Activity {
                 open(u);
             }
         }), new LinearLayout.LayoutParams(0, dp(40), 1));
-        acts.addView(btn("📤  分享", 1, new View.OnClickListener() {
+        acts.addView(btn("  分享", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { sharePublicUrl(); }
         }), new LinearLayout.LayoutParams(0, dp(40), 1));
         c.addView(acts, lp(0, 10));
@@ -685,12 +685,12 @@ public class UnifiedActivity extends Activity {
         String[] keys = BackendAdvisor.keys();
         for (int i = 0; i < keys.length; i++) {
             final String k = keys[i];
-            s.box.addView(btn("📖  " + BackendAdvisor.label(k), 1,
+            s.box.addView(btn("  " + BackendAdvisor.label(k), 1,
                     new View.OnClickListener() {
                 @Override public void onClick(View v) { backendGuide(k); }
             }));
         }
-        s.addButton("🔌  外部服务接入（填端口）", 0, new View.OnClickListener() {
+        s.addButton("  外部服务接入（填端口）", 0, new View.OnClickListener() {
             @Override public void onClick(View v) { externalServiceHub(); }
         });
         s.addButton("关闭", 2, null);
@@ -703,10 +703,10 @@ public class UnifiedActivity extends Activity {
         s.box.addView(mono(BackendAdvisor.quickAnswer(), 10, Design.MUTED), lp(0, 4));
         s.box.addView(mono("── " + BackendAdvisor.label(key) + " ──\n\n"
                 + BackendAdvisor.guide(key), 11, Design.TEXT), lp(0, 10));
-        s.addButton("🔌  外部服务接入", 0, new View.OnClickListener() {
+        s.addButton("  外部服务接入", 0, new View.OnClickListener() {
             @Override public void onClick(View v) { externalServiceHub(); }
         });
-        s.addButton("💡  为什么是 HTML", 1, new View.OnClickListener() {
+        s.addButton("  为什么是 HTML", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { backendGuide(".html"); }
         });
         s.addButton("关闭", 2, null);
@@ -735,7 +735,7 @@ public class UnifiedActivity extends Activity {
         s.box.addView(mono("隧道配置片段（复制后粘进 frpc.ini / cpolar.yml）", 11, Design.INFO), lp(0, 12));
         s.box.addView(frag, lp(0, 4));
 
-        s.addStickyButton("🔎  探测端口", 0, new View.OnClickListener() {
+        s.addStickyButton("  探测端口", 0, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 final int p;
                 try { p = Integer.parseInt(ed.getText().toString().trim()); }
@@ -763,14 +763,14 @@ public class UnifiedActivity extends Activity {
                 }, "ext-port-probe").start();
             }
         });
-        s.addStickyButton("📋  复制隧道片段", 1, new View.OnClickListener() {
+        s.addStickyButton("  复制隧道片段", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String t = frag.getText().toString();
                 if (t.length() == 0) { toast("先点「探测端口」生成片段"); return; }
                 copy("统一隧道 隧道配置片段", t);
             }
         });
-        s.addStickyButton("🌐  浏览器打开本机", 1, new View.OnClickListener() {
+        s.addStickyButton("  浏览器打开本机", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 try { open("http://127.0.0.1:" + ed.getText().toString().trim() + "/"); }
                 catch (Throwable t) { toast("请先填端口"); }
@@ -786,7 +786,7 @@ public class UnifiedActivity extends Activity {
         Sheet s = sheet("本机端口速扫", "一次扫常用端口 · 找出本机在跑的服务");
         final TextView out = mono("（还没扫描）", 11, Design.OK);
         s.box.addView(out, lp(0, 4));
-        s.addStickyButton("🔎  开始扫描", 0, new View.OnClickListener() {
+        s.addStickyButton("  开始扫描", 0, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 out.setText("扫描中…（约 4 秒）");
                 new Thread(new Runnable() {
@@ -818,7 +818,7 @@ public class UnifiedActivity extends Activity {
                 }, "port-scan").start();
             }
         });
-        s.addStickyButton("📋  复制结果", 1, new View.OnClickListener() {
+        s.addStickyButton("  复制结果", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { copy("统一隧道 端口速扫", out.getText().toString()); }
         });
         s.addButton("关闭", 2, null);
@@ -891,7 +891,7 @@ public class UnifiedActivity extends Activity {
         LinearLayout quick = new LinearLayout(this);
         quick.setOrientation(LinearLayout.HORIZONTAL);
         quick.setPadding(0, dp(2), 0, 0);
-        String[] qs = {"⚡ 预检启动", "📄 日志", "ℹ️ 详情"};
+        String[] qs = {"⚡ 预检启动", " 日志", "ℹ 详情"};
         for (int i = 0; i < qs.length; i++) {
             final int qi = i;
             View qb = btn(qs[i], 1, new View.OnClickListener() {
@@ -1156,7 +1156,7 @@ public class UnifiedActivity extends Activity {
                     final SelfTest.Result r = SelfTest.run(UnifiedActivity.this);
                     h.post(new Runnable() {
                         @Override public void run() {
-                            Sheet sh = sheet("🧪 通知体检", r.ok() ? "✓ 全部通过" : "✗ 发现失败组合");
+                            Sheet sh = sheet(" 通知体检", r.ok() ? "✓ 全部通过" : "✗ 发现失败组合");
                             TextView tv = mono(r.report, 11,
                                     r.ok() ? 0xFFC6D6E8 : 0xFFFFC9C9);
                             ScrollView scr = new ScrollView(UnifiedActivity.this);
@@ -1182,7 +1182,7 @@ public class UnifiedActivity extends Activity {
     private void conflictAudit() {
         try {
             final String report = ConflictAudit.run(this);
-            Sheet sh = sheet("🧩 合体冲突自检", "静态约定 + 运行时实测");
+            Sheet sh = sheet(" 合体冲突自检", "静态约定 + 运行时实测");
             ScrollView scr = new ScrollView(this);
             scr.addView(mono(report, 11, 0xFFC6D6E8));
             sh.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(320)));
@@ -1197,7 +1197,7 @@ public class UnifiedActivity extends Activity {
     // ============================================================ v4.0.7 自动识别 / 能力对比
 
     /**
-     * 🔍 版本与包型自检。
+     *  版本与包型自检。
      * 需求 ④（主包 vs allabi 有什么区别）和 ⑥（自动识别 chm/cpo 当前版本）
      * 都在这个页面里回答：所有数字都是 {@link VersionScan} 运行时实测的，
      * 不是写死的文案，所以换成哪个包、覆盖安装到哪个版本都不会说谎。
@@ -1205,7 +1205,7 @@ public class UnifiedActivity extends Activity {
     private void versionScanSheet() {
         try {
             final VersionScan.Info i = VersionScan.run(this);
-            Sheet s = sheet("🔍 版本与包型自检", i.variant + " · 全部运行时实测");
+            Sheet s = sheet(" 版本与包型自检", i.variant + " · 全部运行时实测");
             ScrollView scr = new ScrollView(this);
             scr.addView(mono(i.report, 11, 0xFFC6D6E8));
             s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, sheetBodyHeight()));
@@ -1223,7 +1223,7 @@ public class UnifiedActivity extends Activity {
     }
 
     /**
-     * 🧩 两个引擎的能力对比。
+     *  两个引擎的能力对比。
      * 能力清单全部读自各自的 EngineInfo.FEATURES —— 以后给某个引擎加了功能，
      * 只要在数组里加一行，这个页面自动多一条，不用改布局代码。
      */
@@ -1232,7 +1232,7 @@ public class UnifiedActivity extends Activity {
             String[] a = net.lyu323.unified.chm.EngineInfo.FEATURES;
             String[] b = net.lyu323.unified.cpo.EngineInfo.FEATURES;
             StringBuilder x = new StringBuilder();
-            x.append("🧩 引擎能力对比 · 自动读自两个模块的 EngineInfo\n\n");
+            x.append(" 引擎能力对比 · 自动读自两个模块的 EngineInfo\n\n");
             x.append("── ").append(net.lyu323.unified.chm.EngineInfo.line()).append(" ──\n");
             x.append("  内核  ").append(net.lyu323.unified.chm.EngineInfo.KERNEL).append('\n');
             x.append("  配置  ").append(net.lyu323.unified.chm.EngineInfo.CONFIG_HINT).append("\n");
@@ -1247,7 +1247,7 @@ public class UnifiedActivity extends Activity {
              .append("  ✓ 两套 SharedPreferences / 通知 ID / 日志文件互相隔离，可同时运行\n")
              .append("\n点下面按钮可查看单个引擎的实时详情（内核路径 / 架构 / 运行状态）。");
             final String report = x.toString();
-            Sheet s = sheet("🧩 引擎能力对比", "两边功能清单自动读取，不写死");
+            Sheet s = sheet(" 引擎能力对比", "两边功能清单自动读取，不写死");
             ScrollView scr = new ScrollView(this);
             scr.addView(mono(report, 11, 0xFFC6D6E8));
             s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, sheetBodyHeight()));
@@ -1265,7 +1265,7 @@ public class UnifiedActivity extends Activity {
     }
 
     /**
-     * ℹ️ 单个引擎的实时详情：版本号、内核路径、ELF 架构、运行状态、运行时长。
+     * ℹ 单个引擎的实时详情：版本号、内核路径、ELF 架构、运行状态、运行时长。
      * 全部运行时读取，专门用来回答「现在到底装的是哪个版本」。
      */
     private void engineDetail(final boolean chm) {
@@ -1303,7 +1303,7 @@ public class UnifiedActivity extends Activity {
             b.append("── 实测内核 ──\n");
             for (String s : vi.kernels) b.append("  · ").append(s).append('\n');
             final String report = b.toString();
-            Sheet s = sheet(chm ? "ℹ️ ChmlFrp 引擎详情" : "ℹ️ Cpolar 引擎详情",
+            Sheet s = sheet(chm ? "ℹ ChmlFrp 引擎详情" : "ℹ Cpolar 引擎详情",
                     "版本号 / 内核 / 状态全部运行时读取");
             ScrollView scr = new ScrollView(this);
             scr.addView(mono(report, 11, 0xFFC6D6E8));
@@ -1433,40 +1433,40 @@ public class UnifiedActivity extends Activity {
                 UsageStore.add(UnifiedActivity.this, "站点", "停止");
             }
         }));
-        s.box.addView(btn("🌐  本机预览", 1, new View.OnClickListener() {
+        s.box.addView(btn("  本机预览", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (!MiniWebServer.get().isRunning()) { toast("请先启动站点"); return; }
                 open(MiniWebServer.get().localUrl());
             }
         }));
-        s.box.addView(btn("📁  站点文件（浏览 / 新建 / 删除）", 1, new View.OnClickListener() {
+        s.box.addView(btn("  站点文件（浏览 / 新建 / 删除）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { siteFiles(); }
         }));
-        s.box.addView(btn("📑  站点模板库", 1, new View.OnClickListener() {
+        s.box.addView(btn("  站点模板库", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { templatesHub(); }
         }));
-        s.box.addView(btn("⚙️  部署设置（端口 / 目录 / 开关）", 1, new View.OnClickListener() {
+        s.box.addView(btn("⚙  部署设置（端口 / 目录 / 开关）", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { deploySettings(); }
         }));
-        s.box.addView(btn("✏️  编辑 index.html", 1, new View.OnClickListener() {
+        s.box.addView(btn("✏  编辑 index.html", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { siteEditor("index.html"); }
         }));
-        s.box.addView(btn("📋  复制隧道配置片段", 1, new View.OnClickListener() {
+        s.box.addView(btn("  复制隧道配置片段", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 copy("统一隧道 隧道配置片段",
                         DeployStore.tunnelSnippets(DeployStore.port(UnifiedActivity.this)));
             }
         }));
-        s.box.addView(btn("🌐  状态与访问日志", 1, new View.OnClickListener() {
+        s.box.addView(btn("  状态与访问日志", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { siteStatus(); }
         }));
-        s.box.addView(btn("🔄  重置示例站点", 1, new View.OnClickListener() {
+        s.box.addView(btn("  重置示例站点", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 DeployStore.resetDemoSite(UnifiedActivity.this);
                 toast("示例站点已重置"); refreshDeployUI(summary, live);
             }
         }));
-        s.box.addView(btn("📦  全版本下载中心", 1, new View.OnClickListener() {
+        s.box.addView(btn("  全版本下载中心", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { downloadHub(); }
         }));
         s.addButton("关闭", 2, null);
@@ -1528,7 +1528,7 @@ public class UnifiedActivity extends Activity {
                     row.setOrientation(LinearLayout.HORIZONTAL);
                     row.setGravity(Gravity.CENTER_VERTICAL);
                     row.setPadding(0, dp(6), 0, dp(6));
-                    TextView n = text((f.isDirectory() ? "📁 " : "📄 ") + f.getName(),
+                    TextView n = text((f.isDirectory() ? " " : " ") + f.getName(),
                             12, Design.TEXT, false);
                     row.addView(n, new LinearLayout.LayoutParams(0, WRAP, 1));
                     TextView sz = text(f.isDirectory() ? "目录"
@@ -1576,7 +1576,7 @@ public class UnifiedActivity extends Activity {
                 } catch (Throwable t) { toast("新建失败：" + t.getMessage()); }
             }
         });
-        s.addStickyButton("🔄 刷新列表", 1, new View.OnClickListener() {
+        s.addStickyButton(" 刷新列表", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { reload[0].run(); toast("已刷新"); }
         });
         s.addButton("关闭", 2, null);
@@ -1588,7 +1588,7 @@ public class UnifiedActivity extends Activity {
     /** 部署设置：端口 / 目录 / 局域网 / 脚本 API / token。 */
     private void deploySettings() {
         final Sheet[] holder = new Sheet[1];
-        Sheet s = sheet("⚙️ 部署设置", "改完点保存；运行中改设置需重启站点生效");
+        Sheet s = sheet("⚙ 部署设置", "改完点保存；运行中改设置需重启站点生效");
         holder[0] = s;
         final EditText ep = input("本地端口（1024~65535）", String.valueOf(DeployStore.port(this)), false);
         ep.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
@@ -1622,7 +1622,7 @@ public class UnifiedActivity extends Activity {
 
         s.box.addView(mono("API Token（仅本机有效）：\n" + DeployStore.token(this),
                 11, 0xFFC6D6E8), lp(0, 10));
-        s.box.addView(btn("🔄  重新生成 Token", 1, new View.OnClickListener() {
+        s.box.addView(btn("  重新生成 Token", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 DeployStore.renewToken(UnifiedActivity.this);
                 toast("Token 已更新");
@@ -1630,7 +1630,7 @@ public class UnifiedActivity extends Activity {
                 h.post(new Runnable() { @Override public void run() { deploySettings(); } });
             }
         }));
-        s.box.addView(btn("💾  保存设置", 0, new View.OnClickListener() {
+        s.box.addView(btn("  保存设置", 0, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 try {
                     int p = Integer.parseInt(ep.getText().toString().trim());
@@ -1661,7 +1661,7 @@ public class UnifiedActivity extends Activity {
     private void siteEditor(final String name) {
         DeployStore.ensureDemoSite(this);
         final Sheet[] holder = new Sheet[1];
-        Sheet s = sheet("✏️ 编辑站点文件", name + " · 保存后刷新浏览器即可生效");
+        Sheet s = sheet("✏ 编辑站点文件", name + " · 保存后刷新浏览器即可生效");
         holder[0] = s;
         final java.io.File[] cur = {new java.io.File(DeployStore.siteDir(this), name)};
         final EditText ed = input("文件内容", readSiteFile(cur[0]), true);
@@ -1689,7 +1689,7 @@ public class UnifiedActivity extends Activity {
         s.box.addView(row, lp(0, 6));
         s.box.addView(mono("提示：把手机上的网页文件放进这个目录，或用上面的「部署设置」指向你自己的目录。",
                 10, 0xFF7E94AC), lp(0, 6));
-        s.addButton("💾 保存", 0, new View.OnClickListener() {
+        s.addButton(" 保存", 0, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 saveSiteFile(cur[0], ed.getText().toString());
                 toast("已保存 " + cur[0].getName());
@@ -1726,7 +1726,7 @@ public class UnifiedActivity extends Activity {
         finally { if (o != null) try { o.close(); } catch (Throwable ignored) {} }
     }
 
-    /** 💻 代码速跑：粘贴脚本 / 点模板 → 子线程执行 → 回主线程刷结果。 */
+    /**  代码速跑：粘贴脚本 / 点模板 → 子线程执行 → 回主线程刷结果。 */
     private static String lastSnippetOut = "";   // v4.1.0：重开弹窗也保留上次输出
 
     private void snippetRunner() {
@@ -1817,7 +1817,7 @@ public class UnifiedActivity extends Activity {
     }
 
 
-    /** 🌐 站点状态 + 访问日志。 */
+    /**  站点状态 + 访问日志。 */
     private void siteStatus() {
         Sheet s = sheet("本地站点状态 / 访问日志", "MiniWeb · 每 2 秒自动刷新");
         final TextView body = mono(MiniWebServer.get().status() + "\n── 最近访问 ──\n"
@@ -1825,19 +1825,19 @@ public class UnifiedActivity extends Activity {
         ScrollView scr = new ScrollView(this);
         scr.addView(body);
         s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, sheetBodyHeight()));
-        s.addStickyButton("🔄 立即刷新", 0, new View.OnClickListener() {
+        s.addStickyButton(" 立即刷新", 0, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 body.setText(MiniWebServer.get().status() + "\n── 最近访问 ──\n"
                         + MiniWebServer.get().logText());
                 toast("已刷新（弹窗保持打开）");
             }
         });
-        s.addStickyButton("🧹 清空日志", 1, new View.OnClickListener() {
+        s.addStickyButton(" 清空日志", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 MiniWebServer.get().clearLogs(); toast("日志已清空（弹窗保持打开）");
             }
         });
-        s.addStickyButton("📋 复制状态", 1, new View.OnClickListener() {
+        s.addStickyButton(" 复制状态", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { copy("统一隧道 站点状态", MiniWebServer.get().status()); }
         });
         s.addButton("关闭", 2, null);
@@ -1861,7 +1861,7 @@ public class UnifiedActivity extends Activity {
 
     /** 「能力与限制」说明，避免把创意功能吹成全能后端。 */
     private void deployLimits() {
-        Sheet s = sheet("ℹ️ 能做什么 / 不能做什么", "如实说明，不画饼");
+        Sheet s = sheet("ℹ 能做什么 / 不能做什么", "如实说明，不画饼");
         s.box.addView(mono(
                 "✅ 能跑\n"
               + "  · 静态网站：HTML / CSS / JS / 图片 / 字体，选个目录就能起\n"
@@ -1873,10 +1873,10 @@ public class UnifiedActivity extends Activity {
               + "  · Node.js / Python / PHP / Docker / MySQL / Redis\n"
               + "    这些都需要额外的可执行二进制或运行时，本 App 不内置、不下载、不提权\n"
               + "  · 真正的动态后端框架、数据库、长连接推送\n\n"
-              + "🌐 公网怎么来\n"
+              + " 公网怎么来\n"
               + "  本 App 不提供任何服务器、节点或域名。公网访问完全靠你自己在\n"
               + "  ChmlFrp / Cpolar 控制台配置的隧道：把本地端口填进隧道 → 启动 → 拿公网地址。\n\n"
-              + "🔒 安全\n"
+              + " 安全\n"
               + "  · 默认只监听 127.0.0.1，外部设备连不上\n"
               + "  · /api/run 默认关闭；开启后必须带一次性 token\n"
               + "  · 局域网模式（0.0.0.0）下 /api/run 强制拒绝，避免别人远程执行脚本\n"
@@ -1894,10 +1894,10 @@ public class UnifiedActivity extends Activity {
         s.show();
     }
 
-    /** 📦 全版本下载中心：统一 2 + chm 2 + cpo 1，三仓库互链。 */
+    /**  全版本下载中心：统一 2 + chm 2 + cpo 1，三仓库互链。 */
     private void downloadHub() {
         final Sheet[] holder = new Sheet[1];
-        Sheet s = sheet("📦 全版本下载中心", "统一 2 版 + chm 2 版 + cpo 1 版 · 三仓库互链");
+        Sheet s = sheet(" 全版本下载中心", "统一 2 版 + chm 2 版 + cpo 1 版 · 三仓库互链");
         holder[0] = s;
         s.box.addView(mono(ReleaseLinks.report(), 10, 0xFF9AB4CC), lp(0, 2));
         String last = "";
@@ -1939,7 +1939,7 @@ public class UnifiedActivity extends Activity {
         s.box.addView(mono(it.line() + "\n\n说明\n" + it.note
                 + "\n\n主包 / -allabi / 独立版的唯一区别是带几份内核；\n"
                 + "代码、dex、功能、签名、权限完全相同。\n"
-                + "不放心装的是哪个？回大厅点「🔍 版本与包型自检」，运行时打开 APK 数 ABI 目录。",
+                + "不放心装的是哪个？回大厅点「 版本与包型自检」，运行时打开 APK 数 ABI 目录。",
                 11, 0xFFC6D6E8), lp(0, 4));
         s.addButton("打开直链", 0, new View.OnClickListener() {
             @Override public void onClick(View v) { open(it.url); }
@@ -1964,7 +1964,7 @@ public class UnifiedActivity extends Activity {
         final String[] bodies = {
             "它只是个「本地启动器」：帮你把手机上的服务（网站、端口）通过\n"
                 + "ChmlFrp 或 Cpolar 的隧道发出去。\n\n"
-                + "⚠️ 本 App 不提供任何服务器、节点、域名或证书。\n"
+                + "⚠ 本 App 不提供任何服务器、节点、域名或证书。\n"
                 + "账号、令牌、节点、套餐、可用性都由官方决定。\n\n"
                 + "App 里自带一个零依赖的本地网站服务器（MiniWeb），\n"
                 + "能跑静态网站和 shell 脚本当轻量后端；\n"
@@ -1979,38 +1979,38 @@ public class UnifiedActivity extends Activity {
                 + "免费三级域名通常只有 HTTP，用 https:// 会报\n"
                 + "ERR_SSL_UNRECOGNIZED_NAME_ALERT（-159）。",
 
-            "推荐按这个顺序点（首屏「🚀 一键启动」也是这个流程）：\n\n"
-                + "  1. 「🌐 本地建站」→ 启动本地站点 → 本机预览能打开\n"
-                + "  2. 「🔌 探测本地端口」确认有服务在跑\n"
-                + "  3. 复制「📋 隧道配置片段」→ 填进控制台 → 启动隧道\n"
+            "推荐按这个顺序点（首屏「 一键启动」也是这个流程）：\n\n"
+                + "  1. 「 本地建站」→ 启动本地站点 → 本机预览能打开\n"
+                + "  2. 「 探测本地端口」确认有服务在跑\n"
+                + "  3. 复制「 隧道配置片段」→ 填进控制台 → 启动隧道\n"
                 + "  4. 复制控制台给的 http:// 公网地址，在浏览器打开\n\n"
-                + "任何一步卡住，去「🩺 访问排障」按症状查。",
+                + "任何一步卡住，去「 访问排障」按症状查。",
 
             "两条占了绝大多数的情况：\n\n"
                 + "① 浏览器显示「页面不存在 / Powered by ChmlFrp」\n"
                 + "   → 隧道没连上，或本地端口上根本没有服务。\n"
-                + "   先点「🔌 探测本地端口」，再去控制台确认隧道「已连接」。\n\n"
+                + "   先点「 探测本地端口」，再去控制台确认隧道「已连接」。\n\n"
                 + "② 出错 -159 / ERR_SSL_UNRECOGNIZED_NAME_ALERT\n"
                 + "   → 用 https:// 访问了只有 HTTP 的免费域名。\n"
                 + "   把地址改成 http://，关掉浏览器的「安全升级 HTTPS」。\n\n"
                 + "记住：先本机 127.0.0.1 能开，再谈公网。",
 
             "主界面从上到下是这样排的：\n\n"
-                + "  · 顶部「👋 新手引导」+「📊 当前状态」：一眼看差在哪一步\n"
+                + "  · 顶部「 新手引导」+「 当前状态」：一眼看差在哪一步\n"
                 + "  · 「常用」四宫格：一键启动 / 本地建站 / 访问排障 / 下载中心\n"
-                + "  · 「🎁 v4.0.10 新增」：外观、备份、站点模板、使用记录、端口速查\n"
+                + "  · 「 v4.0.10 新增」：外观、备份、站点模板、使用记录、端口速查\n"
                 + "  · 再往下是引擎总览、本机环境、创意功能\n"
                 + "  · 30 多个诊断/设置按钮收在「▼ 展开全部功能」，默认折叠\n\n"
-                + "看不清字：去「🎨 外观与易用性」调大字号或切紧凑布局。\n"
-                + "换手机：用「📋 设置备份 / 恢复」把偏好带走。\n"
-                + "不知道写什么网页：用「📑 站点模板库」一键换页。",
+                + "看不清字：去「 外观与易用性」调大字号或切紧凑布局。\n"
+                + "换手机：用「 设置备份 / 恢复」把偏好带走。\n"
+                + "不知道写什么网页：用「 站点模板库」一键换页。",
         };
         if (step >= titles.length) {
             sp.edit().putBoolean("onboarded_v409", true).apply();
             toast("引导完成，去首屏四个大卡片开始吧");
             return;
         }
-        Sheet s = sheet("👋 新手引导", titles[step]);
+        Sheet s = sheet(" 新手引导", titles[step]);
         s.step(step + 1, titles.length);
         s.box.addView(mono(bodies[step], 12, 0xFFD3E3F2), lp(0, 4));
         s.addButton(step == titles.length - 1 ? "✓  开始使用" : "下一步 →", 0,
@@ -2029,20 +2029,20 @@ public class UnifiedActivity extends Activity {
         s.show();
     }
 
-    /** 🚀 一键启动：把「预检 → 起站点 → 探测端口 → 隧道配置」串成一条线。 */
+    /**  一键启动：把「预检 → 起站点 → 探测端口 → 隧道配置」串成一条线。 */
     private void quickStart() {
         UsageStore.add(this, "一键启动", "打开四步流程");
-        Sheet s = sheet("🚀 一键启动", "按顺序做，四步把网站发到公网");
+        Sheet s = sheet(" 一键启动", "按顺序做，四步把网站发到公网");
         s.box.addView(mono(
                 "① 先让本地服务跑起来\n"
-              + "   「🌐 本地建站」→ ▶ 启动本地站点 → 本机预览能打开\n\n"
+              + "   「 本地建站」→ ▶ 启动本地站点 → 本机预览能打开\n\n"
               + "② 确认本地端口真的有服务\n"
-              + "   点下面的「🔌 探测本地端口」，必须看到 HTTP 响应\n\n"
+              + "   点下面的「 探测本地端口」，必须看到 HTTP 响应\n\n"
               + "③ 把本地端口填进隧道\n"
-              + "   复制「📋 隧道配置片段」→ 进 ChmlFrp / Cpolar 控制台 → 启动隧道\n\n"
+              + "   复制「 隧道配置片段」→ 进 ChmlFrp / Cpolar 控制台 → 启动隧道\n\n"
               + "④ 用控制台给的地址访问\n"
               + "   免费三级域名用 http://，不要用 https://\n\n"
-              + "⚠️ 本 App 不提供服务器、节点、域名、证书；公网可用性由官方决定。",
+              + "⚠ 本 App 不提供服务器、节点、域名、证书；公网可用性由官方决定。",
                 12, 0xFFD3E3F2), lp(0, 4));
         s.box.addView(mono("当前本地站点：" + (MiniWebServer.get().isRunning()
                 ? "● 运行中 · " + MiniWebServer.get().localUrl() : "○ 未运行（先去启动）")
@@ -2071,11 +2071,11 @@ public class UnifiedActivity extends Activity {
         s.show();
     }
 
-    /** 🔌 本地端口探测：子线程跑，结果回主线程显示。 */
+    /**  本地端口探测：子线程跑，结果回主线程显示。 */
     private void probePort() {
         final int port = DeployStore.port(this);
         UsageStore.add(this, "端口探测", "127.0.0.1:" + port);
-        Sheet s = sheet("🔌 探测本地端口", "127.0.0.1:" + port);
+        Sheet s = sheet(" 探测本地端口", "127.0.0.1:" + port);
         final TextView out = mono("探测中…", 11, 0xFFC6D6E8);
         s.box.addView(out, lp(0, 4));
         s.addButton("重新探测", 0, new View.OnClickListener() {
@@ -2099,9 +2099,9 @@ public class UnifiedActivity extends Activity {
         }, "port-probe").start();
     }
 
-    /** 🩺 公网访问排障：把两张真机截图做成可点选的诊断。 */
+    /**  公网访问排障：把两张真机截图做成可点选的诊断。 */
     private void accessDoctor() {
-        Sheet s = sheet("🩺 公网访问排障", "按你看到的现象选一条");
+        Sheet s = sheet(" 公网访问排障", "按你看到的现象选一条");
         s.box.addView(mono("先做一次本地端口探测，能排除一半的问题。\n"
                 + "免费三级域名请用 http://，不要用 https://。", 11, 0xFF9AB4CC), lp(0, 2));
         for (int i = 0; i < AccessDoctor.CASES.length; i++) {
@@ -2115,17 +2115,17 @@ public class UnifiedActivity extends Activity {
             }));
         }
         s.box.addView(mono("── 工具 ──", 11, 0xFF6CC4FF), lp(0, 12));
-        s.addButton("🔌 探测本地端口", 1, new View.OnClickListener() {
+        s.addButton(" 探测本地端口", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 h.post(new Runnable() { @Override public void run() { probePort(); } });
             }
         });
-        s.addButton("🔒 把 https 改成 http", 1, new View.OnClickListener() {
+        s.addButton(" 把 https 改成 http", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 h.post(new Runnable() { @Override public void run() { httpFixer(); } });
             }
         });
-        s.addButton("📋 复制综合报告", 1, new View.OnClickListener() {
+        s.addButton(" 复制综合报告", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 PortProbe.Result r = PortProbe.probe(DeployStore.port(UnifiedActivity.this));
                 copy("统一隧道 访问排障", AccessDoctor.report("", DeployStore.port(UnifiedActivity.this),
@@ -2138,14 +2138,14 @@ public class UnifiedActivity extends Activity {
 
     private void accessDoctorCase(final int idx) {
         final AccessDoctor.Case c = AccessDoctor.CASES[idx];
-        Sheet s = sheet("🩺 排障", c.title);
+        Sheet s = sheet(" 排障", c.title);
         s.box.addView(mono(c.text(), 12, 0xFFD3E3F2), lp(0, 4));
-        s.addButton("🔌 探测本地端口", 0, new View.OnClickListener() {
+        s.addButton(" 探测本地端口", 0, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 h.post(new Runnable() { @Override public void run() { probePort(); } });
             }
         });
-        s.addButton("📋 复制检查清单", 1, new View.OnClickListener() {
+        s.addButton(" 复制检查清单", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { copy("统一隧道 排障清单", c.text()); }
         });
         s.addButton("返回", 2, new View.OnClickListener() {
@@ -2158,7 +2158,7 @@ public class UnifiedActivity extends Activity {
 
     /** 一键把 https:// 改成 http://，对应图 69 的 -159 报错。 */
     private void httpFixer() {
-        Sheet s = sheet("🔒 改成 http 访问", "ERR_SSL_UNRECOGNIZED_NAME_ALERT / -159");
+        Sheet s = sheet(" 改成 http 访问", "ERR_SSL_UNRECOGNIZED_NAME_ALERT / -159");
         final EditText ed = input("粘贴你打不开的完整地址（https://…）", "https://ltw.frp.one/", false);
         s.box.addView(mono("失败网址", 11, 0xFF8FD0FF), lp(0, 2));
         s.box.addView(ed, lp(0, 4));
@@ -2270,19 +2270,19 @@ public class UnifiedActivity extends Activity {
         ovSet(ovTunnel, t, (chm || cpo) ? Design.OK : Design.WARN);
         ovSet(ovPort, port + " · http://（非 https）", Design.TEXT);
         String next;
-        if (!site) next = "👉 下一步：去「站点」启动本地站点，本机预览能打开再谈公网。";
-        else if (!(chm || cpo)) next = "👉 下一步：去「工具」启动隧道，确认日志 login / proxy 成功。";
-        else if (urls.isEmpty()) next = "👉 隧道在跑但还没读到公网地址；进对应控制台看分配的域名，"
+        if (!site) next = " 下一步：去「站点」启动本地站点，本机预览能打开再谈公网。";
+        else if (!(chm || cpo)) next = " 下一步：去「工具」启动隧道，确认日志 login / proxy 成功。";
+        else if (urls.isEmpty()) next = " 隧道在跑但还没读到公网地址；进对应控制台看分配的域名，"
                 + "或点上面「⟳ 刷新」。";
-        else next = "👉 本地与隧道都在跑；复制上面的公网地址发给别人。打不开去「访问排障」。";
+        else next = " 本地与隧道都在跑；复制上面的公网地址发给别人。打不开去「访问排障」。";
         ovNext.setText(next);
     }
 
 
-    /** 🎨 外观与易用性：字号 / 密度 / 动效 / 强调色，一处设置全 App 生效。 */
+    /**  外观与易用性：字号 / 密度 / 动效 / 强调色，一处设置全 App 生效。 */
     private void appearanceHub() {
         UsageStore.add(this, "外观", "打开外观设置");
-        Sheet s = sheet("🎨 外观与易用性", "一处设置，全 App 生效");
+        Sheet s = sheet(" 外观与易用性", "一处设置，全 App 生效");
         s.box.addView(mono("看不清字就调「大字号」；按钮太散就切「紧凑」；"
                 + "嫌动画晃眼就关「动效」。改完点「立即重绘」，主界面会按新设置重建。",
                 12, 0xFFD3E3F2), lp(0, 4));
@@ -2292,13 +2292,13 @@ public class UnifiedActivity extends Activity {
         final boolean[] mo = {sp.getBoolean("motion", true)};
 
         final android.widget.Button bFs = (android.widget.Button)
-                btn("🔤 字号：" + UiPrefs.fontLabel(fs[0]) + "（点按切换）", 1, null);
+                btn(" 字号：" + UiPrefs.fontLabel(fs[0]) + "（点按切换）", 1, null);
         bFs.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 fs[0] = (fs[0] + 1) % 3;
                 sp.edit().putInt("fontScale", fs[0]).apply();
                 UiPrefs.load(sp);
-                bFs.setText("🔤 字号：" + UiPrefs.fontLabel(fs[0]) + "（点按切换）");
+                bFs.setText(" 字号：" + UiPrefs.fontLabel(fs[0]) + "（点按切换）");
                 bFs.setTextSize(UiPrefs.sp(12.5f));
                 toast("字号：" + UiPrefs.fontLabel(fs[0]));
             }
@@ -2306,13 +2306,13 @@ public class UnifiedActivity extends Activity {
         s.box.addView(bFs);
 
         final android.widget.Button bDs = (android.widget.Button)
-                btn("📐 布局：" + UiPrefs.densityLabel(ds[0]) + "（点按切换）", 1, null);
+                btn(" 布局：" + UiPrefs.densityLabel(ds[0]) + "（点按切换）", 1, null);
         bDs.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 ds[0] = (ds[0] + 1) % 2;
                 sp.edit().putInt("density", ds[0]).apply();
                 UiPrefs.load(sp);
-                bDs.setText("📐 布局：" + UiPrefs.densityLabel(ds[0]) + "（点按切换）");
+                bDs.setText(" 布局：" + UiPrefs.densityLabel(ds[0]) + "（点按切换）");
                 toast("布局：" + UiPrefs.densityLabel(ds[0]));
             }
         });
@@ -2334,14 +2334,14 @@ public class UnifiedActivity extends Activity {
         s.box.addView(mono("── 强调色（4 色主题）──", 11, 0xFF6CC4FF), lp(0, 12));
         final int[] ai = {sp.getInt("accentIdx", 0)};
         final android.widget.Button bAc = (android.widget.Button)
-                btn("🎨 当前：" + ACCENT_NAMES[Math.max(0, Math.min(3, ai[0]))]
+                btn(" 当前：" + ACCENT_NAMES[Math.max(0, Math.min(3, ai[0]))]
                         + "（点按切换）", 1, null);
         bAc.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 ai[0] = (ai[0] + 1) % ACCENTS.length;
                 sp.edit().putInt("accentIdx", ai[0]).apply();
                 applyAccent();
-                bAc.setText("🎨 当前：" + ACCENT_NAMES[ai[0]] + "（点按切换）");
+                bAc.setText(" 当前：" + ACCENT_NAMES[ai[0]] + "（点按切换）");
                 toast("已切到 " + ACCENT_NAMES[ai[0]] + "，重绘后生效");
             }
         });
@@ -2365,16 +2365,16 @@ public class UnifiedActivity extends Activity {
         s.show();
     }
 
-    /** 📋 设置备份 / 恢复：剪贴板文本，脱敏、零权限、零联网。 */
+    /**  设置备份 / 恢复：剪贴板文本，脱敏、零权限、零联网。 */
     private void backupHub() {
         UsageStore.add(this, "备份", "打开备份/恢复");
-        Sheet s = sheet("📋 设置备份 / 恢复", "换机 / 重装前把偏好带走");
+        Sheet s = sheet(" 设置备份 / 恢复", "换机 / 重装前把偏好带走");
         s.box.addView(mono(BackupStore.note(), 11, 0xFF9AB4CC), lp(0, 4));
         final EditText ed = input("粘贴备份文本（UNIBAK1: 开头）", "", true);
         ed.setMinLines(3);
         s.box.addView(mono("导入框", 11, 0xFF8FD0FF), lp(0, 10));
         s.box.addView(ed, lp(0, 3));
-        s.addButton("📤 导出并复制", 0, new View.OnClickListener() {
+        s.addButton(" 导出并复制", 0, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String t = BackupStore.export(UnifiedActivity.this, sp);
                 if (t.length() == 0) { toast("导出失败"); return; }
@@ -2384,7 +2384,7 @@ public class UnifiedActivity extends Activity {
                 toast("已复制到剪贴板，粘到备忘录或发给自己的另一台设备");
             }
         });
-        s.addButton("📥 导入并恢复", 1, new View.OnClickListener() {
+        s.addButton(" 导入并恢复", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String err = BackupStore.apply(UnifiedActivity.this, sp,
                         ed.getText().toString());
@@ -2400,10 +2400,10 @@ public class UnifiedActivity extends Activity {
         s.show();
     }
 
-    /** 📑 站点模板库：4 套零依赖页面一键写入 app_www，自动备份旧页。 */
+    /**  站点模板库：4 套零依赖页面一键写入 app_www，自动备份旧页。 */
     private void templatesHub() {
         UsageStore.add(this, "模板", "打开站点模板库");
-        Sheet s = sheet("📑 站点模板库", "不用会写 HTML 也能换个能跑的页面");
+        Sheet s = sheet(" 站点模板库", "不用会写 HTML 也能换个能跑的页面");
         s.box.addView(mono("写入前会把当前 index.html 备份成 index.html.bak，随时能换回来。\n"
                 + "模板零外部依赖，离线也能打开；静态页之外跑不了 Node / Python / PHP。",
                 11, 0xFF9AB4CC), lp(0, 4));
@@ -2428,7 +2428,7 @@ public class UnifiedActivity extends Activity {
                 toast(ok ? "已恢复备份页" : "没有找到备份（先写过一次模板才有）");
             }
         });
-        s.addButton("🌐 本机预览", 1, new View.OnClickListener() {
+        s.addButton(" 本机预览", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 open(MiniWebServer.get().isRunning()
                         ? MiniWebServer.get().localUrl() : "http://127.0.0.1:" + DeployStore.port(UnifiedActivity.this));
@@ -2438,14 +2438,14 @@ public class UnifiedActivity extends Activity {
         s.show();
     }
 
-    /** 🕘 本机使用记录：时间线，只记动作与结论。 */
+    /**  本机使用记录：时间线，只记动作与结论。 */
     private void usageHub() {
-        Sheet s = sheet("🕘 本机使用记录", "只在本机 · 不联网 · 最多 60 条");
+        Sheet s = sheet(" 本机使用记录", "只在本机 · 不联网 · 最多 60 条");
         s.box.addView(mono(UsageStore.text(this), 11, 0xFFD3E3F2), lp(0, 4));
-        s.addButton("📋 复制全部", 1, new View.OnClickListener() {
+        s.addButton(" 复制全部", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { copy("统一隧道 使用记录", UsageStore.text(UnifiedActivity.this)); }
         });
-        s.addButton("🧹 清空记录", 2, new View.OnClickListener() {
+        s.addButton(" 清空记录", 2, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 UsageStore.clear(UnifiedActivity.this);
                 toast("已清空");
@@ -2455,10 +2455,10 @@ public class UnifiedActivity extends Activity {
         s.show();
     }
 
-    /** 🔢 端口速查 + 一键改端口：新手最常问「我该填哪个端口」。 */
+    /**  端口速查 + 一键改端口：新手最常问「我该填哪个端口」。 */
     private void portCheatSheet() {
         UsageStore.add(this, "端口", "打开端口速查");
-        Sheet s = sheet("🔢 端口速查 / 改端口", "隧道里的本地端口要和这里一致");
+        Sheet s = sheet(" 端口速查 / 改端口", "隧道里的本地端口要和这里一致");
         s.box.addView(mono(
                 "常用端口\n"
               + "  8080   本 App 内置站点默认（推荐）\n"
@@ -2485,7 +2485,7 @@ public class UnifiedActivity extends Activity {
                 } catch (Throwable t) { toast("请输入数字"); }
             }
         });
-        s.addButton("🔌 探测当前端口", 1, new View.OnClickListener() {
+        s.addButton(" 探测当前端口", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 h.post(new Runnable() { @Override public void run() { probePort(); } });
             }
@@ -2611,7 +2611,7 @@ public class UnifiedActivity extends Activity {
     private void compatReport() {
         try {
             final KernelCompat.Result r = KernelCompat.run(this);
-            Sheet sh = sheet("📱 设备兼容报告", "如实判定，不承诺「所有手机」");
+            Sheet sh = sheet(" 设备兼容报告", "如实判定，不承诺「所有手机」");
             ScrollView scr = new ScrollView(this);
             scr.addView(mono(r.report, 11, 0xFFC6D6E8));
             sh.box.addView(scr, new LinearLayout.LayoutParams(MATCH, sheetBodyHeight()));
@@ -2646,9 +2646,9 @@ public class UnifiedActivity extends Activity {
                     String[] q = VersionHistory.ENTRIES[n - 1 - i].split("\\|", 4);
                     out[i] = q[0] + "  ·  " + q[1];
                 }
-                out[show] = "📜 查看全部 " + n + " 条时间线";
+                out[show] = " 查看全部 " + n + " 条时间线";
                 out[show + 1] = "⬇ 归档 Release（历史 APK + 源码）";
-                out[show + 2] = "📄 仓库 HISTORY.md";
+                out[show + 2] = " 仓库 HISTORY.md";
                 return out;
             }
             @Override public void onClick(int i) {
@@ -2661,7 +2661,7 @@ public class UnifiedActivity extends Activity {
                 else showVersion(n - 1 - i);
             }
         };
-        Sheet sh = sheet("🕘 版本历史", VersionHistory.ENTRIES.length + " 个版本 · 最近 " + recent + " 条");
+        Sheet sh = sheet(" 版本历史", VersionHistory.ENTRIES.length + " 个版本 · 最近 " + recent + " 条");
         holder[0] = sh;
         // v4.0.7 UI：这里原来放整份时间线在 150dp 的滚动框里，
         // 外层再滚一次就把顶部切掉半行（用户截图）。改成静态「最近 6 条」摘要，
@@ -2687,7 +2687,7 @@ public class UnifiedActivity extends Activity {
     }
 
     private void allVersions() {
-        Sheet s = sheet("📜 全部版本时间线", VersionHistory.ENTRIES.length + " 条 · 三个仓库");
+        Sheet s = sheet(" 全部版本时间线", VersionHistory.ENTRIES.length + " 条 · 三个仓库");
         ScrollView scr = new ScrollView(this);
         scr.addView(mono(VersionHistory.text(), 10, 0xFFC6D6E8));
         s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(330)));
@@ -2720,7 +2720,7 @@ public class UnifiedActivity extends Activity {
             SharedPreferences b = getSharedPreferences("cpolar", Context.MODE_PRIVATE);
             String ha = a.getString(NetProbe.KEY_HISTORY, "");
             String hb = b.getString(NetProbe.KEY_HISTORY, "");
-            StringBuilder r = new StringBuilder("📈 延迟趋势 · 最近 12 次后台采样\n\n");
+            StringBuilder r = new StringBuilder(" 延迟趋势 · 最近 12 次后台采样\n\n");
             r.append("ChmlFrp  ").append(NetProbe.sparkline(ha)).append('\n')
              .append("  当前 ").append(a.getString(NetProbe.KEY_TEXT, "未检测")).append("\n\n");
             r.append("Cpolar   ").append(NetProbe.sparkline(hb)).append('\n')
@@ -2729,7 +2729,7 @@ public class UnifiedActivity extends Activity {
              .append("每 20 秒采样一次（隧道运行时），数据只存本机，卸载即清除。\n")
              .append("测的是 TCP connect 往返，非 ICMP PING；只反映链路，不代表服务端接受隧道。");
             final String text = r.toString();
-            Sheet s = sheet("📈 延迟趋势", "本机缓存 · 零联网");
+            Sheet s = sheet(" 延迟趋势", "本机缓存 · 零联网");
             ScrollView scr = new ScrollView(this);
             scr.addView(mono(text, 12, 0xFFC6D6E8));
             s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(210)));
@@ -2745,7 +2745,7 @@ public class UnifiedActivity extends Activity {
     private void healthScore() {
         try {
             final HealthScore.Report r = HealthScore.evaluate(this);
-            Sheet s = sheet("🩺 运行健康分", r.score + " / 100 · " + r.grade);
+            Sheet s = sheet(" 运行健康分", r.score + " / 100 · " + r.grade);
             ScrollView scr = new ScrollView(this);
             scr.addView(mono(r.text(), 11, 0xFFC6D6E8));
             s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(320)));
@@ -2761,7 +2761,7 @@ public class UnifiedActivity extends Activity {
     private void snapshots() {
         try {
             final java.util.List<ConfigSnapshot.Item> list = ConfigSnapshot.list(this);
-            Sheet s = sheet("📸 配置快照", list.size() + " 份 · 最多 5 份 · 只存本机");
+            Sheet s = sheet(" 配置快照", list.size() + " 份 · 最多 5 份 · 只存本机");
             if (list.isEmpty()) {
                 s.box.addView(mono("还没有快照。\n\n每次在控制台保存配置 / YAML 时会自动留一份，"
                         + "改坏了可以一键回到上一个能跑的状态。", 12, 0xFF9AB4CC), lp(0, 6));
@@ -2795,7 +2795,7 @@ public class UnifiedActivity extends Activity {
     }
 
     private void snapshotDetail(final ConfigSnapshot.Item it) {
-        Sheet s = sheet("📸 " + it.engine + " · " + it.time, it.label + " · 内容已脱敏展示");
+        Sheet s = sheet(" " + it.engine + " · " + it.time, it.label + " · 内容已脱敏展示");
         ScrollView scr = new ScrollView(this);
         scr.addView(mono(ConfigSnapshot.redact(it.content), 11, 0xFFC6D6E8));
         s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(240)));
@@ -2849,7 +2849,7 @@ public class UnifiedActivity extends Activity {
                     catch (Throwable ignored) {}
                     h.post(new Runnable() {
                         @Override public void run() {
-                            Sheet s = sheet("📶 连接测试", "TCP 握手延迟 · 4 次采样");
+                            Sheet s = sheet(" 连接测试", "TCP 握手延迟 · 4 次采样");
                             ScrollView scr = new ScrollView(UnifiedActivity.this);
                             scr.addView(mono(report, 11, 0xFFC6D6E8));
                             s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(320)));
@@ -2876,7 +2876,7 @@ public class UnifiedActivity extends Activity {
     private void tokenExplain() {
         try {
             final String text = net.lyu323.unified.chm.TokenCare.statusText(this);
-            Sheet s = sheet("🔐 令牌为什么会过期", net.lyu323.unified.chm.TokenCare.state(this));
+            Sheet s = sheet(" 令牌为什么会过期", net.lyu323.unified.chm.TokenCare.state(this));
             ScrollView scr = new ScrollView(this);
             scr.addView(mono(text, 11, 0xFFC6D6E8));
             s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(330)));
@@ -2892,7 +2892,7 @@ public class UnifiedActivity extends Activity {
     private void browserLogin() {
         try {
             final String text = net.lyu323.unified.cpo.BrowserLogin.guide();
-            Sheet s = sheet("🌐 Cpolar 登录方式", "官方没有第三方 OAuth 端点");
+            Sheet s = sheet(" Cpolar 登录方式", "官方没有第三方 OAuth 端点");
             ScrollView scr = new ScrollView(this);
             scr.addView(mono(text, 11, 0xFFC6D6E8));
             s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(300)));
@@ -2918,7 +2918,7 @@ public class UnifiedActivity extends Activity {
         try {
             final String text = KernelInspector.report(this);
             KernelInspector.Info i = KernelInspector.inspect(this);
-            Sheet s = sheet("🔬 客户端内核体检", i.verdict);
+            Sheet s = sheet(" 客户端内核体检", i.verdict);
             ScrollView scr = new ScrollView(this);
             scr.addView(mono(text, 11, 0xFFC6D6E8));
             s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, dp(320)));
@@ -3111,7 +3111,7 @@ public class UnifiedActivity extends Activity {
         return new long[]{1200L, 1500L, 2000L}[i];
     }
 
-    /** 🎬 启动动画：4 种样式 × 3 档时长 × 总开关，点跳过按钮也能立即结束。 */
+    /**  启动动画：4 种样式 × 3 档时长 × 总开关，点跳过按钮也能立即结束。 */
     private void splashSettings() {
         final boolean on = sp.getBoolean("fx3d", true);
         final String[] items = {
@@ -3124,7 +3124,7 @@ public class UnifiedActivity extends Activity {
             "时长 2.0 秒（慢）" + mark(sp.getInt("splashSpeed", 1) == 2),
             on ? "⏻ 关闭启动动画" : "⏻ 开启启动动画",
         };
-        sheet("🎬 启动动画设置", "下次启动生效 · 播放中点右上角「跳过」可立即进入",
+        sheet(" 启动动画设置", "下次启动生效 · 播放中点右上角「跳过」可立即进入",
                 new SheetItems() {
                     @Override public String[] items() { return items; }
                     @Override public void onClick(int i) {
@@ -3138,13 +3138,13 @@ public class UnifiedActivity extends Activity {
 
     private static String mark(boolean b) { return b ? "   ✓" : ""; }
 
-    /** 🎨 强调色：4 色，影响主按钮 / 卡片描边 / 版本 chip / 启动舞台光弧。 */
+    /**  强调色：4 色，影响主按钮 / 卡片描边 / 版本 chip / 启动舞台光弧。 */
     private void accentSheet() {
         final String[] items = new String[ACCENT_NAMES.length];
         int cur = Math.max(0, Math.min(ACCENT_NAMES.length - 1, sp.getInt("accentIdx", 0)));
         for (int i = 0; i < items.length; i++)
             items[i] = ACCENT_NAMES[i] + (i == cur ? "   ✓" : "");
-        sheet("🎨 强调色", "4 色主题 · 立即生效，重启后保持", new SheetItems() {
+        sheet(" 强调色", "4 色主题 · 立即生效，重启后保持", new SheetItems() {
             @Override public String[] items() { return items; }
             @Override public void onClick(int i) {
                 sp.edit().putInt("accentIdx", i).commit();
@@ -3154,7 +3154,7 @@ public class UnifiedActivity extends Activity {
         });
     }
 
-    /** 📦 存储占用：直接解释「下载 30MB / 安装后 62MB」的构成，不含任何水分。 */
+    /**  存储占用：直接解释「下载 30MB / 安装后 62MB」的构成，不含任何水分。 */
     private void storageInfo() {
         try {
             long apk = new java.io.File(getApplicationInfo().sourceDir).length();
@@ -3162,7 +3162,7 @@ public class UnifiedActivity extends Activity {
             long data = dirSize(getFilesDir());
             long cache = dirSize(getCacheDir());
             final String report =
-                  "📦 存储占用 · 统一隧道 v" + BuildInfo.VERSION + "\n\n"
+                  " 存储占用 · 统一隧道 v" + BuildInfo.VERSION + "\n\n"
                 + "下载包（APK，已压缩）   " + fmtSize(apk) + "\n"
                 + "系统解压的可执行内核     " + fmtSize(lib) + "\n"
                 + "应用数据                 " + fmtSize(data) + "\n"
@@ -3181,10 +3181,10 @@ public class UnifiedActivity extends Activity {
                 + "主包只带 arm64-v8a 一套内核，去掉了另外两个 ABI 目录\n"
                 + "（它们在 APK 里白占约 17 MB，这台设备永远用不到）：\n"
                 + "  下载包 30 MB → 约 12 MB，安装后 62 MB → 约 43 MB。\n"
-                + "其它架构设备请用同版本 -allabi 包，或在「🔬 内核体检」里导入对应客户端。\n"
-                + "当前装的是哪个包，去「🔍 版本与包型自检」自动识别。\n\n"
+                + "其它架构设备请用同版本 -allabi 包，或在「 内核体检」里导入对应客户端。\n"
+                + "当前装的是哪个包，去「 版本与包型自检」自动识别。\n\n"
                 + "清缓存只会清掉日志/临时文件，不会删除内核或配置。";
-            Sheet s = sheet("📦 存储占用 / 内核", "下载 " + fmtSize(apk)
+            Sheet s = sheet(" 存储占用 / 内核", "下载 " + fmtSize(apk)
                     + " · 合计 " + fmtSize(apk + lib + data + cache));
             ScrollView scr = new ScrollView(this);
             scr.addView(mono(report, 11, 0xFFC6D6E8));

@@ -18,25 +18,25 @@ public final class Ui {
     public static boolean GLASS = false;
     public static int THEME_ID = 0;
 
-    // ===== v4.1.0 Aurora：控制台与统一壳共用同一套色板（推倒重来）=====
-    public static int BLUE       = 0xFF5EE6C4;  // 主强调：薄荷
-    public static int BLUE_DARK  = 0xFF2FB89B;
-    public static int BLUE_LIGHT = 0xFF163A38;
-    public static int BG         = 0xFF080C13;
-    public static int CARD       = 0xFF121A27;
-    public static int LINE       = 0xFF25364D;
-    public static int TEXT       = 0xFFEAF2FF;
-    public static int MUTED      = 0xFF94AAC4;
-    public static int GREEN      = 0xFF4ADE80;
-    public static int RED        = 0xFFFB7185;
-    public static int LOG_BG     = 0xFF080D15;
-    public static int LOG_FG     = 0xFFBBD3EA;
-    public static int INPUT_BG   = 0xFF0F1724;
-    public static int PREVIEW_BG = 0xFF101A28;
-    public static int BAR_BG     = 0xFF111A28;
-    public static int WARN       = 0xFFFBBF24;
-    public static int HEADER_START = 0xFF10283C;
-    public static int HEADER_END   = 0xFF0B1626;
+    // ===== v5.0.0 统一系统风：两个引擎与统一壳共用同一套色板 =====
+    public static int BLUE       = 0xFF2F6BED;  // 主强调：蓝色
+    public static int BLUE_DARK  = 0xFF1E4FBF;
+    public static int BLUE_LIGHT = 0xFFE8EEFB;
+    public static int BG         = 0xFFF4F5F7;
+    public static int CARD       = 0xFFFFFFFF;
+    public static int LINE       = 0xFFE3E6EB;
+    public static int TEXT       = 0xFF1B2027;
+    public static int MUTED      = 0xFF8A919B;
+    public static int GREEN      = 0xFF2E9E63;
+    public static int RED        = 0xFFD24B4B;
+    public static int LOG_BG     = 0xFFFFFFFF;
+    public static int LOG_FG     = 0xFF3A424C;
+    public static int INPUT_BG   = 0xFFF7F8FA;
+    public static int PREVIEW_BG = 0xFFF7F8FA;
+    public static int BAR_BG     = 0xFFFFFFFF;
+    public static int WARN       = 0xFFC98A16;
+    public static int HEADER_START = 0xFFFFFFFF;
+    public static int HEADER_END   = 0xFFFFFFFF;
     public static boolean AURORA = true;
 
     private static int GLASS_CARD = 0;
@@ -44,8 +44,8 @@ public final class Ui {
 
     private Ui() {}
 
-    /** v4.1.0：Aurora 主强调色（与统一壳 Design.ACCENT 同值）。 */
-    public static int ACCENT() { return 0xFF5EE6C4; }
+    /** v5.0.0：统一主强调色（与统一壳 Design.ACCENT 同值）。 */
+    public static int ACCENT() { return 0xFF2F6BED; }
 
     /** 兼容旧调用。 */
     public static void apply(boolean dark) { apply(dark ? 1 : 0); }
@@ -76,6 +76,31 @@ public final class Ui {
         HEADER_END = d.headerEnd;
         GLASS_CARD = d.glassCard;
         GLASS_STROKE = d.glassStroke;
+        // ---- v5.0.0 统一系统风 ----
+        // 历史 21 套主题保留可选，但渲染统一收敛到同一套浅色值：
+        // 两个引擎、统一壳看起来完全一致，不再有浅色 / 蓝色 / 玻璃底纹。
+        DARK = false;
+        GLASS = false;
+        BG = 0xFFF4F5F7;
+        CARD = 0xFFFFFFFF;
+        LINE = 0xFFE3E6EB;
+        TEXT = 0xFF1B2027;
+        MUTED = 0xFF8A919B;
+        BLUE = 0xFF2F6BED;
+        BLUE_DARK = 0xFF1E4FBF;
+        BLUE_LIGHT = 0xFFE8EEFB;
+        GREEN = 0xFF2E9E63;
+        RED = 0xFFD24B4B;
+        WARN = 0xFFC98A16;
+        LOG_BG = 0xFFFFFFFF;
+        LOG_FG = 0xFF3A424C;
+        INPUT_BG = 0xFFF7F8FA;
+        PREVIEW_BG = 0xFFF7F8FA;
+        BAR_BG = 0xFFFFFFFF;
+        HEADER_START = 0xFFFFFFFF;
+        HEADER_END = 0xFFFFFFFF;
+        GLASS_CARD = 0;
+        GLASS_STROKE = 0;
     }
 
     public static int dp(Context c, float v) {
@@ -142,7 +167,7 @@ public final class Ui {
     /** 带左侧色条的分区标题，层级比原来的 section() 更清楚。 */
     public static TextView sectionBar(Context c, String s) {
         TextView t = new TextView(c);
-        t.setText("▎ " + s);
+        t.setText(s);
         t.setTextSize(15);
         t.setTextColor(ACCENT());
         t.setTypeface(null, Typeface.BOLD);
@@ -157,14 +182,14 @@ public final class Ui {
         return h < lo ? lo : (h > hi ? hi : h);
     }
 
-    /** 卡片：玻璃主题用半透明填充 + 高光描边 + 阴影，模拟液态玻璃折射。 */
+    /** 卡片：统一白底细描边。 */
     public static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
         if (GLASS) {
-            // v2.7：对齐 OriginOS 系统玻璃 —— 大圆角、更实的白卡、细高光描边
-            // v4.3.6：深色玻璃卡改成统一壳 Aurora 色板（0xE62A3C52 →
-            // 0xE6162436 + 薄荷描边）；浅色主题仍保留原来的白玻璃卡。
+            // v2.7：对齐 OriginOS 系统玻璃 —— 大圆角、更实的白卡、细细线描边
+            // v4.3.6：深色玻璃卡改成统一壳 统一版 色板（0xE62A3C52 →
+            // 0xE6162436 + 蓝色描边）；浅色主题仍保留原来的白玻璃卡。
             int top = DARK ? 0xE62A3C52 : 0xEEFFFFFF;
             int bottom = DARK ? 0xE6162436 : 0xDDEDF4FA;
             GradientDrawable g = new GradientDrawable(
@@ -189,7 +214,7 @@ public final class Ui {
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
-    /** 玻璃主题下的小面板（域名块、预览块）。 */
+    /** 卡片样式下的小面板（域名块、预览块）。 */
     public static GradientDrawable panel(Context c, int radiusDp) {
         if (GLASS) {
             GradientDrawable g = new GradientDrawable();
@@ -202,13 +227,13 @@ public final class Ui {
     }
 
     public static TextView section(Context c, String s) {
-        // v4.3.6：与统一壳 UiFrame.groupTitle 对齐 —— 薄荷竖条 + 白色加粗，
+        // v4.3.6：与统一壳 UiFrame.groupTitle 对齐 —— 蓝色竖条 + 白色加粗，
         // 取代原来灰扑扑的小标题；四个控制台视觉由此与统一一致。
         TextView t = new TextView(c);
         t.setText("▍ " + s);
         t.setTextSize(13);
         t.setTypeface(null, Typeface.BOLD);
-        t.setTextColor(0xFF5EE6C4);   // Aurora 薄荷，与统一壳 groupTitle 一致
+        t.setTextColor(0xFF5EE6C4);   // 统一版 蓝色，与统一壳 groupTitle 一致
         t.setPadding(dp(c, 2), dp(c, 14), 0, dp(c, 8));
         return t;
     }
@@ -247,10 +272,10 @@ public final class Ui {
     /** 💡 / ⚠️ 提示条：浅灰圆角底 + 灰蓝说明文字。kind 0=提示 1=警告 2=说明 */
     public static TextView osTip(Context c, String s, int kind) {
         TextView t = new TextView(c);
-        String ic = kind == 1 ? "⚠  " : kind == 2 ? "ℹ  " : "💡  ";
+        String ic = kind == 1 ? "⚠  " : kind == 2 ? "ℹ  " : "  ";
         t.setText(ic + s);
         t.setTextSize(kind == 1 ? 11 : 12);
-        // 图23：浅色玻璃主题下 MUTED 在浅灰提示条上几乎看不清，改成深蓝灰
+        // 图23：浅色卡片样式下 MUTED 在浅灰提示条上几乎看不清，改成深蓝灰
         t.setTextColor(kind == 1 ? WARN : (DARK ? MUTED : 0xFF3E536C));
         t.setLineSpacing(dp(c, 3), 1f);
         t.setBackground(round(kind == 1 ? alpha(WARN, 0x18)

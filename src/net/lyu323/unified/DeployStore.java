@@ -110,7 +110,7 @@ public final class DeployStore {
              + "    hostname: 你的子域名（或留空自动分配）\n\n"
              + "步骤：① 本页点「启动站点」 → ② 进对应控制台把上面的本地端口 "
              + port + " 填进隧道 → ③ 启动隧道 → ④ 控制台里复制公网地址，网站就上线了。\n\n"
-             + "⚠️ 访问协议：免费三级域名只有 HTTP，请用 http:// 打开，不要用 https://。\n"
+             + "⚠ 访问协议：免费三级域名只有 HTTP，请用 http:// 打开，不要用 https://。\n"
              + "   用 https:// 会报 ERR_SSL_UNRECOGNIZED_NAME_ALERT（错误码 -159），\n"
              + "   那是证书名不匹配，不是隧道挂了；把 https 改成 http 即可。\n"
              + "   浏览器/云端加速若开了「安全升级 HTTPS」，也先关掉。\n\n"
@@ -121,7 +121,7 @@ public final class DeployStore {
     public static String summary(Context c) {
         MiniWebServer w = MiniWebServer.get();
         StringBuilder b = new StringBuilder();
-        b.append("🚀 一键部署网站 · 状态\n\n");
+        b.append(" 一键部署网站 · 状态\n\n");
         b.append("  站点目录    ").append(root(c).getAbsolutePath()).append('\n');
         b.append("  本地端口    ").append(port(c)).append('\n');
         b.append("  访问范围    ").append(lan(c) ? "局域网（0.0.0.0）" : "仅本机（127.0.0.1）").append('\n');
@@ -147,10 +147,10 @@ public final class DeployStore {
              + "<link rel='stylesheet' href='/style.css'>\n</head>\n<body>\n"
              + "<div class='wrap'>\n"
              + "  <div class='badge'>POWERED BY 统一隧道启动器 · MiniWeb</div>\n"
-             + "  <h1>🚀 你的网站已经跑起来了</h1>\n"
+             + "  <h1> 你的网站已经跑起来了</h1>\n"
              + "  <p class='sub'>这个页面由手机本地的 Java HTTP 服务器提供，零第三方依赖、零 Root。</p>\n"
              + "  <div class='grid'>\n"
-             + "    <div class='card'><h3>① 改这里</h3><p>在 App 里点「✏️ 编辑 index.html」，保存后刷新本页即可，无需重启服务。</p></div>\n"
+             + "    <div class='card'><h3>① 改这里</h3><p>在 App 里点「✏ 编辑 index.html」，保存后刷新本页即可，无需重启服务。</p></div>\n"
              + "    <div class='card'><h3>② 加后端</h3><p>开启脚本 API 后，<code>/api/run</code> 能把一段 sh 脚本当接口跑，返回 JSON。</p></div>\n"
              + "    <div class='card'><h3>③ 发公网</h3><p>复制「一键部署」页的隧道配置片段，填进 ChmlFrp / Cpolar 控制台并启动隧道。</p></div>\n"
              + "  </div>\n"

@@ -71,7 +71,7 @@ public final class UiFrame {
         LinearLayout root = new LinearLayout(c);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Design.BG);
-        // v4.3.0：允许水滴透镜冒出悬浮胶囊上缘（父容器不能裁剪子 View）
+        // v4.3.0：允许浮层浮层冒出悬浮胶囊上缘（父容器不能裁剪子 View）
         root.setClipChildren(false);
 
         // ---- 顶部 AppBar 槽 ----

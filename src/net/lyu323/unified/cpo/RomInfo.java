@@ -149,7 +149,7 @@ public final class RomInfo {
              + "\n· 免 Root，直接执行打包进 APK 的 libfrpc.so，不需要 Termux / 第三方 frpc"
              + "\n· 前台服务（foregroundServiceType=specialUse）常驻，通知栏显示状态与流量"
              + "\n· v2 API + OAuth 登录一次、静默续期；配置从面板拉取"
-             + "\n· 自绘通知图标、20+ 套主题、液态玻璃 UI、快捷设置磁贴"
+             + "\n· 自绘通知图标、20+ 套主题、卡片样式 UI、快捷设置磁贴"
              + "\n· UID 流量统计只按本应用计数，不读别的应用数据"
              + "\n对比旧方案：Root / Termux 手动跑 frpc、无前台服务、无状态通知、无自动重连。"},
         };

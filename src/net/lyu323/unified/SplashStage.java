@@ -24,7 +24,7 @@ import android.view.animation.DecelerateInterpolator;
  *
  * 改进：
  *   · 时长统一 1500ms（旧 2300/1800），点一下立即跳过
- *   · 逐段渐变的极光光弧，不再是纯色线框
+ *   · 逐段渐变的统一光弧，不再是纯色线框
  *   · 入场淡入 + 缩放，退场 300ms 淡出，过渡更顺
  *   · 标题 / 副标题 / 版本 / 进度条统一版式
  *   · 低端机自动降级（少粒子、少 pass）
@@ -195,7 +195,7 @@ public final class SplashStage extends View {
             c.drawCircle(cx + q[0], cy + q[1], 0.8f + 2.1f * q[2] / 90f, fill);
         }
 
-        // ③ 极光光弧（逐段渐变）
+        // ③ 统一光弧（逐段渐变）
         int arcs = mode == MODE_UNION ? 2 : (mode == MODE_MIN ? 1 : 1);
         for (int ring = 0; ring < arcs; ring++) {
             float rr = R * (1.06f + ring * 0.26f);
@@ -233,7 +233,7 @@ public final class SplashStage extends View {
             drawDiamond(c, cx + R * 0.20f, cy, R * 0.52f, VIOLET, alpha, ease);
         }
 
-        // ⑤ 中心光晕
+        // ⑤ 中心底纹
         fill.setShader(new RadialGradient(cx, cy, R * 1.15f,
                 new int[]{mix(accent, Color.WHITE, 0.30f), Color.TRANSPARENT},
                 new float[]{0f, 1f}, Shader.TileMode.CLAMP));

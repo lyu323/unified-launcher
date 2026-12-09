@@ -23,7 +23,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
- * 液态动态玻璃弹窗 v2.8。
+ * 液态动态卡片弹窗 v2.8。
  *
  * 修掉 v2.7 两个真机问题（截图 3 / 4）：
  *  1) 「不能下滑 / 内容被截断」：旧版 window=WRAP_CONTENT、card=WRAP_CONTENT、
@@ -31,9 +31,9 @@ import android.widget.TextView;
  *     嵌套滚动 + 窗口裁剪导致列表划不动、关于页下半段看不见。
  *     现在：window=MATCH_PARENT，card 给明确高度（0.86 屏）并居中，
  *     ScrollView 用 weight=1 独占剩余空间 —— 唯一滚动容器，必定可滚。
- *  2) 「所有主题都要动态液态半透明玻璃」：光斑层铺满整个窗口；
+ *  2) 「所有主题都要动态液态半透明玻璃」：底纹层铺满整个窗口；
  *     卡片按当前主题色板做成真半透明（三档玻璃强度）；
- *     非玻璃主题也从 HEADER/BLUE 生成同色系动态光斑。
+ *     非卡片样式也从 HEADER/BLUE 生成同色系动态底纹。
  *
  * 新增：滚动到底提示、可下滑指示、按主题着色的自绘按钮、内容超高自动提示条。
  * Builder API 仍与 AlertDialog.Builder 兼容，MainActivity 里所有弹窗无需改调用。
@@ -51,7 +51,7 @@ public class GlassDialog extends Dialog implements DialogInterface {
         Window w = getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setDimAmount(Ui.DARK ? 0.78f : 0.66f);
+            w.setDimAmount(0.38f);
             WindowManager.LayoutParams lp = w.getAttributes();
             lp.width = WindowManager.LayoutParams.MATCH_PARENT;
             lp.height = WindowManager.LayoutParams.MATCH_PARENT;
@@ -128,7 +128,7 @@ public class GlassDialog extends Dialog implements DialogInterface {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));
 
-            // ① 动态光斑铺满整个窗口（卡片半透明，光斑从四周与背后透出来）
+            // ① 动态底纹铺满整个窗口（卡片半透明，底纹从四周与背后透出来）
             GlassBackground g = new GlassBackground(c, true)
                     .setForceGlass(true)
                     .setThemeTint(true)
@@ -324,18 +324,13 @@ public class GlassDialog extends Dialog implements DialogInterface {
 
         private GradientDrawable cardBg(Context ctx) {
             int a = glassAlpha(ctx);
-            int base = Ui.DARK ? 0xFF121C28 : 0xFFFFFFFF;
-            if (Ui.GLASS) {
-                base = (Ui.CARD & 0x00FFFFFF) | 0xFF000000;
-                if (Ui.DARK) base = 0xFF101C2C;
-            }
-            int top = Ui.alpha(base, Math.min(0xF6, a + 0x14));
-            int bottom = Ui.alpha(base, a);
+            int base = 0xFFFFFFFF;
+            int top = 0xFFFFFFFF;
+            int bottom = 0xFFFFFFFF;
             GradientDrawable g = new GradientDrawable(
                     GradientDrawable.Orientation.TL_BR, new int[]{top, bottom});
-            g.setCornerRadius(Ui.dp(ctx, 26));
-            g.setStroke(Math.max(1, Ui.dp(ctx, 1)),
-                    Ui.DARK ? 0x66FFFFFF : Ui.alpha(Ui.BLUE, 0x55));
+            g.setCornerRadius(Ui.dp(ctx, 10));
+            g.setStroke(Math.max(1, Ui.dp(ctx, 1)), 0xFFE3E6EB);
             return g;
         }
 
