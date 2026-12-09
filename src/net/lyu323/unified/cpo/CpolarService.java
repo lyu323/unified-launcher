@@ -59,6 +59,56 @@ import java.util.concurrent.TimeUnit;
 public class CpolarService extends Service {
 
     public static final String ACTION_START = "net.lyu323.unified.cpo.SVC_START";
+
+    /** v6.3.0：开关切换后让前台服务立即申请/释放锁，不再写没人读的 key。 */
+    public static final String ACTION_APPLY_PREFS = "net.lyu323.unified.cpo.APPLY_PREFS";
+
+    private android.os.PowerManager.WakeLock wakeLock;
+    private android.net.wifi.WifiManager.WifiLock wifiLock;
+
+    private void applyLocks() {
+        android.content.SharedPreferences p = sp();
+        boolean active = wantTunnel && !userStopped;
+        boolean needWake = active && p.getBoolean("wakeLock", false);
+        boolean needWifi = active && p.getBoolean("wifiLock", false);
+        try {
+            if (needWake) {
+                if (wakeLock == null) {
+                    android.os.PowerManager pm = (android.os.PowerManager)
+                            getSystemService(Context.POWER_SERVICE);
+                    wakeLock = pm.newWakeLock(
+                            android.os.PowerManager.PARTIAL_WAKE_LOCK,
+                            "unified-cpo:tunnel");
+                    wakeLock.setReferenceCounted(false);
+                }
+                if (!wakeLock.isHeld()) wakeLock.acquire();
+            } else if (wakeLock != null && wakeLock.isHeld()) {
+                wakeLock.release();
+            }
+        } catch (Throwable ignored) {}
+        try {
+            if (needWifi) {
+                if (wifiLock == null) {
+                    android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager)
+                            getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                    wifiLock = wm.createWifiLock(
+                            android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF,
+                            "unified-cpo:tunnel");
+                    wifiLock.setReferenceCounted(false);
+                }
+                if (!wifiLock.isHeld()) wifiLock.acquire();
+            } else if (wifiLock != null && wifiLock.isHeld()) {
+                wifiLock.release();
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void releaseLocks() {
+        try { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); }
+        catch (Throwable ignored) {}
+        try { if (wifiLock != null && wifiLock.isHeld()) wifiLock.release(); }
+        catch (Throwable ignored) {}
+    }
     public static final String ACTION_STOP = "net.lyu323.unified.cpo.SVC_STOP";
     public static final String ACTION_RESTART = "net.lyu323.unified.cpo.SVC_RESTART";
     public static final String ACTION_REFRESH = "net.lyu323.unified.cpo.SVC_REFRESH";
@@ -168,6 +218,7 @@ public class CpolarService extends Service {
     }
 
     @Override public void onDestroy() {
+        releaseLocks();
         if (netReceiver != null) {
             try { unregisterReceiver(netReceiver); } catch (Exception ignored) {}
         }
@@ -177,10 +228,17 @@ public class CpolarService extends Service {
 
     @Override public int onStartCommand(Intent i, int flags, int startId) {
         String a = i == null ? "" : i.getAction();
+
+        if (ACTION_APPLY_PREFS.equals(a)) {
+            applyLocks();
+            if (!(wantTunnel)) stopSelf();
+            return START_NOT_STICKY;
+        }
         if (ACTION_STOP.equals(a)) {
             epoch++;
             userStopped = true;
             wantTunnel = false;
+            applyLocks();
             stopTunnel();
             Traffic.finish(this);
             refreshNotify();
@@ -200,6 +258,7 @@ public class CpolarService extends Service {
             }
         }
         guardStart();
+        applyLocks();
         return START_NOT_STICKY;
     }
 

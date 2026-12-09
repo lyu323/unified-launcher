@@ -25,7 +25,8 @@ import net.lyu323.unified.cpo.CpolarService;
  * v6.1.0：参考图五页框架不动，所有动作接回 v5.1.0 的真实业务。
  * UI 只画卡片；配置、Token、节点、日志、流量、内核、更新、保活都在 BIZ 段里真跑。
  */
-public class UnifiedActivity extends Activity implements RefUI.Actions {
+public class UnifiedActivity extends Activity
+        implements RefUI.Actions, BizApi.UpdateUi {
 
     private RefUI ui;
     private final RefUI.Data data = new RefUI.Data();
@@ -65,15 +66,15 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
     private void loadData() {
         allTunnels.clear(); allNodes.clear(); allLogs.clear();
         // 账号 / 统计 / 流量 / 签到全部由 bizLoad() 从 BizApi 真实缓存填充，
-        // 这里不再写任何示例值（上一版写死的邮箱、27GB、注册时间就是这么来的）。
+        // 这里不再写任何示例值（上一版写死的邮箱、流量、时间等示例值就是这么来的）。
         try { bizLoad(); } catch (Throwable t) { t.printStackTrace(); }
         defaultTunnels();
         defaultNodes();
         loadLogs();
         defaultLogs();
 
-        for (int i = 0; i < 5; i++) data.sw[i] = sp.getBoolean("sw" + i, i == 0);
-        data.autoUpdate = sp.getBoolean("autoUpdate", false);
+        for (int i = 0; i < 5; i++) data.sw[i] = BizApi.sw(this, i);
+        data.autoUpdate = BizApi.sw(this, 5);
         data.brief = sp.getBoolean("brief", true);
         data.onlyOnline = sp.getBoolean("onlyOnline", false);
         data.notOverload = sp.getBoolean("notOverload", false);
@@ -149,8 +150,7 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
     }
 
     @Override public void onRefresh() {
-        toast("正在刷新…");
-        bizPull();
+        bizPull(false);
     }
 
     @Override public void onSwitch(int which, boolean on) {
@@ -279,7 +279,7 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
                         runOnUiThread(new Runnable() {
                             public void run() {
                                 toast(ok ? "登录成功，正在拉取账号信息" : "登录回调校验失败，请重试");
-                                if (ok) bizPull();
+                                if (ok) bizPull(true);
                                 else refresh();
                             }
                         });
@@ -295,16 +295,17 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
 
     private void bizBoot() {
         try { net.lyu323.unified.chm.Config.migrate(this0()); } catch (Throwable ignored) {}
-        if (sp.getBoolean("sw0", true)) {
+        // 默认绝不「一打开就启动」。只有用户开启自动恢复且上次确实在运行才恢复。
+        if (sp.getBoolean("sw0", false) && (getSharedPreferences("chmlfrp", MODE_PRIVATE).getBoolean("wantRunning", false))) {
             try { if (net.lyu323.unified.chm.Config.current(this0()).exists()) { Intent s = new Intent(this0(), net.lyu323.unified.chm.FrpService.class)
                     .setAction(net.lyu323.unified.chm.FrpService.ACTION_START)
                     .putExtra(net.lyu323.unified.chm.FrpService.EXTRA_MODE, "config");
                 if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s); } } catch (Throwable ignored) {}
         }
-        bizPull();   // 启动后静默做一次真实拉取，不用假数据占位
+        bizPull(true);                    // 静默拉真实数据，不弹任何提示
+        BizApi.autoCheckUpdate(this0());  // 自动检查更新（6h 节流）
     }
 
-    // ---- 数据装配：全部来自真实缓存 / 真实接口 ----
     private void bizLoad() {
         
         try {
@@ -330,18 +331,17 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
             }
         } catch (Throwable ignored) {}
         
-        java.util.LinkedHashMap<String, RefUI.Node> map = new java.util.LinkedHashMap<String, RefUI.Node>();
+        java.util.LinkedHashMap<String, RefUI.Node> map =
+                new java.util.LinkedHashMap<String, RefUI.Node>();
         for (RefUI.Tunnel t : allTunnels) {
             String k = t.node.length() > 0 ? t.node : "默认节点";
             RefUI.Node n = map.get(k);
             if (n == null) {
                 n = new RefUI.Node();
                 n.id = String.valueOf(map.size() + 1); n.name = k; n.status = "在线";
-                n.proto = "TCP / UDP"; n.uptime = "—"; n.traffic = "—";
                 map.put(k, n);
             }
-            n.tunnels++;
-            n.conns += t.running ? 1 : 0;
+            n.tunnels++; n.conns += t.running ? 1 : 0;
         }
         allNodes.addAll(map.values());
         data.onlineNodes = map.size(); data.totalNodes = map.size();
@@ -352,7 +352,7 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
         ac.loggedIn = BizApi.loggedIn(this0());
         ac.name = BizApi.field(this0(), "uname");
         if (ac.name.length() == 0) ac.name = ac.loggedIn ? "已登录" : "未登录";
-        ac.group = BizApi.field(this0(), "ugroup");
+        ac.group = BizApi.loginStatus(this0()).replace('\n', ' ');
         ac.uid = BizApi.field(this0(), "uid");
         ac.points = BizApi.field(this0(), "upoints");
         ac.tunnel = BizApi.field(this0(), "utunnel");
@@ -362,35 +362,43 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
         ac.signed = BizApi.signToday(this0());
         ac.signText = !ac.loggedIn ? "登录" : (ac.signed ? "已签到" : "去签到");
         data.accountCount = BizApi.accountCount(this0());
-        long[] g = new long[]{net.lyu323.unified.chm.Traffic.grandTotal()[0] + net.lyu323.unified.cpo.Traffic.grandTotal()[0], net.lyu323.unified.chm.Traffic.grandTotal()[1] + net.lyu323.unified.cpo.Traffic.grandTotal()[1]};
+        long[] g = new long[]{
+                net.lyu323.unified.chm.Traffic.grandTotal()[0]
+                    + net.lyu323.unified.cpo.Traffic.grandTotal()[0],
+                net.lyu323.unified.chm.Traffic.grandTotal()[1]
+                    + net.lyu323.unified.cpo.Traffic.grandTotal()[1]};
         data.inTraffic = BizApi.fmt(g[0]);
         data.outTraffic = BizApi.fmt(g[1]);
         data.daily = BizApi.last7(this0());
-        data.kernel = (net.lyu323.unified.chm.Kernel.cached() == null ? "双引擎内置核心" : net.lyu323.unified.chm.Kernel.cached().typeLabel() + " + Cpolar");
+        data.kernel = (net.lyu323.unified.chm.Kernel.cached() == null ? "双引擎内置核心"
+                : net.lyu323.unified.chm.Kernel.cached().typeLabel() + " + Cpolar");
         if (data.kernel == null || data.kernel.length() == 0) data.kernel = "已安装 (内置核心)";
     }
 
-    // ---- 启动 / 停止：真实 Service ----
-    private void bizStart(RefUI.Tunnel t) {
-        
-        Intent s;
-        if ("cpo".equals(t.engine)) {
+    private void bizStart(RefUI.Tunnel t) { Intent s;
+        String eng = t.engine;
+        if ("cpo".equals(eng)) {
             s = new Intent(this0(), net.lyu323.unified.cpo.CpolarService.class);
             s.setAction(t.running ? net.lyu323.unified.cpo.CpolarService.ACTION_STOP
                                   : net.lyu323.unified.cpo.CpolarService.ACTION_START);
         } else {
-            s = new Intent(this0(), net.lyu323.unified.chm.FrpService.class);
-            s.setAction(t.running ? net.lyu323.unified.chm.FrpService.ACTION_STOP
-                                  : net.lyu323.unified.chm.FrpService.ACTION_START);
-            s.putExtra(net.lyu323.unified.chm.FrpService.EXTRA_MODE, "config");
-            s.putExtra(net.lyu323.unified.chm.FrpService.EXTRA_UTOKEN,
-                    net.lyu323.unified.chm.Session.token(this0()));
-            s.putExtra(net.lyu323.unified.chm.FrpService.EXTRA_PID, t.id);
+            if (t.running) {
+                s = new Intent(this0(), net.lyu323.unified.chm.FrpService.class)
+                        .setAction(net.lyu323.unified.chm.FrpService.ACTION_STOP);
+            } else {
+                s = new Intent(this0(), net.lyu323.unified.chm.FrpService.class)
+                        .setAction(net.lyu323.unified.chm.FrpService.ACTION_START)
+                        .putExtra(net.lyu323.unified.chm.FrpService.EXTRA_MODE, "config")
+                        .putExtra(net.lyu323.unified.chm.FrpService.EXTRA_UTOKEN,
+                                net.lyu323.unified.chm.Session.token(this0()))
+                        .putExtra(net.lyu323.unified.chm.FrpService.EXTRA_PID, t.id);
+            }
         }
-        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
-    }
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(s);
+            else startService(s);
+        } catch (Throwable e) { toast("操作失败：" + e.getMessage()); } }
 
-    // ---- 菜单定义 ----
     private String[] bizMenu(int page, int index) {
         if (page == 0) return new String[]{
             "编辑当前配置", "复制连接地址", "打开连接地址", "新建配置",
@@ -401,14 +409,16 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
             "设为当前节点", "测速该节点", "复制节点名", "查看该节点隧道", "拉取该节点配置"};
         if (page == 2) return new String[]{"复制全部日志", "清空日志", "分享日志", "查看内核版本"};
         if (page == 3) return new String[]{
-            "OAuth / 面板登录", "粘贴 Token 直登", "保存当前账号", "切换账号",
-            "退出登录", "打开官方面板", "签到信息与签到", "刷新账号信息"};
+            "登录 ChmlFrp（OAuth 授权）", "粘贴 ChmlFrp Token",
+            "登录 Cpolar（官方面板）", "粘贴 Cpolar Authtoken",
+            "保存当前 ChmlFrp 账号", "保存当前 Cpolar 账号", "切换账号（双引擎）",
+            "退出 ChmlFrp", "退出 Cpolar", "打开官方面板",
+            "签到信息与签到", "刷新账号信息", "登录状态"};
         if (page == 4) return new String[]{
             "检查内核版本", "重新探测内核", "检查 App 更新", "通知栏字段设置", "权限与保活体检"};
         return null;
     }
 
-    // ---- 菜单动作 ----
     private void bizAction(final int page, final int index, final int item) {
         if (page == 0) {
             final RefUI.Tunnel t = index >= 0 && index < data.tunnels.size()
@@ -435,7 +445,9 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
                         String[] r = net.lyu323.unified.chm.Ini2Toml.convert(cur);
                         input("转换结果（TOML）", r[0], new TextCb() {
                             public void onText(String s) {
-                                try { net.lyu323.unified.chm.Config.write(this0(), net.lyu323.unified.chm.Config.DEFAULT, s); } catch (Exception e) {}
+                                try { net.lyu323.unified.chm.Config.write(this0(),
+                                        net.lyu323.unified.chm.Config.DEFAULT, s); }
+                                catch (Exception e) {}
                                 toast("已转为 TOML"); refresh();
                             }
                         });
@@ -445,20 +457,28 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
                         public void run() { net.lyu323.unified.chm.Config.delete(this0(), net.lyu323.unified.chm.Config.DEFAULT); toast("已删除"); refresh(); }
                     });
                     break;
-                case 8: toast(net.lyu323.unified.chm.Diagnose.check(net.lyu323.unified.chm.Config.resolveEndpoint(this0()), "").report); break;
-                case 9:
-                    toast("正在测速…");
+                case 8:
+                    toast("正在预检…");
                     new Thread(new Runnable() {
                         public void run() {
-                            final String r = bizProbe();
+                            final String r = BizApi.preflight(this0());
                             runOnUiThread(new Runnable() {
-                                public void run() { toast(r); }
+                                public void run() { confirm("启动前预检", r, null); }
                             });
                         }
                     }).start();
                     break;
+                case 9:
+                    toast("正在测速…");
+                    new Thread(new Runnable() {
+                        public void run() {
+                            final String r = BizApi.probeNode(this0());
+                            runOnUiThread(new Runnable() { public void run() { toast(r); } });
+                        }
+                    }).start();
+                    break;
                 case 10: pullConfigFor(node, ""); break;
-                case 11: bizPull(); break;
+                case 11: bizPull(false); break;
                 case 12: chooseTunnels(node); break;
                 case 13: ui.showMenu(3, -1); break;
             }
@@ -477,7 +497,7 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
                     toast("正在测速…");
                     new Thread(new Runnable() {
                         public void run() {
-                            final String r = bizProbe();
+                            final String r = BizApi.probeNode(this0());
                             runOnUiThread(new Runnable() { public void run() { toast(r); } });
                         }
                     }).start();
@@ -504,88 +524,110 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
                 case 2:
                     StringBuilder s = new StringBuilder();
                     for (RefUI.LogItem it : data.logs)
-                        s.append(it.time).append(" ").append(it.tag).append(" ").append(it.body).append('\n');
+                        s.append(it.time).append(" ").append(it.tag)
+                         .append(" ").append(it.body).append('\n');
                     Intent i = new Intent(Intent.ACTION_SEND);
                     i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT, s.toString());
                     try { startActivity(Intent.createChooser(i, "分享日志")); }
                     catch (Throwable ignored) { toast("没有可分享的应用"); }
                     break;
-                case 3: toast("内核：" + (net.lyu323.unified.chm.Kernel.cached() == null ? "双引擎内置核心" : net.lyu323.unified.chm.Kernel.cached().typeLabel() + " + Cpolar")); break;
+                case 3: toast("内核：" + (net.lyu323.unified.chm.Kernel.cached() == null ? "双引擎内置核心"
+                : net.lyu323.unified.chm.Kernel.cached().typeLabel() + " + Cpolar")); break;
             }
             return;
         }
-        if (page == 3) {
-            switch (item) {
+        if (page == 3) { switch (item) {
                 case 0: BizApi.startOAuth(this0()); toast("请在浏览器完成授权后返回"); break;
                 case 1:
-                    input("粘贴 Access Token", net.lyu323.unified.chm.Session.token(this0()), new TextCb() {
+                    input("粘贴 ChmlFrp Access Token",
+                            net.lyu323.unified.chm.Session.token(this0()), new TextCb() {
                         public void onText(String s) {
                             String tk = s.trim();
                             if (tk.length() < 8) { toast("令牌格式不对"); return; }
-                            net.lyu323.unified.chm.Session.saveManual(this0(), tk);
-                            toast("已保存令牌"); bizPull();
+                            BizApi.saveChmToken(this0(), tk);
+                            toast("已保存 ChmlFrp 令牌"); bizPull(false);
                         }
                     });
                     break;
-                case 2:
-                    BizApi.saveCurrentAccount(this0());
-                    toast("已存为本机账号档案"); refresh();
-                    break;
+                case 2: BizApi.startCpoLogin(this0());
+                        toast("在面板登录后复制 Authtoken 回来粘贴"); break;
                 case 3:
+                    input("粘贴 Cpolar Authtoken",
+                            net.lyu323.unified.cpo.Session.token(this0()), new TextCb() {
+                        public void onText(String s) {
+                            String tk = s.trim();
+                            if (tk.length() < 8) { toast("令牌格式不对"); return; }
+                            BizApi.saveCpoToken(this0(), tk);
+                            toast("已保存 Cpolar 令牌"); bizPull(false);
+                        }
+                    });
+                    break;
+                case 4: BizApi.saveCurrentAccount(this0());
+                        toast("已存 ChmlFrp 账号档案"); refresh(); break;
+                case 5: BizApi.saveCpoCurrentAccount(this0());
+                        toast("已存 Cpolar 账号档案"); refresh(); break;
+                case 6:
                     final String[] acc = BizApi.accountLabels(this0());
-                    pick("切换本机账号", acc, new TextCb() {
+                    pick("切换账号（ChmlFrp + Cpolar）", acc, new TextCb() {
                         public void onText(String s) {
                             int i = Integer.parseInt(s);
-                            if (i == acc.length - 1) { BizApi.logout(this0()); toast("已退出登录"); }
+                            if (i == acc.length - 1) { BizApi.logout(this0()); toast("已退出全部账号"); }
                             else { BizApi.switchAccount(this0(), i); toast("已切换账号"); }
-                            bizPull();
+                            bizPull(false);
                         }
                     });
                     break;
-                case 4:
-                    BizApi.logout(this0()); toast("已退出登录"); refresh(); break;
-                case 5: BizApi.openSign(this0()); break;
-                case 6:
+                case 7: BizApi.logoutChm(this0()); toast("已退出 ChmlFrp"); refresh(); break;
+                case 8: BizApi.logoutCpo(this0()); toast("已退出 Cpolar"); refresh(); break;
+                case 9: BizApi.openSign(this0()); break;
+                case 10:
                     confirm("签到信息", BizApi.signSummary(this0())
                             + "\n\n官方面板签到需点选验证码，App 不绕过验证。",
-                            new Runnable() {
-                                public void run() { BizApi.openSign(this0()); }
-                            });
+                            new Runnable() { public void run() { BizApi.openSign(this0()); } });
                     break;
-                case 7: bizPull(); break;
-            }
-            return;
-        }
+                case 11: bizPull(false); break;
+                case 12: confirm("双引擎登录状态", BizApi.loginStatus(this0()), null); break;
+            } return; }
         if (page == 4) {
             switch (item) {
-                case 0: toast("内核：" + (net.lyu323.unified.chm.Kernel.cached() == null ? "双引擎内置核心" : net.lyu323.unified.chm.Kernel.cached().typeLabel() + " + Cpolar")); break;
+                case 0: toast("内核：" + (net.lyu323.unified.chm.Kernel.cached() == null ? "双引擎内置核心"
+                : net.lyu323.unified.chm.Kernel.cached().typeLabel() + " + Cpolar")); break;
                 case 1:
                     toast("正在探测…");
                     new Thread(new Runnable() {
                         public void run() {
                             net.lyu323.unified.chm.Kernel.probe(this0());
                             runOnUiThread(new Runnable() {
-                                public void run() { toast("探测完成：" + (net.lyu323.unified.chm.Kernel.cached() == null ? "双引擎内置核心" : net.lyu323.unified.chm.Kernel.cached().typeLabel() + " + Cpolar")); refresh(); }
+                                public void run() { toast("探测完成：" + (net.lyu323.unified.chm.Kernel.cached() == null ? "双引擎内置核心"
+                : net.lyu323.unified.chm.Kernel.cached().typeLabel() + " + Cpolar")); refresh(); }
                             });
                         }
                     }).start();
                     break;
                 case 2:
                     toast("正在检查更新…");
-                    net.lyu323.unified.chm.UpdateChecker.checkAsync(new net.lyu323.unified.chm.UpdateChecker.Callback() {
+                    net.lyu323.unified.chm.UpdateChecker.checkAsync(
+                        new net.lyu323.unified.chm.UpdateChecker.Callback() {
                         public void done(final net.lyu323.unified.chm.UpdateChecker.Info info) {
                             runOnUiThread(new Runnable() { public void run() {
                                 toast(info == null ? "检查失败" : info.status());
-                                if (info != null && info.newer && info.htmlUrl.length() > 0) openUrl(info.htmlUrl);
+                                if (info != null && info.newer && info.htmlUrl.length() > 0)
+                                    openUrl(info.htmlUrl);
                             }});
                         }
                     });
                     break;
-                case 3:
-                    final String[] nf = new String[]{"速度", "事件", "完整信息", "待机通知"};
-                    confirm("通知栏显示字段", "当前启用：" + nf.length + " 项（字段开关沿用原有配置）",
-                            new Runnable() { public void run() {} });
-                    break;
+                case 3: final String[] nf = net.lyu323.unified.chm.NotifyFields.LABELS;
+                    final boolean[] sel = new boolean[nf.length];
+                    final SharedPreferences nsp = getSharedPreferences("chmlfrp", MODE_PRIVATE);
+                    long mask = net.lyu323.unified.chm.NotifyFields.read(nsp);
+                    for (int q = 0; q < nf.length; q++) sel[q] = net.lyu323.unified.chm.NotifyFields.has(mask, q);
+                    ui.showCheckMenu("通知栏显示字段", nf, sel, new RefUI.CheckCb() {
+                        public void onDone(boolean[] v) {
+                            nsp.edit().putLong("notifyFields", net.lyu323.unified.chm.NotifyFields.from(v)).apply();
+                            toast("已保存，通知刷新后生效");
+                        }
+                    }); break;
                 case 4: bizShield(); break;
             }
         }
@@ -594,7 +636,7 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
     private void bizOpen(int index) {
         if (index < 0 || index >= data.tunnels.size()) return;
         String u = addrOf(data.tunnels.get(index));
-        if (u.length() == 0) { toast("该隧道暂无连接地址"); return; }
+        if (u.length() == 0) { toast("该隧道暂无连接地址，先拉取配置"); return; }
         if (!u.startsWith("http")) u = "http://" + u;
         openUrl(u);
     }
@@ -605,7 +647,6 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
         return "";
     }
 
-    /** 真实拉取配置（官方 tunnel_config）。 */
     private void pullConfigFor(final String node, final String names) {
         if (node == null || node.length() == 0) { toast("请先选一个节点"); return; }
         toast("正在拉取配置…");
@@ -615,17 +656,20 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
                 try { r = BizApi.pullConfig(this0(), node, names); }
                 catch (Throwable e) { r = "拉取失败：" + e.getMessage(); }
                 final String out = r;
-                runOnUiThread(new Runnable() {
-                    public void run() { toast(out); refresh(); }
-                });
+                runOnUiThread(new Runnable() { public void run() { toast(out); refresh(); } });
             }
         }).start();
     }
 
-    /** 从真实隧道缓存里多选，然后按官方 tunnel_names 一次拉合并配置。 */
     private void chooseTunnels(final String node) {
         final java.util.List<String> names = new java.util.ArrayList<String>();
-        try { for (net.lyu323.unified.chm.TunnelStore.T x : net.lyu323.unified.chm.TunnelStore.load(this0())) if (x.name.length() > 0 && !names.contains(x.name)) names.add(x.name); for (net.lyu323.unified.cpo.TunnelStore.T x : net.lyu323.unified.cpo.TunnelStore.load(this0())) if (x.name.length() > 0 && !names.contains(x.name)) names.add(x.name); } catch (Throwable ignored) {}
+        try { 
+            for (net.lyu323.unified.chm.TunnelStore.T x
+                    : net.lyu323.unified.chm.TunnelStore.load(this0()))
+                if (x.name.length() > 0 && !names.contains(x.name)) names.add(x.name);
+            for (net.lyu323.unified.cpo.TunnelStore.T x
+                    : net.lyu323.unified.cpo.TunnelStore.load(this0()))
+                if (x.name.length() > 0 && !names.contains(x.name)) names.add(x.name); } catch (Throwable ignored) {}
         if (names.isEmpty()) { toast("暂无可选隧道，先刷新列表"); return; }
         final String[] arr = names.toArray(new String[0]);
         final boolean[] picked = new boolean[arr.length];
@@ -641,8 +685,9 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
         });
     }
 
-    /** 真实刷新：登录续期 + /tunnel + /userinfo + 签到 + 本机状态 + 流量采样。 */
-    private void bizPull() {
+    private void bizPull() { bizPull(true); }
+
+    private void bizPull(final boolean silent) {
         new Thread(new Runnable() {
             public void run() {
                 String r;
@@ -650,40 +695,58 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
                 catch (Throwable e) { r = "刷新失败：" + e.getMessage(); }
                 final String out = r;
                 runOnUiThread(new Runnable() {
-                    public void run() { refresh(); toast(out); }
+                    public void run() { refresh(); if (!silent) toast(out); }
                 });
             }
         }).start();
     }
 
-    // ---- 开关：写回旧版真实的 SharedPreferences ----
+    /** 五个开关全部落到真实生效点，不再写没人读的 key。 */
     private void bizSwitch(int which, boolean on) {
         SharedPreferences real = getSharedPreferences("chmlfrp", MODE_PRIVATE);
         if (which == 0) {
-            real.edit().putBoolean("watchdog", on).apply();
-            if (on) { try { Intent s = new Intent(this0(), net.lyu323.unified.chm.FrpService.class)
-                    .setAction(net.lyu323.unified.chm.FrpService.ACTION_START)
-                    .putExtra(net.lyu323.unified.chm.FrpService.EXTRA_MODE, "config");
-                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s); } catch (Throwable ignored) {} }
+            real.edit().putBoolean("autoResume", on).apply();
+            toast(on ? "已开启：下次打开时恢复上次运行的隧道" : "已关闭自动恢复");
         } else if (which == 1) {
             real.edit().putBoolean("autostart", on).apply();
+            toast(on ? "已开启开机自启" : "已关闭开机自启");
         } else if (which == 2) {
             real.edit().putBoolean("wakeLock", on).apply();
-            if (on) toast("唤醒锁将在下次启动隧道时生效");
+            try { startService(new Intent(this0(), net.lyu323.unified.chm.FrpService.class)
+                    .setAction(net.lyu323.unified.chm.FrpService.ACTION_APPLY_PREFS)); }
+                catch (Throwable ignored) {}
+                try { startService(new Intent(this0(), net.lyu323.unified.cpo.CpolarService.class)
+                    .setAction(net.lyu323.unified.cpo.CpolarService.ACTION_APPLY_PREFS)); }
+                catch (Throwable ignored) {}
+            toast(on ? "唤醒锁已申请（隧道运行时保持 CPU）" : "唤醒锁已释放");
         } else if (which == 3) {
             real.edit().putBoolean("wifiLock", on).apply();
-            if (on) toast("Wi-Fi 保活将在下次启动隧道时生效");
+            try { startService(new Intent(this0(), net.lyu323.unified.chm.FrpService.class)
+                    .setAction(net.lyu323.unified.chm.FrpService.ACTION_APPLY_PREFS)); }
+                catch (Throwable ignored) {}
+                try { startService(new Intent(this0(), net.lyu323.unified.cpo.CpolarService.class)
+                    .setAction(net.lyu323.unified.cpo.CpolarService.ACTION_APPLY_PREFS)); }
+                catch (Throwable ignored) {}
+            toast(on ? "Wi-Fi 高性能锁已申请" : "Wi-Fi 锁已释放");
         } else if (which == 5) {
             real.edit().putBoolean("autoUpdate", on).apply();
+            if (on) BizApi.autoCheckUpdate(this0());
+            toast(on ? "已开启：启动时自动检查更新" : "已关闭自动检查更新");
         }
     }
 
-    /** 用户卡按钮：统一打开账号白卡菜单（登录 / 签到 / 切换 / 面板）。 */
-    private void bizSign() { ui.showMenu(3, -1); }
-
-    private void bizBrief(boolean brief) {
-        sp.edit().putBoolean("brief", brief).apply();
+    private void bizSign() {
+        if (!BizApi.loggedIn(this0())) { ui.showMenu(3, -1); return; }
+        if (BizApi.signToday(this0())) {
+            confirm("签到状态", BizApi.signSummary(this0()), null);
+        } else {
+            confirm("去面板签到", BizApi.signSummary(this0())
+                    + "\n\n官方面板签到需点选验证码，App 不绕过验证。",
+                    new Runnable() { public void run() { BizApi.openSign(this0()); } });
+        }
     }
+
+    private void bizBrief(boolean brief) { sp.edit().putBoolean("brief", brief).apply(); }
 
     private void bizBattery() {
         try { net.lyu323.unified.chm.Perm.requestBatteryWhitelist(this0()); } catch (Throwable t) {
@@ -710,28 +773,50 @@ public class UnifiedActivity extends Activity implements RefUI.Actions {
     }
 
     private void bizScan() {
-        input("扫码 / 粘贴导入配置", "", new TextCb() {
-            public void onText(String s) {
-                if (s.trim().length() == 0) return;
-                try { net.lyu323.unified.chm.Config.write(this0(), net.lyu323.unified.chm.Config.DEFAULT, s); } catch (Exception e) { toast("导入失败：" + e.getMessage()); }
-                toast("已导入"); refresh();
-            }
-        });
+        ui.showPick("导入配置", new String[]{"粘贴文本导入", "从剪贴板读取"},
+                new RefUI.PickCb() {
+                    public void onIndex(int i) {
+                        if (i == 1) {
+                            android.content.ClipboardManager cm =
+                                    (android.content.ClipboardManager) getSystemService(
+                                            Context.CLIPBOARD_SERVICE);
+                            String s = (cm != null && cm.getPrimaryClip() != null
+                                    && cm.getPrimaryClip().getItemCount() > 0)
+                                    ? String.valueOf(cm.getPrimaryClip()
+                                            .getItemAt(0).getText()) : "";
+                            if (s.trim().length() == 0) { toast("剪贴板没有内容"); return; }
+                            try { net.lyu323.unified.chm.Config.write(this0(), net.lyu323.unified.chm.Config.DEFAULT, s); } catch (Exception e) { toast("导入失败：" + e.getMessage()); }
+                            toast("已从剪贴板导入"); refresh();
+                        } else {
+                            input("粘贴配置内容", "", new TextCb() {
+                                public void onText(String s) {
+                                    if (s.trim().length() == 0) return;
+                                    try { net.lyu323.unified.chm.Config.write(this0(), net.lyu323.unified.chm.Config.DEFAULT, s); } catch (Exception e) { toast("导入失败：" + e.getMessage()); }
+                                    toast("已导入"); refresh();
+                                }
+                            });
+                        }
+                    }
+                });
     }
 
     private void bizShield() {
         try {
-            String s = net.lyu323.unified.chm.Perm.summary(net.lyu323.unified.chm.Perm.check(this0()));
-            confirm("权限与保活体检", s, new Runnable() { public void run() {} });
+            confirm("权限与保活体检", net.lyu323.unified.chm.Perm.summary(net.lyu323.unified.chm.Perm.check(this0())), null);
         } catch (Throwable t) { toast("体检不可用"); }
     }
 
     private Activity this0() { return this; }
 
-    private String bizProbe() { try { return net.lyu323.unified.cpo.CpolarApi.allTests(); } catch (Throwable e) { return "测速失败"; } }
-
     private void confirm(String title, String msg, final Runnable ok) {
         ui.showConfirm(title, msg, ok);
+    }
+
+    /** 自动更新提示走同一套白卡。 */
+    public void showUpdate(String title, String msg, final String url) {
+        ui.showConfirm(title, msg, new Runnable() {
+            public void run() { if (url != null && url.length() > 0) openUrl(url); }
+        });
     }
 
 }
