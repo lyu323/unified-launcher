@@ -17,15 +17,15 @@ public final class Design {
     private Design() {}
 
     // ---- 表面 / 文字 ----
-    public static final int BG        = 0xFFF4F5F7;
+    public static final int BG        = 0xFFF5F6F8;
     public static final int CARD      = 0xFFFFFFFF;
     public static final int CARD2     = 0xFFF7F8FA;
     public static final int CARD3     = 0xFFEDEFF3;
-    public static final int LINE      = 0xFFE3E6EB;
-    public static final int TEXT      = 0xFF1B2027;
-    public static final int MUTED     = 0xFF8A919B;
-    public static final int FAINT     = 0xFFB0B6BF;
-    public static final int ACCENT    = 0xFF2F6BED;
+    public static final int LINE      = 0xFFE4E8EE;
+    public static final int TEXT      = 0xFF151A21;
+    public static final int MUTED     = 0xFF6B7482;
+    public static final int FAINT     = 0xFF9AA2AE;
+    public static final int ACCENT    = 0xFF3D6FD8;
     public static final int ACCENT2   = 0xFF6E8FD6;
     public static final int OK        = 0xFF2E9E63;
     public static final int WARN      = 0xFFC98A16;
@@ -35,13 +35,13 @@ public final class Design {
 
     // ---- v4.2.0 导航层 ----
     public static final int NAV_BG     = 0xFFFFFFFF;   // 底部栏，比内容区更沉
-    public static final int NAV_ACTIVE = 0xFFE8EEFB;   // 选中胶囊（蓝色暗底）
+    public static final int NAV_ACTIVE = 0xFFE9EFFB;   // 选中胶囊（蓝色暗底）
     public static final int NAV_IDLE   = 0x00000000;   // 未选中透明
-    public static final int BAR_LINE   = 0xFFE3E6EB;   // 顶栏与底栏的分隔线
+    public static final int BAR_LINE   = 0xFFE4E8EE;   // 顶栏与底栏的分隔线
     // v5.0.0：三色描边统一为浅灰，底色统一为白
-    public static final int GLASS_RIM1 = 0xFFE3E6EB;
-    public static final int GLASS_RIM2 = 0xFFE3E6EB;
-    public static final int GLASS_RIM3 = 0xFFE3E6EB;
+    public static final int GLASS_RIM1 = 0xFFE4E8EE;
+    public static final int GLASS_RIM2 = 0xFFE4E8EE;
+    public static final int GLASS_RIM3 = 0xFFE4E8EE;
     public static final int GLASS_TOP  = 0xFFFFFFFF;
     public static final int GLASS_MID  = 0xFFFFFFFF;
     public static final int GLASS_BOT  = 0xFFFFFFFF;
@@ -52,7 +52,7 @@ public final class Design {
 
     /** 用户可切换的 4 套蓝色强调色。 */
     public static final int[] ACCENTS = {
-        0xFF2F6BED,   // 标准蓝（默认）
+        0xFF3D6FD8,   // 标准蓝（默认）
         0xFF4A7FD6,
         0xFF6E8FD6,
         0xFF8AA5E0,

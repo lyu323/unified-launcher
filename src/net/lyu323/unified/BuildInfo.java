@@ -27,9 +27,9 @@ public final class BuildInfo {
     /** 私有构造：只当常量字典用，不许 new。 */
     private BuildInfo() {}
 
-    public static final String VERSION = "4.3.7";
-    public static final int VERSION_CODE = 21;
-    public static final String BUILD_DATE = "2026-12-06";
+    public static final String VERSION = "5.1.0";
+    public static final int VERSION_CODE = 23;
+    public static final String BUILD_DATE = "2026-12-09";
 
     /** 引擎标签，用于副标题区分两套控制台。 */
     public static String label(String engine) {

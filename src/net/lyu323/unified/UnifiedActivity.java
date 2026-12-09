@@ -406,7 +406,7 @@ public class UnifiedActivity extends Activity {
     private void buildToolsPage(LinearLayout p) {
         p.removeAllViews();
         p.addView(UiFrame.pageTitle(this, "工具"), lp(0, 2));
-        p.addView(UiFrame.pageSub(this, "只留诊断与外观，版本信息已移到「关于」"), lp(0, 4));
+        p.addView(UiFrame.pageSub(this, "引擎状态与常用操作"), lp(0, 4));
 
         p.addView(UiFrame.groupTitle(this, "引擎总览"), lp(0, 18));
         p.addView(engineCard(true), lp(0, 8));
@@ -420,7 +420,7 @@ public class UnifiedActivity extends Activity {
             @Override public void onClick(View v) { stopAll(); }
         }), new LinearLayout.LayoutParams(0, dp(44), 1));
         p.addView(both, lp(0, 8));
-        p.addView(tip("两个引擎可同时运行：服务、通知渠道、通知 ID、配置与令牌各自隔离。", 0), lp(0, 8));
+        p.addView(tip("两套引擎可同时运行，配置与通知各自独立。", 0), lp(0, 8));
 
         p.addView(UiFrame.groupTitle(this, "本机环境"), lp(0, 18));
         p.addView(envCard(), lp(0, 8));
@@ -828,45 +828,43 @@ public class UnifiedActivity extends Activity {
 
 
     private LinearLayout engineCard(final boolean chm) {
+        // v5.1.0：对齐参考图，一张白卡只放标题、状态、两枚按钮。
         LinearLayout c = card();
         c.setPadding(0, 0, 0, 0);
-
         LinearLayout inner = new LinearLayout(this);
         inner.setOrientation(LinearLayout.VERTICAL);
-        inner.setPadding(dp(14), dp(14), dp(14), dp(14));
+        inner.setPadding(dp(18), dp(18), dp(18), dp(18));
 
-        // 标题行：色点 + 名称 + 版本 chip
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        View d = dot(chm ? 0xFF66AFFF : 0xFF4ADE80, dp(11));
-        top.addView(d, new LinearLayout.LayoutParams(dp(11), dp(11)));
-        TextView n = text(chm ? "ChmlFrp 引擎" : "Cpolar 引擎", 18, Color.WHITE, true);
+        View d = dot(chm ? 0xFF3D6FD8 : 0xFF2E9E63, dp(10));
+        top.addView(d, new LinearLayout.LayoutParams(dp(10), dp(10)));
+        TextView n = text(chm ? "ChmlFrp 引擎" : "Cpolar 引擎", 19, 0xFF151A21, true);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, WRAP, 1);
         nlp.leftMargin = dp(10); top.addView(n, nlp);
         top.addView(chip(chm ? BuildInfo.label("ChmlFrp") : BuildInfo.label("Cpolar"),
-                chm ? 0xFF173B63 : 0xFF174A36,
-                chm ? 0xFF9CCBFF : 0xFF9BE8B8));
+                0xFFE9EFFB, 0xFF2A55B8));
         inner.addView(top);
         if (chm) chmDot = d; else cpoDot = d;
 
-        // v4.0.7 UI：状态从裸文字改成圆角胶囊，运行中/未运行一眼可分
-        TextView st = text("读取中…", 12, chm ? 0xFF8FC7FF : 0xFF8FE8B8, true);
+        TextView st = text("读取中…", 13, 0xFF2A55B8, true);
         GradientDrawable stBg = new GradientDrawable();
-        stBg.setColor(chm ? 0xFF173B63 : 0xFF174A36);
-        stBg.setCornerRadius(dp(9));
+        stBg.setColor(0xFFE9EFFB);
+        stBg.setCornerRadius(dp(8));
         st.setBackground(stBg);
-        st.setPadding(dp(10), dp(5), dp(10), dp(5));
+        st.setPadding(dp(12), dp(6), dp(12), dp(6));
         LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(WRAP, WRAP);
-        stlp.topMargin = dp(10);
+        stlp.topMargin = dp(12);
         inner.addView(st, stlp);
-        TextView det = text("", 11, 0xFF8FA6BE, false);
-        inner.addView(det, lp(0, 5));
+        TextView det = text("", 13, 0xFF6B7482, false);
+        LinearLayout.LayoutParams dlp = lp(0, 8);
+        inner.addView(det, dlp);
         if (chm) { chmState = st; chmDetail = det; } else { cpoState = st; cpoDetail = det; }
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, dp(44), 1.5f);
+        LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, dp(48), 1.4f);
         row.addView(btn(chm ? "进 ChmlFrp 控制台" : "进 Cpolar 控制台", 0,
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -875,62 +873,21 @@ public class UnifiedActivity extends Activity {
                         });
                     }
                 }), a);
-        LinearLayout.LayoutParams bb = new LinearLayout.LayoutParams(0, dp(44), 1f);
-        View b1 = btn("▶ 启动", 1, new View.OnClickListener() {
+        LinearLayout.LayoutParams bb = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        bb.leftMargin = dp(8);
+        View b1 = btn("启动", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { precheckThenStart(chm ? 1 : 0); }
         });
         b1.setLayoutParams(bb); row.addView(b1);
-        LinearLayout.LayoutParams cc = new LinearLayout.LayoutParams(dp(56), dp(44));
-        View b2 = btn("⋯", 2, new View.OnClickListener() {
+        LinearLayout.LayoutParams cc = new LinearLayout.LayoutParams(dp(52), dp(48));
+        cc.leftMargin = dp(8);
+        View b2 = btn("更多", 1, new View.OnClickListener() {
             @Override public void onClick(View v) { engineMore(chm); }
         });
         b2.setLayoutParams(cc); row.addView(b2);
-        inner.addView(row, lp(0, 12));
+        inner.addView(row, lp(0, 16));
 
-        // v4.0.7 新功能：三个高频操作直接放卡片上，不用再点「⋯」翻菜单
-        LinearLayout quick = new LinearLayout(this);
-        quick.setOrientation(LinearLayout.HORIZONTAL);
-        quick.setPadding(0, dp(2), 0, 0);
-        String[] qs = {"⚡ 预检启动", " 日志", "ℹ 详情"};
-        for (int i = 0; i < qs.length; i++) {
-            final int qi = i;
-            View qb = btn(qs[i], 1, new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    if (qi == 0) precheckThenStart(chm ? 1 : 0);
-                    else if (qi == 1) logCenter(chm ? 1 : 2);
-                    else engineDetail(chm);
-                }
-            });
-            LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(0, dp(36), 1);
-            qlp.leftMargin = dp(2); qlp.rightMargin = dp(2);
-            qb.setLayoutParams(qlp);
-            if (qb instanceof android.widget.Button) {
-                ((android.widget.Button) qb).setTextSize(10.5f);
-                ((android.widget.Button) qb).setSingleLine(true);
-            }
-            quick.addView(qb);
-        }
-        inner.addView(quick, lp(0, 6));
-
-        // v4.0.8 UI-③：卡片顶部加一条渐变高光，运行状态更醒目
-        View glow = new View(this);
-        GradientDrawable gg = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{chm ? 0xFF2E86FF : 0xFF22C9A0, 0x002E86FF});
-        glow.setBackground(gg);
-        inner.addView(glow, new LinearLayout.LayoutParams(MATCH, dp(2)));
-
-        // 左侧色条
-        LinearLayout wrap = new LinearLayout(this);
-        wrap.setOrientation(LinearLayout.HORIZONTAL);
-        View bar = new View(this);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(chm ? 0xFF2E7BD6 : 0xFF23A56B);
-        bg.setCornerRadii(new float[]{dp(14), dp(14), 0, 0, 0, 0, dp(14), dp(14)});
-        bar.setBackground(bg);
-        wrap.addView(bar, new LinearLayout.LayoutParams(dp(4), MATCH));
-        wrap.addView(inner, new LinearLayout.LayoutParams(0, WRAP, 1));
-        c.addView(wrap, new LinearLayout.LayoutParams(MATCH, WRAP));
+        c.addView(inner, new LinearLayout.LayoutParams(MATCH, WRAP));
         return c;
     }
 
@@ -999,11 +956,11 @@ public class UnifiedActivity extends Activity {
         boolean a = LiveState.chmRunning(this), b = LiveState.cpoRunning(this);
         if (chmState != null) {
             chmState.setText(a ? "● 运行中" : "○ 未运行");
-            chmState.setTextColor(a ? 0xFF8FE8B8 : 0xFF8FC7FF);
+            chmState.setTextColor(a ? 0xFF2A55B8 : 0xFF2A55B8);
         }
         if (cpoState != null) {
             cpoState.setText(b ? "● 运行中" : "○ 未运行");
-            cpoState.setTextColor(b ? 0xFF8FE8B8 : 0xFF8FE8B8);
+            cpoState.setTextColor(b ? 0xFF2A55B8 : 0xFF2A55B8);
         }
         if (chmDetail != null) chmDetail.setText("frpc · INI/TOML 按 ABI 自动判定 · 通知 ID 1/2/3"
                 + uptimeOf(true));
@@ -1047,14 +1004,15 @@ public class UnifiedActivity extends Activity {
     }
 
     private void engineMore(final boolean chm) {
-        final String[] items = {"启动前预检", "查看本引擎日志", "重启本引擎", "打开控制台设置页"};
+        final String[] items = {"预检启动", "查看本引擎日志", "引擎详情", "重启本引擎", "打开控制台设置页"};
         sheet("引擎操作 · " + (chm ? "ChmlFrp" : "Cpolar"), "不改动另一套引擎",
                 new SheetItems() {
                     @Override public String[] items() { return items; }
                     @Override public void onClick(int i) {
-                        if (i == 0) showPrecheck(chm);
+                        if (i == 0) precheckThenStart(chm ? 1 : 0);
                         else if (i == 1) logCenter(chm ? 1 : 2);
-                        else if (i == 2) { stopEngine(chm); h.postDelayed(new Runnable() {
+                        else if (i == 2) engineDetail(chm);
+                        else if (i == 3) { stopEngine(chm); h.postDelayed(new Runnable() {
                             @Override public void run() { doStart(chm); }
                         }, 900); }
                         else enterConsole(chm);

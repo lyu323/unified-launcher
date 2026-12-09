@@ -14,8 +14,8 @@ import android.content.SharedPreferences;
 public final class UiPrefs {
     private UiPrefs() {}
 
-    public static final int OK    = 0xFF4ADE80;
-    public static final int WARN  = 0xFFFBBF24;
+    public static final int OK    = 0xFF2E9E63;
+    public static final int WARN  = 0xFFC08A22;
     public static final int ERR   = 0xFFF87171;
     public static final int INFO  = 0xFF6CC4FF;
     public static final int MUTED = 0xFF8FA9C4;

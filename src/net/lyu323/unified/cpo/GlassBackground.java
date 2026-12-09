@@ -122,7 +122,7 @@ public class GlassBackground extends View {
 
     @Override protected void onDraw(Canvas cv) {
         // v5.0.0：统一系统风，只画纯色底，不画任何动态装饰。
-        cv.drawColor(0xFFF4F5F7);
+        cv.drawColor(0xFFF5F6F8);
     }
 
     /** 旧版装饰绘制（代码保留，v5.0.0 起不调用）。 */
@@ -174,7 +174,7 @@ public class GlassBackground extends View {
 
         // ④ 顶部高光线，让玻璃有边缘厚度
         p.setShader(null);
-        p.setColor(0x33FFFFFF);
+        p.setColor(0xFFE4E8EE);
         cv.drawRect(0, 0, w, Math.max(2, dp(1.2f)), p);
     }
 

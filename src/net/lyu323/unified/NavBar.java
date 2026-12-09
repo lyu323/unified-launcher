@@ -58,17 +58,17 @@ public final class NavBar {
             item.setGravity(Gravity.CENTER);
             item.setPadding(dp(c, 4), dp(c, 6), dp(c, 4), dp(c, 5));
             item.setClipChildren(false);
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, dp(c, 58), 1f);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, dp(c, 60), 1f);
             item.setLayoutParams(ilp);
 
             View ind = new View(c);
             GradientDrawable ig = new GradientDrawable();
             ig.setColor(Design.ACCENT); ig.setCornerRadius(dp(c, 2));
             ind.setBackground(ig);
-            item.addView(ind, new LinearLayout.LayoutParams(dp(c, 22), dp(c, 2)));
+            item.addView(ind, new LinearLayout.LayoutParams(dp(c, 22), 0));
 
             TextView ic = new TextView(c);
-            ic.setText(icons[i]); ic.setTextSize(19);
+            ic.setText(icons[i]); ic.setTextSize(20);
             ic.setGravity(Gravity.CENTER);
             ic.setTextColor(Design.FAINT);
             LinearLayout.LayoutParams iclp = new LinearLayout.LayoutParams(
@@ -78,7 +78,7 @@ public final class NavBar {
             item.addView(ic, iclp);
 
             TextView lb = new TextView(c);
-            lb.setText(labels[i]); lb.setTextSize(10.5f);
+            lb.setText(labels[i]); lb.setTextSize(12);
             lb.setGravity(Gravity.CENTER);
             lb.setSingleLine(true);
             lb.setTextColor(Design.FAINT);
@@ -87,7 +87,7 @@ public final class NavBar {
                     LinearLayout.LayoutParams.WRAP_CONTENT));
 
             TextView badge = new TextView(c);
-            badge.setText(""); badge.setTextSize(9);
+            badge.setText(""); badge.setTextSize(10);
             badge.setTextColor(Design.BG);
             badge.setGravity(Gravity.CENTER);
             badge.setVisibility(View.GONE);

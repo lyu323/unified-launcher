@@ -330,7 +330,7 @@ public class GlassDialog extends Dialog implements DialogInterface {
             GradientDrawable g = new GradientDrawable(
                     GradientDrawable.Orientation.TL_BR, new int[]{top, bottom});
             g.setCornerRadius(Ui.dp(ctx, 10));
-            g.setStroke(Math.max(1, Ui.dp(ctx, 1)), 0xFFE3E6EB);
+            g.setStroke(Math.max(1, Ui.dp(ctx, 1)), 0xFFE4E8EE);
             return g;
         }
 

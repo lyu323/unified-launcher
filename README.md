@@ -1,14 +1,24 @@
 # 统一隧道启动器
 
+**v5.1.0 三仓库同步发版**：`unified-launcher` / `chmlfrp-launcher` / `cpolar-launcher` 三个仓库同时更新、同时出包。
+
+界面统一为系统原生浅色：白底大卡片、加大字号、加深文字、足留白、细线按钮、干净底栏。业务功能一个没删。
+
+版本：统一壳 5.1.0 · ChmlFrp 3.7.0 · Cpolar 1.8.0。签名沿用原证书，可直接覆盖升级。
+
+---
+
+# 统一隧道启动器
+
 一个 Android App，同时管理 **ChmlFrp** 和 **Cpolar** 两套内网穿透客户端。本地配置、本地运行，不托管账号。
 
-v5.0.0 起三个启动器仓库统一到本仓库：
+三个仓库各自独立发版，界面与版本同步：
 
 | 仓库 | 状态 |
 | --- | --- |
 | `unified-launcher` | 主仓库，唯一发版，包名 `net.lyu323.unified` |
-| `chmlfrp-launcher` | 历史单引擎版，不再单独发版 |
-| `cpolar-launcher` | 历史单引擎版，不再单独发版 |
+| `chmlfrp-launcher` | 单引擎独立版，与主仓库同步发版 |
+| `cpolar-launcher` | 单引擎独立版，与主仓库同步发版 |
 
 ## 它能做什么
 

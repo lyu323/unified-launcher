@@ -159,7 +159,7 @@ public final class SplashStage extends View {
     @Override protected void onSizeChanged(int x, int y, int ox, int oy) {
         w = x; h = y;
         sky = new RadialGradient(w * 0.5f, h * 0.42f, Math.max(w, h) * 0.82f,
-                new int[]{mix(0xFF0B1A30, accent, 0.18f), 0xFF081226, 0xFF04070F},
+                new int[]{mix(0xFF0B1A30, accent, 0.18f), 0xFF081226, 0xFFF5F6F8},
                 new float[]{0f, 0.56f, 1f}, Shader.TileMode.CLAMP);
     }
 
@@ -262,7 +262,7 @@ public final class SplashStage extends View {
         // ⑧ 进度条
         float pw = Math.min(w * 0.44f, dp(220));
         float py = ty + dp(52);
-        fill.setColor(0x33FFFFFF); fill.setAlpha(alpha);
+        fill.setColor(0xFFE4E8EE); fill.setAlpha(alpha);
         c.drawRoundRect(cx - pw / 2, py, cx + pw / 2, py + dp(3),
                 dp(2), dp(2), fill);
         LinearGradient lg = new LinearGradient(cx - pw / 2, 0, cx + pw / 2, 0,

@@ -199,9 +199,9 @@ public class MainActivity extends Activity {
         hd.setOrientation(LinearLayout.HORIZONTAL);
         GradientDrawable g = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[]{0xE62A3C52, 0xE6162436});
+                new int[]{0xFFFFFFFF, 0xFFFFFFFF});
         g.setCornerRadius(Ui.dp(this, 18));
-        g.setStroke(1, 0x665EE6C4);
+        g.setStroke(1, 0xFFE4E8EE);
         hd.setBackground(g);
         int p = Ui.dp(this, 12);
         hd.setPadding(p, Ui.dp(this, 9), p, Ui.dp(this, 9));
@@ -218,15 +218,15 @@ public class MainActivity extends Activity {
         t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextColor(0xFFEAF2FF);
+        t.setTextColor(0xFF151A21);
         titleRow.addView(t, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView ver = new TextView(this);
         ver.setText("v" + EngineInfo.VERSION + " / 统一 v" + net.lyu323.unified.BuildInfo.VERSION);
-        ver.setTextSize(9.5f);
+        ver.setTextSize(12f);
         ver.setTypeface(Typeface.DEFAULT_BOLD);
-        ver.setTextColor(0xFF5EE6C4);
-        ver.setBackground(Ui.round(0x225EE6C4, 12, this));
+        ver.setTextColor(0xFF3D6FD8);
+        ver.setBackground(Ui.round(0xFFE9EFFB, 12, this));
         int vp = Ui.dp(this, 8);
         ver.setPadding(vp, Ui.dp(this, 3), vp, Ui.dp(this, 3));
         ver.setOnClickListener(new View.OnClickListener() {
@@ -242,15 +242,15 @@ public class MainActivity extends Activity {
         TextView s = new TextView(this);
         s.setText("本地启动 cpolar 官方客户端 · 免 Root");
         s.setTextSize(10);
-        s.setTextColor(0xFF94AAC4);
+        s.setTextColor(0xFF6B7482);
         s.setSingleLine(true);
         s.setEllipsize(android.text.TextUtils.TruncateAt.END);
         subRow.addView(s, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         tvUptime = new TextView(this);
         tvUptime.setText("未运行");
-        tvUptime.setTextSize(9.5f);
-        tvUptime.setTextColor(0xFF5EE6C4);
+        tvUptime.setTextSize(12f);
+        tvUptime.setTextColor(0xFF3D6FD8);
         tvUptime.setSingleLine(true);
         subRow.addView(tvUptime);
         texts.addView(subRow);
@@ -261,7 +261,7 @@ public class MainActivity extends Activity {
         btnTheme.setText("◐");
         btnTheme.setTextSize(15);
         btnTheme.setAllCaps(false);
-        btnTheme.setBackground(Ui.round(0x33FFFFFF, 18, this));
+        btnTheme.setBackground(Ui.round(0xFFE4E8EE, 18, this));
         btnTheme.setTextColor(0xFFFFFFFF);
         btnTheme.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { themeDialog(); }
@@ -273,11 +273,11 @@ public class MainActivity extends Activity {
 
         btnPill = new Button(this);
         btnPill.setText("○ 未运行");
-        btnPill.setTextSize(10.5f);
+        btnPill.setTextSize(12f);
         if (btnPill instanceof Button)
             ((Button) btnPill).setAllCaps(false);
         btnPill.setTextColor(0xFFFFFFFF);
-        btnPill.setBackground(Ui.round(0x225EE6C4, 14, this));
+        btnPill.setBackground(Ui.round(0xFFE9EFFB, 14, this));
         int pp = Ui.dp(this, 8);
         btnPill.setPadding(pp, Ui.dp(this, 5), pp, Ui.dp(this, 5));
                 btnPill.setOnClickListener(new View.OnClickListener() {
@@ -1959,7 +1959,7 @@ public class MainActivity extends Activity {
         if (tvStatus != null) {
             tvStatus.setText(run ? "● 运行中" : "○ 未运行");
             tvStatus.setTextColor(0xFFFFFFFF);
-            tvStatus.setBackground(Ui.round(run ? 0xFF2E7D32 : 0x66FFFFFF, 12, this));
+            tvStatus.setBackground(Ui.round(run ? 0xFF2E7D32 : 0xFFE4E8EE, 12, this));
         }
         if (btnPill != null) btnPill.setText(run ? "● 运行中" : "○ 未运行");
         if (tvUptime != null) {

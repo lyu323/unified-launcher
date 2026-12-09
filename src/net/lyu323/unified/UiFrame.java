@@ -163,19 +163,15 @@ public final class UiFrame {
     }
 
     /** 分组标题：左侧 3dp 色条 + 文字，替代满屏按钮之间的空隙。 */
-    public static LinearLayout groupTitle(Context c, String s) {
+        public static LinearLayout groupTitle(Context c, String s) {
+        // v5.1.0：纯文字分组标题，去掉竖条。
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.HORIZONTAL);
         l.setGravity(Gravity.CENTER_VERTICAL);
-        View bar = new View(c);
-        android.graphics.drawable.GradientDrawable g =
-                new android.graphics.drawable.GradientDrawable();
-        g.setColor(Design.ACCENT); g.setCornerRadius(dp(c, 2));
-        bar.setBackground(g);
-        l.addView(bar, new LinearLayout.LayoutParams(dp(c, 3), dp(c, 15)));
         android.widget.TextView t = new android.widget.TextView(c);
-        t.setText("  " + s); t.setTextSize(13);
-        t.setTextColor(Design.TEXT);
+        t.setText(s);
+        t.setTextSize(15);
+        t.setTextColor(0xFF3D6FD8);
         t.setTypeface(null, android.graphics.Typeface.BOLD);
         l.addView(t);
         return l;
