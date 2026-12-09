@@ -36,14 +36,14 @@ echo "== aapt2 link =="
 $BT/aapt2 link -o base.apk -I "$AJ" \
     --manifest AndroidManifest.xml \
     --min-sdk-version 23 --target-sdk-version 35 \
-    --version-code 25 --version-name 6.1.0 \
+    --version-code 26 --version-name 6.2.0 \
     --java gen res.zip
 
 WORK_ABS="$PWD/work.apk"
 cp base.apk "$WORK_ABS"
 zip -q -j "$WORK_ABS" dexout/classes.dex
 
-echo "== 加入内核（v6.1.0：deflate -9 · 主包仅 arm64-v8a / 兼容包全 ABI）=="
+echo "== 加入内核（v6.2.0：deflate -9 · 主包仅 arm64-v8a / 兼容包全 ABI）=="
 # 两套内核都是第三方闭源二进制，不随本仓库分发：
 # 请自备 libfrpc.so（3 个 ABI）与 libcpolar.so，放到 $UNIFIED_LIBS_DIR/lib/<abi>/ 下。
 # 注意：系统只解压 primary ABI 那一个目录，所以 libcpolar.so 必须在
@@ -81,7 +81,7 @@ KS_FILE="${KS_FILE:-$PWD/unified.jks}"
 # （apksig 的 v2 摘要走多线程 chunk digest）。设 SIGN_TMPDIR 指向内存盘，
 # 可把输入/输出临时放到 tmpfs 上签名，签完再拷回 OUT_DIR。
 SIGN_IN="aligned.apk"
-SIGN_OUT="$OUT_DIR/UnifiedLauncher-v6.1.0.apk"
+SIGN_OUT="$OUT_DIR/UnifiedLauncher-v6.2.0.apk"
 if [ -n "${SIGN_TMPDIR:-}" ] && [ -d "$SIGN_TMPDIR" ]; then
     cp aligned.apk "$SIGN_TMPDIR/unified-aligned.apk"
     SIGN_IN="$SIGN_TMPDIR/unified-aligned.apk"
@@ -93,15 +93,15 @@ if [ -n "${KS_PASS:-}" ] && [ -f "$KS_FILE" ]; then
         --key-pass "pass:${KEY_PASS:-$KS_PASS}" \
         --v1-signing-enabled true --v2-signing-enabled true \
         --out "$SIGN_OUT" "$SIGN_IN"
-    if [ "$SIGN_OUT" != "$OUT_DIR/UnifiedLauncher-v6.1.0.apk" ]; then
-        cp "$SIGN_OUT" "$OUT_DIR/UnifiedLauncher-v6.1.0.apk"
+    if [ "$SIGN_OUT" != "$OUT_DIR/UnifiedLauncher-v6.2.0.apk" ]; then
+        cp "$SIGN_OUT" "$OUT_DIR/UnifiedLauncher-v6.2.0.apk"
         rm -f "$SIGN_IN" "$SIGN_OUT"
     fi
     echo "== verify =="
-    $BT/apksigner verify --verbose "$OUT_DIR/UnifiedLauncher-v6.1.0.apk"
+    $BT/apksigner verify --verbose "$OUT_DIR/UnifiedLauncher-v6.2.0.apk"
 else
     echo "== 未配置 KS_PASS / keystore，输出未签名 APK（仅供本地调试）=="
-    cp aligned.apk "$OUT_DIR/UnifiedLauncher-v6.1.0-unsigned.apk"
+    cp aligned.apk "$OUT_DIR/UnifiedLauncher-v6.2.0-unsigned.apk"
 fi
 ls -lh "$OUT_DIR"
 echo "== 全 ABI 兼容包（复用同一份 classes.dex / base.apk）=="
@@ -111,7 +111,7 @@ cp base.apk "$WORK_ALL"
 zip -q -j "$WORK_ALL" dexout/classes.dex
 (cd "$STAGE" && zip -q -9 -r "$WORK_ALL" lib -x "lib/x86_64/libcpolar.so")
 $BT/zipalign -f 4 "$WORK_ALL" aligned-allabi.apk
-ALL_OUT="$OUT_DIR/UnifiedLauncher-v6.1.0-allabi.apk"
+ALL_OUT="$OUT_DIR/UnifiedLauncher-v6.2.0-allabi.apk"
 ALL_IN="aligned-allabi.apk"
 if [ -n "${SIGN_TMPDIR:-}" ] && [ -d "$SIGN_TMPDIR" ]; then
     cp aligned-allabi.apk "$SIGN_TMPDIR/unified-allabi-aligned.apk"
@@ -124,14 +124,14 @@ if [ -n "${KS_PASS:-}" ] && [ -f "$KS_FILE" ]; then
         --key-pass "pass:${KEY_PASS:-$KS_PASS}" \
         --v1-signing-enabled true --v2-signing-enabled true \
         --out "$ALL_OUT" "$ALL_IN"
-    if [ "$ALL_OUT" != "$OUT_DIR/UnifiedLauncher-v6.1.0-allabi.apk" ]; then
-        cp "$ALL_OUT" "$OUT_DIR/UnifiedLauncher-v6.1.0-allabi.apk"
+    if [ "$ALL_OUT" != "$OUT_DIR/UnifiedLauncher-v6.2.0-allabi.apk" ]; then
+        cp "$ALL_OUT" "$OUT_DIR/UnifiedLauncher-v6.2.0-allabi.apk"
         rm -f "$ALL_IN" "$ALL_OUT"
     fi
     echo "== verify: allabi =="
-    $BT/apksigner verify --verbose "$OUT_DIR/UnifiedLauncher-v6.1.0-allabi.apk"
+    $BT/apksigner verify --verbose "$OUT_DIR/UnifiedLauncher-v6.2.0-allabi.apk"
 else
-    cp aligned-allabi.apk "$OUT_DIR/UnifiedLauncher-v6.1.0-allabi-unsigned.apk"
+    cp aligned-allabi.apk "$OUT_DIR/UnifiedLauncher-v6.2.0-allabi-unsigned.apk"
 fi
 
 echo "== 完成 =="
