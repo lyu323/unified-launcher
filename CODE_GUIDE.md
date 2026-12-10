@@ -542,7 +542,7 @@ DOWN/MOVE/UP 全部交给 tab 子 View。一旦在这里加拦截或计时器，
 
 ---
 
-## 19. v4.3.7 · ConsoleFrame（改控制台 UI 前必读）
+## 19. v4.3.6 · ConsoleFrame（改控制台 UI 前必读）
 
 **四个控制台共用一份骨架。** 内嵌 chm/cpo 在 `unified_repo`，独立 chm/cpo 在
 `github_repo` / `cpolar_gh`，四份 `ConsoleFrame.java` 只有 package 不同，

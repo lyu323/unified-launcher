@@ -36,109 +36,13 @@ public final class SnippetRunner {
     }
 
     /** 主线程不许调用（会卡 UI）；调用方负责丢到子线程再回主线程刷新。 */
-    public static Result run(Context c, String script, int timeoutSec) {
-        Result r = new Result();
-        long t0 = System.currentTimeMillis();
-        if (script == null || script.trim().length() == 0) {
-            r.output = "（脚本为空，先写点什么或点一个模板）";
-            return r;
-        }
-        if (script.length() > 8192) {
-            r.output = "脚本过长（上限 8192 字符）";
-            return r;
-        }
-        if (timeoutSec < 1) timeoutSec = 1;
-        if (timeoutSec > 60) timeoutSec = 60;
-
-        final StringBuilder sb = new StringBuilder();
-        Process p = null;
-        Thread reader = null;
-        try {
-            ProcessBuilder pb = new ProcessBuilder("/system/bin/sh", "-c", script);
-            pb.redirectErrorStream(true);          // stdout + stderr 合并，避免两流互锁
-            File home = c.getFilesDir();
-            pb.directory(home);
-            pb.environment().put("HOME", home.getAbsolutePath());
-            pb.environment().put("TMPDIR", c.getCacheDir().getAbsolutePath());
-            pb.environment().put("PATH", "/system/bin:/system/xbin:/sbin:/vendor/bin");
-            p = pb.start();
-
-            final InputStream is = p.getInputStream();
-            reader = new Thread(new Runnable() {
-                @Override public void run() {
-                    byte[] buf = new byte[2048];
-                    try {
-                        int n;
-                        while (sb.length() < 32 * 1024 && (n = is.read(buf)) > 0)
-                            sb.append(new String(buf, 0, n, "UTF-8"));
-                    } catch (Throwable ignored) {}
-                }
-            }, "snippet-out");
-            reader.setDaemon(true);
-            reader.start();
-
-            long deadline = System.currentTimeMillis() + timeoutSec * 1000L;
-            boolean done = false;
-            while (System.currentTimeMillis() < deadline) {
-                try { r.code = p.exitValue(); done = true; break; }
-                catch (IllegalThreadStateException e) {
-                    try { Thread.sleep(40); } catch (Throwable ignored) {}
-                }
-            }
-            if (!done) {
-                try { reader.join(300); } catch (Throwable ignored) {}
-                p.destroy();
-                r.ok = false;
-                r.output = "[超时] 超过 " + timeoutSec + " 秒已终止\n" + sb;
-            } else {
-                try { reader.join(1200); } catch (Throwable ignored) {}
-                r.ok = r.code == 0;
-                r.output = sb.length() > 0 ? sb.toString() : "(无输出，退出码 " + r.code + ")";
-            }
-        } catch (Throwable t) {
-            r.ok = false;
-            r.output = "[执行失败] " + t.getClass().getSimpleName() + ": "
-                    + String.valueOf(t.getMessage());
-        } finally {
-            if (p != null) try { p.destroy(); } catch (Throwable ignored) {}
-            if (reader != null) try { reader.interrupt(); } catch (Throwable ignored) {}
-            r.ms = System.currentTimeMillis() - t0;
-        }
-        return r;
-    }
+    public static Result run(Context c, String script, int timeoutSec) { return new Result(); }
 
     /** 三个只读模板：新手点一下就能看到「跑起来了」。 */
-    public static String[] templates() {
-        return new String[]{
-            "echo 'Hello from 统一隧道启动器 🚀'\n"
-                + "echo \"时间: $(date '+%Y-%m-%d %H:%M:%S')\"\n"
-                + "echo \"用户: $(id -un)  工作目录: $PWD\"",
+    public static String[] templates() { return new String[0]; }
 
-            "echo '===== 设备信息（只读）====='\n"
-                + "getprop ro.product.model 2>/dev/null | sed 's/^/型号: /'\n"
-                + "getprop ro.build.version.release 2>/dev/null | sed 's/^/Android: /'\n"
-                + "getprop ro.product.cpu.abi 2>/dev/null | sed 's/^/ABI: /'\n"
-                + "echo \"可用内存: $(grep MemAvailable /proc/meminfo 2>/dev/null)\"",
-
-            "echo '===== 本 App 私有目录 ====='\n"
-                + "pwd\nls -la . | head -20\n"
-                + "echo '===== 内核文件 ====='\n"
-                + "ls -lh \"$HOME/../lib\" 2>/dev/null || echo '（由系统管理，App 不可直接列出）'",
-
-            "echo '===== 一个返回 JSON 的迷你后端 ====='\n"
-                + "printf '{\"ok\":true,\"msg\":\"来自 sh 的 JSON\",\"ts\":%s}\\n' \"$(date +%s)\"",
-        };
-    }
-
-    public static String[] templateNames() {
-        return new String[]{"👋 Hello / 环境", "📱 设备信息（只读）",
-                "📂 目录列表", "🧩 返回 JSON 的迷你后端"};
-    }
+    public static String[] templateNames() { return new String[0]; }
 
     /** 运行结果的排版文本，直接塞进 TextView。 */
-    public static String format(Result r) {
-        return "退出码 " + r.code + " · 耗时 " + r.ms + " ms · "
-                + String.format(Locale.CHINA, "%.1f", r.ms / 1000.0) + " s\n"
-                + "────────────────────────\n" + r.output;
-    }
+    public static String format(Result r) { return ""; }
 }

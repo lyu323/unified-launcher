@@ -8,10 +8,10 @@ package net.lyu323.unified;
  * 常量类里，App 内下载中心、三个仓库的 README、Release 说明都引用同一份事实，
  * 不会出现某个链接还指向旧 tag 的情况。
  *
- * 五个产物（这一轮 v4.3.7 同步发的）：
+ * 五个产物（这一轮 v4.3.6 同步发的）：
  * <pre>
- *   统一隧道启动器   v4.3.7        主包（arm64）        ← 本 App
- *   统一隧道启动器   v4.3.7        -allabi 兼容包
+ *   统一隧道启动器   v4.3.6        主包（arm64）        ← 本 App
+ *   统一隧道启动器   v4.3.6        -allabi 兼容包
  *   ChmlFrp 启动器   v3.6.6        arm64 版             ← 两个版本
  *   ChmlFrp 启动器   v3.6.6        allarch 全架构版
  *   Cpolar 启动器    v1.7.6        单包                 ← 一个仓库
@@ -24,7 +24,7 @@ public final class ReleaseLinks {
 
     private ReleaseLinks() {}
 
-    public static final String UNI_TAG = "v4.3.7";
+    public static final String UNI_TAG = "v4.3.6";
     public static final String CHM_TAG = "v3.6.6";
     public static final String CPO_TAG = "v1.7.6";
 
@@ -33,8 +33,8 @@ public final class ReleaseLinks {
     public static final String CPO_REPO = "https://github.com/lyu323/cpolar-launcher";
     public static final String ARCHIVE = UNI_REPO + "/releases/tag/archive";
 
-    public static final String UNI_APK = "UnifiedLauncher-v4.3.7.apk";
-    public static final String UNI_ALLABI = "UnifiedLauncher-v4.3.7-allabi.apk";
+    public static final String UNI_APK = "UnifiedLauncher-v4.3.6.apk";
+    public static final String UNI_ALLABI = "UnifiedLauncher-v4.3.6-allabi.apk";
     public static final String CHM_ARM = "ChmlFrpLauncher-v3.6.6-arm64.apk";
     public static final String CHM_ALL = "ChmlFrpLauncher-v3.6.6-allarch.apk";
     public static final String CPO_APK = "CpolarLauncher-v1.7.6.apk";

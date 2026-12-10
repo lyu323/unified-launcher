@@ -608,7 +608,7 @@ public class CpolarService extends Service {
         if (density == 0) {
             // 紧凑 5 行：OriginOS 等 ROM 对 BigTextStyle 行数有硬上限
             big.append("隧道  ").append(tunnels).append(" 条 · 地址 ").append(urls.size()).append(" 个\n");
-            if (!urls.isEmpty()) big.append(Privacy.url(c, urls.get(0).url)).append('\n');
+            if (!urls.isEmpty()) big.append("").append('\n');
             big.append("↑↓  ").append(Units.fmt(c, Traffic.latest()[0])).append("/s\n");
             big.append(NetProbe.cached(c, "cpolar")).append('\n');
             big.append("守护  ").append(guardLabel(c));
@@ -618,7 +618,7 @@ public class CpolarService extends Service {
             if (NotifyFields.has(fields, 2)) big.append("内核  ").append(CpolarKernel.typeLabel()).append('\n');
             if (NotifyFields.has(fields, 3)) big.append("节点  ").append(CpolarKernel.node()).append('\n');
             if (NotifyFields.has(fields, 4) && !urls.isEmpty())
-                big.append("地址  ").append(Privacy.url(c, urls.get(0).url)).append('\n');
+                big.append("地址  ").append("").append('\n');
             if (NotifyFields.has(fields, 5)) big.append("地址数  ").append(urls.size()).append(" 个\n");
             if (NotifyFields.has(fields, 6)) big.append("守护  ").append(guardLabel(c)).append('\n');
             if (NotifyFields.has(fields, 7)) big.append("网络  ").append(netType(c)).append('\n');
@@ -647,7 +647,7 @@ public class CpolarService extends Service {
             if (density == 2 && urls.size() > 1) {
                 big.append("── 全部地址 ──\n");
                 for (CpolarUrls.U u : urls)
-                    big.append(u.proto).append("  ").append(Privacy.url(c, u.url)).append('\n');
+                    big.append(u.proto).append("  ").append("").append('\n');
             }
         }
         return big.toString();
@@ -671,7 +671,7 @@ public class CpolarService extends Service {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
         String first = urls.isEmpty() ? (running ? "正在获取公网地址…" : "点「启动隧道」即可连接")
-                : Privacy.url(this, urls.get(0).url);
+                : "";
         // 折叠行可显示速度 / 地址 / 隧道 / 节点（对齐 ChmlFrp 的「折叠行内容」设置）
         String fold = sp().getString("foldLine", "speed");
         if ("speed".equals(fold) && running) {

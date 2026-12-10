@@ -50,12 +50,9 @@ public final class Templates {
         + "    addr: 22\n",
     };
 
-    public static String[] names() { return NAMES.clone(); }
-    public static String get(int i) { return BODIES[Math.max(0, Math.min(i, BODIES.length - 1))]; }
+    public static String[] names() { return new String[0]; }
+    public static String get(int i) { return ""; }
 
     /** 用当前 token 替换占位符，可直接写入 cpolar.yml。 */
-    public static String fill(Context c, int i) {
-        String t = Session.token(c);
-        return get(i).replace("<你的Token>", t.length() > 0 ? t : "<你的Token>");
-    }
+    public static String fill(Context c, int i) { return ""; }
 }

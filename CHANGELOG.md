@@ -1,6 +1,6 @@
 # 更新日志
 
-## v4.3.7 · 版本信息归位 + 四控制台 UI 架构推倒重来
+## v4.3.6 · 版本信息归位 + 四控制台 UI 架构推倒重来
 
 ### ① 统一壳：「版本与关于」搬到「关于」Tab
 
@@ -21,7 +21,7 @@
 
 以前每个控制台都在自己的 `MainActivity.buildUi()` 里手搓 `LinearLayout` +
 4 个 `ScrollView` + `header()` + `bottomBar()` + 状态栏适配，四份代码各写各的。
-v4.3.7 新增 **`ConsoleFrame.java`**（4 份，只换 package），与统一壳 `UiFrame` 同构：
+v4.3.6 新增 **`ConsoleFrame.java`**（4 份，只换 package），与统一壳 `UiFrame` 同构：
 
 ```
 FrameLayout root
@@ -58,7 +58,7 @@ FrameLayout root
 
 | APK | 版本 |
 | --- | --- |
-| 统一主包 + 全 ABI 包 | **v4.3.7 / 20** |
+| 统一主包 + 全 ABI 包 | **v4.3.6 / 20** |
 | ChmlFrp arm64 + allarch | **v3.6.6 / 30** |
 | Cpolar 单包 | **v1.7.6 / 18** |
 

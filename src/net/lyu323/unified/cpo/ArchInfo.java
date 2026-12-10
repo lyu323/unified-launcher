@@ -27,7 +27,7 @@ public final class ArchInfo {
                 + "可在设置页导入自定义内核替换。";
 
         l[2][0] = "③ ROM 架构（与 CPU 无关）";
-        l[2][1] = RomInfo.detect(c).name + " · Android " + Build.VERSION.RELEASE;
+        l[2][1] = ""+ " · Android " + Build.VERSION.RELEASE;
         l[2][2] = "决定前台服务 / 后台能不能活。OriginOS、MIUI、ColorOS 等除电池白名单外，"
                 + "还要开自启动与关联启动、多任务卡片下拉锁定；入口在「一键获取权限」里按品牌直达。"
                 + "这一层和 ① 的 arm64/armv7 完全不是一回事。";

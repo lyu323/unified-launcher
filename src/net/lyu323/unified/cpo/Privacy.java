@@ -16,43 +16,15 @@ public final class Privacy {
     public static final String K_LOCK = "lockPrivate";
     public static final String K_MASK = "maskUrl";
 
-    private static SharedPreferences sp(Context c) {
-        return c.getSharedPreferences("cpolar", Context.MODE_PRIVATE);
-    }
-    public static boolean recents(Context c) { return sp(c).getBoolean(K_RECENTS, false); }
-    public static boolean silent(Context c) { return sp(c).getBoolean(K_SILENT, false); }
-    public static boolean lock(Context c) { return sp(c).getBoolean(K_LOCK, false); }
-    public static boolean mask(Context c) { return sp(c).getBoolean(K_MASK, false); }
-    public static void set(Context c, String k, boolean v) {
-        sp(c).edit().putBoolean(k, v).commit();
-    }
-    public static boolean any(Context c) {
-        return recents(c) || silent(c) || lock(c) || mask(c);
-    }
-    public static String summary(Context c) {
-        int n = 0;
-        if (recents(c)) n++;
-        if (silent(c)) n++;
-        if (lock(c)) n++;
-        if (mask(c)) n++;
-        return n == 0 ? "全部关闭（默认）" : n + " 项已开启";
-    }
-    public static boolean applyRecents(Activity a) {
-        if (android.os.Build.VERSION.SDK_INT < 21) return false;
-        try {
-            ActivityManager am = (ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE);
-            List<ActivityManager.AppTask> tasks = am.getAppTasks();
-            boolean done = false;
-            for (ActivityManager.AppTask t : tasks) {
-                t.setExcludeFromRecents(recents(a));
-                done = true;
-            }
-            return done;
-        } catch (Exception e) { return false; }
-    }
+    private static SharedPreferences sp(Context c) { return c.getSharedPreferences("slim", 0); }
+    public static boolean recents(Context c) { return false; }
+    public static boolean silent(Context c) { return false; }
+    public static boolean lock(Context c) { return false; }
+    public static boolean mask(Context c) { return false; }
+    public static void set(Context c, String k, boolean v) {}
+    public static boolean any(Context c) { return false; }
+    public static String summary(Context c) { return ""; }
+    public static boolean applyRecents(Activity a) { return false; }
     /** 通知里打码公网域名。 */
-    public static String url(Context c, String real) {
-        if (!mask(c) || real == null || real.length() == 0) return real;
-        return "cpolar://••••••";
-    }
+    public static String url(Context c, String real) { return ""; }
 }

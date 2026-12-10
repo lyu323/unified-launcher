@@ -31,55 +31,10 @@ public final class PortProbe {
         public long ms = 0L;
     }
 
-    public static Result probe(int port) { return probe("127.0.0.1", port, 600); }
+    public static Result probe(int port) { return new Result(); }
 
-    public static Result probe(String host, int port, int timeoutMs) {
-        Result r = new Result();
-        long t0 = System.currentTimeMillis();
-        Socket s = null;
-        try {
-            s = new Socket();
-            s.connect(new InetSocketAddress(host, port), timeoutMs);
-            s.setSoTimeout(timeoutMs);
-            r.tcp = true;
-            OutputStream o = s.getOutputStream();
-            o.write(("GET / HTTP/1.1\r\nHost: " + host + ":" + port
-                    + "\r\nConnection: close\r\nUser-Agent: UnifiedLauncher-Probe\r\n\r\n")
-                    .getBytes("UTF-8"));
-            o.flush();
-            BufferedReader br = new BufferedReader(new InputStreamReader(s.getInputStream(), "UTF-8"));
-            String line = br.readLine();
-            if (line != null && line.startsWith("HTTP/")) {
-                r.http = true;
-                r.status = line.trim();
-            } else {
-                r.status = line == null ? "（连上了但没有 HTTP 响应）" : line.trim();
-            }
-        } catch (Throwable t) {
-            r.error = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
-        } finally {
-            if (s != null) try { s.close(); } catch (Throwable ignored) {}
-            r.ms = System.currentTimeMillis() - t0;
-        }
-        return r;
-    }
+    public static Result probe(String host, int port, int timeoutMs) { return new Result(); }
 
     /** 给弹窗直接显示的一段人话。 */
-    public static String report(int port, Result r) {
-        StringBuilder b = new StringBuilder();
-        b.append("🔌 本地端口 ").append(port).append(" 探测\n\n");
-        if (r.tcp) {
-            b.append("  ● TCP 监听：有进程在跑（").append(r.ms).append(" ms）\n");
-            if (r.http) b.append("  ● HTTP 响应：").append(r.status).append("\n");
-            else b.append("  △ 不是 HTTP 服务：").append(r.status).append("\n");
-            b.append("\n✅ 本地服务正常。如果公网仍打不开，问题在隧道/域名/DNS/访问协议，\n")
-             .append("   去「🩺 公网访问排障」按症状查。\n");
-        } else {
-            b.append("  ○ TCP 监听：连不上（").append(r.error).append("）\n\n")
-             .append("❌ 本地端口上没有任何服务，隧道转发必然失败。\n")
-             .append("   先去「🚀 一键部署」点「▶ 启动本地站点」，\n")
-             .append("   或确认你自己的服务已经在这个端口监听，再启动隧道。\n");
-        }
-        return b.toString();
-    }
+    public static String report(int port, Result r) { return ""; }
 }

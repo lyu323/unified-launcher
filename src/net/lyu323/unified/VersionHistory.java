@@ -50,32 +50,11 @@ public final class VersionHistory {
         "统一隧道 v4.3.3|2026-12-06|移除长按底栏弹参数面板（只保留设置页/＋菜单入口）；按图5 商店悬浮胶囊重做 Dock（28dp 圆角/双层描边/顶部高光/底部冷光/提亮选中胶囊）；多语言终端修图82 黑字深底（自定义深色列表），新增三种运行方式（探查本地 / 可选连 Termux / 自己下载并指定路径）、QPython 与 Termux 路径探测、装库命令按运行时改写成可执行形式、⬇获取运行时入口；检查更新改为列出本 App 全部 APK 变体（版本 tag / 架构 / 大小 / 推荐 / 当前包型），统一与 chm 两版、cpo 单包；5 个 APK 统一|unified-v4.3.3",
         "统一隧道 v4.3.4|2026-12-06|修终端真 bug：resolve 幂等化（图87 的嵌套引号语法错误）、运行时路径校验（图90 的目录/Is a directory）、输出区放大到 260dp；新增 JavaScript 第 11 种语言（系统 WebView 引擎真内置真跑，非 Node）；⬇ 下载并运行（App 真下载/解压/写脚本，.sh 与 .js 本 App 真跑，.py 等交给 QPython/Termux）；🔎 扫描本机（公共存储已解压运行时）；液态玻璃透镜升级为 PixelCopy 真抓底层像素做局部放大 + RGB 色散 + 内边缘暗角；如实说明全部语言无法内置（noexec/W^X）。5 个 APK 统一|unified-v4.3.4",
         "统一隧道 v4.3.5|2026-12-07|做减法：整体删除多语言终端（5 份实现 + 全部入口），移除长按/拖拽冒出的水滴透镜、抓屏放大、参数面板与偏好读写；底栏只剩点击切页 + ＋快捷菜单，GlassDock 951→271 行；首页与工具页文案精简、去掉重复入口；三仓库 5 个 APK 统一|unified-v4.3.5",
-        "统一隧道 v4.3.7|2026-12-07|统一壳「版本与关于」整组移到「关于」Tab、工具页诊断 15→9 项去重；四个控制台（内嵌 chm/cpo + 独立 chm/cpo）UI 架构推倒重来，新增 ConsoleFrame 与统一 UiFrame 同构（AppBar 槽 / 4 页切 visibility / 玻璃操作条 / GlassDock 悬浮胶囊），Aurora 2 色板与分组标题对齐统一；删除 cpo 重复更新说明分组、chm 硬编码版本号；5 个 APK 统一|unified-v4.3.7",
+        "统一隧道 v4.3.6|2026-12-07|统一壳「版本与关于」整组移到「关于」Tab、工具页诊断 15→9 项去重；四个控制台（内嵌 chm/cpo + 独立 chm/cpo）UI 架构推倒重来，新增 ConsoleFrame 与统一 UiFrame 同构（AppBar 槽 / 4 页切 visibility / 玻璃操作条 / GlassDock 悬浮胶囊），Aurora 2 色板与分组标题对齐统一；删除 cpo 重复更新说明分组、chm 硬编码版本号；5 个 APK 统一|unified-v4.3.6",
     };
 
-    public static String text() {
-        StringBuilder b = new StringBuilder("版本历史 · 三个开源仓库\n\n");
-        for (String e : ENTRIES) {
-            String[] p = e.split("\\|", 4);
-            b.append("● ").append(p[0]).append("  ·  ").append(p[1]).append('\n')
-             .append("   ").append(p[2]).append('\n');
-        }
-        b.append("\n历史 APK 与各版本源码 zip 统一挂在归档 Release：\n")
-         .append(ARCHIVE).append("\n\n")
-         .append("仓库：\n  ChmlFrp  ").append(CHM_REPO).append('\n')
-         .append("  Cpolar    ").append(CPO_REPO).append('\n')
-         .append("  统一隧道  ").append(UNI_REPO).append('\n');
-        return b.toString();
-    }
+    public static String text() { return ""; }
 
     /** 历史条目 → 对应 Release / 归档下载链接 */
-    public static String urlFor(int index) {
-        if (index < 0 || index >= ENTRIES.length) return ARCHIVE;
-        String[] p = ENTRIES[index].split("\\|", 4);
-        String tag = p[3];
-        if (tag.startsWith("unified-v")) return UNI_REPO + "/releases/tag/" + tag.substring(8);
-        if (tag.startsWith("chmlfrp-v3.")) return CHM_REPO + "/releases/tag/" + tag.substring(8);
-        if (tag.startsWith("cpolar-v1.")) return CPO_REPO + "/releases/tag/" + tag.substring(7);
-        return ARCHIVE;
-    }
+    public static String urlFor(int index) { return ""; }
 }

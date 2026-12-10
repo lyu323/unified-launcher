@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
     TextView tvLog, tvStatus, tvUptime, tvBinary, tvAddrCount, tvTunnelCount, tvHint;
     LinearLayout tunnelBox, urlBox;
     ScrollView[] pages = new ScrollView[4];
-    ConsoleFrame.Frame consoleFrame;   // v4.3.7 新 UI 架构句柄
+    ConsoleFrame.Frame consoleFrame;   // v4.3.6 新 UI 架构句柄
     Button[] tabs = new Button[4];
     View[] tabInd = new View[4];
     Button btnStart, btnStop, btnTheme, btnPill;
@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
     // =============================================================== UI 骨架
 
     private void buildUi() {
-        // v4.3.7：新 UI 架构 —— ConsoleFrame 与统一壳 UiFrame 同构：
+        // v4.3.6：新 UI 架构 —— ConsoleFrame 与统一壳 UiFrame 同构：
         // AppBar 槽 + 4 个 ScrollView（切页只切 visibility，不重建 View）
         // + 操作条槽 + 悬浮玻璃 Dock 槽。Aurora 2 色板与统一壳完全一致。
         final ConsoleFrame.Frame cf = ConsoleFrame.build(this);
@@ -819,7 +819,7 @@ public class MainActivity extends Activity {
                     startService(new Intent(MainActivity.this, CpolarService.class)
                             .setAction(CpolarService.ACTION_REFRESH));
                 }
-                toast(Privacy.summary(MainActivity.this));
+                if (false) toast(Privacy.summary(MainActivity.this));
             }
         });
         return cb;
@@ -2218,7 +2218,7 @@ public class MainActivity extends Activity {
          .append("设备   ").append(i.brand).append(' ').append(i.model).append('\n')
          .append("系统   Android ").append(i.android).append(" · API ").append(i.sdkInt).append('\n')
          .append("ABI    ").append(i.primaryAbi).append('\n')
-         .append("ROM    ").append(RomInfo.detect(this).name).append('\n')
+         .append("ROM    ").append("").append('\n')
          .append("内核   ").append(CpolarService.binaryInfo(this)).append('\n')
          .append("隧道   ").append(tunnels.size()).append(" 条\n")
          .append("地址   ").append(CpolarUrls.deserialize(sp.getString("urls", "")).size())

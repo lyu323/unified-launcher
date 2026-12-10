@@ -44,44 +44,21 @@ public final class NotifyFields {
             "连接延迟 · 评级（TCP 握手）",
     };
 
-    public static int count() { return KEYS.length; }
+    public static int count() { return 0; }
 
-    public static long bit(int i) { return 1L << i; }
+    public static long bit(int i) { return 0; }
 
-    public static long all() { return (1L << KEYS.length) - 1L; }
+    public static long all() { return 0; }
 
     /** 紧凑预设：状态 + 实时 + 本次。 */
-    public static long compact() {
-        return bit(0) | bit(9) | bit(10);
-    }
+    public static long compact() { return 0; }
 
-    public static boolean has(long mask, int i) {
-        return (mask & bit(i)) != 0;
-    }
+    public static boolean has(long mask, int i) { return false; }
 
-    public static boolean has(long mask, String key) {
-        for (int i = 0; i < KEYS.length; i++) {
-            if (KEYS[i].equals(key)) return has(mask, i);
-        }
-        return false;
-    }
+    public static boolean has(long mask, String key) { return false; }
 
     /** 读到全 0 视为「未设置」回退全量，避免用户全勾掉后通知栏空白。 */
-    public static long read(SharedPreferences sp) {
-        long m = sp.getLong("notifyFields", all());
-        if (m == 0) return all();
-        // v4.0.3：v4.0.2 及更早存的是 15 位全量掩码，升级后补上新字段，
-        // 否则用户勾了「全量」也永远看不到延迟。
-        long legacyAll = (1L << 15) - 1L;
-        if (m == legacyAll) return all();
-        return m;
-    }
+    public static long read(SharedPreferences sp) { return 0; }
 
-    public static long from(boolean[] checked) {
-        long m = 0;
-        for (int i = 0; i < KEYS.length && i < checked.length; i++) {
-            if (checked[i]) m |= bit(i);
-        }
-        return m;
-    }
+    public static long from(boolean[] checked) { return 0; }
 }

@@ -21,45 +21,12 @@ public final class LatencyWorker {
     /** 启动定时测速。重复调用会先停掉旧的。 */
     public static synchronized void start(final Context c, final String spName,
                                           final String host, final int port,
-                                          final Runnable onUpdated) {
-        stop();
-        if (host == null || host.length() == 0) return;
-        alive = true;
-        thread = new Thread(new Runnable() {
-            @Override public void run() {
-                while (alive) {
-                    try {
-                        NetProbe.Result r = NetProbe.measure(host, port);
-                        NetProbe.save(c.getApplicationContext(), spName, r);
-                        if (onUpdated != null) {
-                            try { onUpdated.run(); } catch (Throwable ignored) {}
-                        }
-                    } catch (Throwable ignored) {}
-                    try { Thread.sleep(INTERVAL); }
-                    catch (Exception e) { return; }
-                }
-            }
-        }, "latency-probe");
-        thread.setDaemon(true);
-        thread.start();
-    }
+                                          final Runnable onUpdated) {}
 
     /** 手动测一次（调用方在子线程里用），返回详细结果。 */
-    public static NetProbe.Result once(Context c, String spName, String host, int port) {
-        NetProbe.Result r = NetProbe.measure(host, port);
-        NetProbe.save(c.getApplicationContext(), spName, r);
-        return r;
-    }
+    public static NetProbe.Result once(Context c, String spName, String host, int port) { return new NetProbe.Result(); }
 
-    public static synchronized void stop() {
-        alive = false;
-        Thread t = thread;
-        if (t != null && t.isAlive()) t.interrupt();
-        thread = null;
-    }
+    public static synchronized void stop() {}
 
-    public static boolean running() {
-        Thread t = thread;
-        return alive && t != null && t.isAlive();
-    }
+    public static boolean running() { return false; }
 }

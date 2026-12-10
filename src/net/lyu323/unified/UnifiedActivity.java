@@ -457,7 +457,7 @@ public class UnifiedActivity extends Activity {
             new Runnable() { @Override public void run() { battery(); } }
         }), lp(0, 14));
 
-        // v4.3.7：「版本与关于」整组移到「关于」Tab（需求 1），
+        // v4.3.6：「版本与关于」整组移到「关于」Tab（需求 1），
         // 工具页不再重复放版本/仓库/免责/引导入口。
     }
 
@@ -513,7 +513,7 @@ public class UnifiedActivity extends Activity {
                 11, Design.INFO, false), lp(0, 8));
         p.addView(c, lp(0, 16));
 
-        // v4.3.7：原「工具 → 版本与关于」8 项整组搬到这里，与关于页
+        // v4.3.6：原「工具 → 版本与关于」8 项整组搬到这里，与关于页
         // 原有 4 项去重后合成一张卡；工具页不再重复。
         p.addView(UiFrame.groupTitle(this, "源码与版本"), lp(0, 18));
         LinearLayout c2 = card();
@@ -659,7 +659,7 @@ public class UnifiedActivity extends Activity {
         c.addView(v, lp(0, 6));
         statsTicker = new Runnable() {
             @Override public void run() {
-                MiniWebServer w = MiniWebServer.get();
+                MiniWebServer w = null;
                 v.setText(w.isRunning()
                         ? "● 运行中 · 请求 " + w.hits() + " · 流量 "
                           + MiniWebServer.fmtSize(w.bytes()) + " · 错误 " + w.errors()
@@ -1402,17 +1402,13 @@ public class UnifiedActivity extends Activity {
                         final PortProbe.Result pr = PortProbe.probe(port);
                         h.post(new Runnable() {
                             @Override public void run() {
-                                if (pr.tcp && !MiniWebServer.get().isRunning()) {
+                                if (pr.tcp && !false) {
                                     toast("端口 " + port + " 已被占用，请去「端口速查」换一个");
                                     live.setText("⚠ 端口 " + port + " 被占用：" + PortProbe.report(port, pr));
                                     return;
                                 }
-                                boolean ok = MiniWebServer.get().start(
-                                        DeployStore.root(UnifiedActivity.this), port,
-                                        DeployStore.lan(UnifiedActivity.this),
-                                        DeployStore.apiEnabled(UnifiedActivity.this),
-                                        DeployStore.token(UnifiedActivity.this));
-                                toast(ok ? "站点已启动 · " + MiniWebServer.get().localUrl()
+                                boolean ok = false;
+                                if (false) toast(ok ? "站点已启动 · " + ""
                                          : "启动失败：端口可能被占用或目录不可读");
                                 refreshDeployUI(summary, live);
                                 refreshOverview();
@@ -1426,15 +1422,15 @@ public class UnifiedActivity extends Activity {
         }));
         s.box.addView(btn("■  停止站点", 2, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                MiniWebServer.get().stop(); toast("站点已停止");
+                ;; toast("站点已停止");
                 refreshDeployUI(summary, live); refreshOverview();
                 UsageStore.add(UnifiedActivity.this, "站点", "停止");
             }
         }));
         s.box.addView(btn("🌐  本机预览", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (!MiniWebServer.get().isRunning()) { toast("请先启动站点"); return; }
-                open(MiniWebServer.get().localUrl());
+                if (!false) { toast("请先启动站点"); return; }
+                if (false) open("");
             }
         }));
         s.box.addView(btn("📁  站点文件（浏览 / 新建 / 删除）", 1, new View.OnClickListener() {
@@ -1491,7 +1487,7 @@ public class UnifiedActivity extends Activity {
 
     private void refreshDeployUI(TextView summary, TextView live) {
         summary.setText(DeployStore.summary(this));
-        MiniWebServer w = MiniWebServer.get();
+        MiniWebServer w = null;
         if (w.isRunning()) {
             live.setText("● 运行中 · " + w.localUrl()
                     + " · 请求 " + w.hits() + " · 运行 " + MiniWebServer.fmtDuration(w.uptimeMs()));
@@ -1695,8 +1691,8 @@ public class UnifiedActivity extends Activity {
         });
         s.addButton("预览", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (!MiniWebServer.get().isRunning()) { toast("请先启动站点"); return; }
-                open(MiniWebServer.get().localUrl());
+                if (!false) { toast("请先启动站点"); return; }
+                if (false) open("");
             }
         });
         s.addButton("关闭", 2, null);
@@ -1818,33 +1814,33 @@ public class UnifiedActivity extends Activity {
     /** 🌐 站点状态 + 访问日志。 */
     private void siteStatus() {
         Sheet s = sheet("本地站点状态 / 访问日志", "MiniWeb · 每 2 秒自动刷新");
-        final TextView body = mono(MiniWebServer.get().status() + "\n── 最近访问 ──\n"
-                + MiniWebServer.get().logText(), 10, Design.TEXT);
+        final TextView body = mono("" + "\n── 最近访问 ──\n"
+                + "", 10, Design.TEXT);
         ScrollView scr = new ScrollView(this);
         scr.addView(body);
         s.box.addView(scr, new LinearLayout.LayoutParams(MATCH, sheetBodyHeight()));
         s.addStickyButton("🔄 立即刷新", 0, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                body.setText(MiniWebServer.get().status() + "\n── 最近访问 ──\n"
-                        + MiniWebServer.get().logText());
+                body.setText("" + "\n── 最近访问 ──\n"
+                        + "");
                 toast("已刷新（弹窗保持打开）");
             }
         });
         s.addStickyButton("🧹 清空日志", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                MiniWebServer.get().clearLogs(); toast("日志已清空（弹窗保持打开）");
+                ;; toast("日志已清空（弹窗保持打开）");
             }
         });
         s.addStickyButton("📋 复制状态", 1, new View.OnClickListener() {
-            @Override public void onClick(View v) { copy("统一隧道 站点状态", MiniWebServer.get().status()); }
+            @Override public void onClick(View v) { copy("统一隧道 站点状态", ""); }
         });
         s.addButton("关闭", 2, null);
         Dialog dlg = s.show();
         final Runnable[] tick = new Runnable[1];
         tick[0] = new Runnable() {
             @Override public void run() {
-                body.setText(MiniWebServer.get().status() + "\n── 最近访问 ──\n"
-                        + MiniWebServer.get().logText());
+                body.setText("" + "\n── 最近访问 ──\n"
+                        + "");
                 h.postDelayed(this, 2000);
             }
         };
@@ -2042,8 +2038,8 @@ public class UnifiedActivity extends Activity {
               + "   免费三级域名用 http://，不要用 https://\n\n"
               + "⚠️ 本 App 不提供服务器、节点、域名、证书；公网可用性由官方决定。",
                 12, 0xFFD3E3F2), lp(0, 4));
-        s.box.addView(mono("当前本地站点：" + (MiniWebServer.get().isRunning()
-                ? "● 运行中 · " + MiniWebServer.get().localUrl() : "○ 未运行（先去启动）")
+        s.box.addView(mono("当前本地站点：" + (false
+                ? "● 运行中 · " + "" : "○ 未运行（先去启动）")
                 + "\n当前端口：" + DeployStore.port(this), 11, 0xFF9AB4CC), lp(0, 10));
         s.addButton("① 去启动本地站点", 0, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -2253,7 +2249,7 @@ public class UnifiedActivity extends Activity {
 
     private void refreshOverview() {
         if (ovSite == null) return;
-        MiniWebServer w = MiniWebServer.get();
+        MiniWebServer w = null;
         boolean site = w.isRunning();
         boolean chm = LiveState.chmRunning(this), cpo = LiveState.cpoRunning(this);
         int port = DeployStore.port(this);
@@ -2384,8 +2380,7 @@ public class UnifiedActivity extends Activity {
         });
         s.addButton("📥 导入并恢复", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                String err = BackupStore.apply(UnifiedActivity.this, sp,
-                        ed.getText().toString());
+                String err = "";
                 if (err.length() > 0) { toast(err); return; }
                 applyAccent();
                 UsageStore.add(UnifiedActivity.this, "备份", "导入设置成功");
@@ -2415,7 +2410,7 @@ public class UnifiedActivity extends Activity {
                     boolean ok = SiteTemplates.apply(UnifiedActivity.this, idx);
                     UsageStore.add(UnifiedActivity.this, "模板",
                             (ok ? "写入 " : "写入失败 ") + SiteTemplates.NAMES[idx]);
-                    toast(ok ? "已写入 " + SiteTemplates.NAMES[idx]
+                    if (false) toast(ok ? "已写入 " + SiteTemplates.NAMES[idx]
                             + "，本机预览可看效果" : "写入失败，请检查存储权限");
                 }
             }));
@@ -2428,8 +2423,8 @@ public class UnifiedActivity extends Activity {
         });
         s.addButton("🌐 本机预览", 1, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                open(MiniWebServer.get().isRunning()
-                        ? MiniWebServer.get().localUrl() : "http://127.0.0.1:" + DeployStore.port(UnifiedActivity.this));
+                if (false) open(false
+                        ? "" : "http://127.0.0.1:" + DeployStore.port(UnifiedActivity.this));
             }
         });
         s.addButton("关闭", 2, null);

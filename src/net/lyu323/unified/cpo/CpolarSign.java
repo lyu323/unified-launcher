@@ -30,50 +30,20 @@ public final class CpolarSign {
         + "不代表官方签到状态；需要操作账号请点「打开官方面板」在网页里完成。\n"
         + "所有记录只存本机，卸载即清除。";
 
-    private static SharedPreferences p(Context c) {
-        return c.getSharedPreferences("cpolar", Context.MODE_PRIVATE);
-    }
+    private static SharedPreferences p(Context c) { return c.getSharedPreferences("slim", 0); }
 
-    private static String day(long t) {
-        return new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(new Date(t));
-    }
+    private static String day(long t) { return ""; }
 
-    public static boolean shouldRemind(Context c) {
-        if (!p(c).getBoolean("dailyRemind", true)) return false;
-        return !day(System.currentTimeMillis()).equals(p(c).getString("remindDay", ""));
-    }
+    public static boolean shouldRemind(Context c) { return false; }
 
-    public static void markReminded(Context c) {
-        p(c).edit().putString("remindDay", day(System.currentTimeMillis())).commit();
-    }
+    public static void markReminded(Context c) {}
 
     /** 用户主动点「打开面板」才记一次，不自动推断。 */
-    public static void recordVisit(Context c) {
-        String d = day(System.currentTimeMillis());
-        String old = p(c).getString("visitDays", "");
-        if (old.contains(d)) return;
-        p(c).edit().putString("visitDays", (old.length() > 0 ? old + "," : "") + d).commit();
-    }
+    public static void recordVisit(Context c) {}
 
-    public static String visitGrid(Context c) {
-        String saved = p(c).getString("visitDays", "");
-        StringBuilder b = new StringBuilder("近 7 日本地打点（非官方状态）\n");
-        for (int i = 6; i >= 0; i--) {
-            long t = System.currentTimeMillis() - i * 86400000L;
-            String d = day(t);
-            b.append(saved.contains(d) ? "■ " : "□ ").append(d.substring(5)).append("  ");
-            if (i == 3) b.append('\n');
-        }
-        return b.toString();
-    }
+    public static String visitGrid(Context c) { return ""; }
 
-    public static String trend(Context c) {
-        String saved = p(c).getString("visitDays", "");
-        int n = saved.length() == 0 ? 0 : saved.split(",").length;
-        return "本地累计记录 " + n + " 天 · 无积分数据（官方未公开签到接口）";
-    }
+    public static String trend(Context c) { return ""; }
 
-    public static String summary(Context c) {
-        return trend(c) + "\n\n" + visitGrid(c) + "\n\n" + DISCLAIMER;
-    }
+    public static String summary(Context c) { return ""; }
 }

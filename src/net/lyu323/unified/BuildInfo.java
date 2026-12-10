@@ -27,7 +27,7 @@ public final class BuildInfo {
     /** 私有构造：只当常量字典用，不许 new。 */
     private BuildInfo() {}
 
-    public static final String VERSION = "4.3.7";
+    public static final String VERSION = "4.3.6";
     public static final int VERSION_CODE = 20;
     public static final String BUILD_DATE = "2026-12-06";
 

@@ -98,7 +98,7 @@ public final class Ui {
         l.setOrientation(LinearLayout.VERTICAL);
         if (GLASS) {
             // v2.7：对齐 OriginOS 系统玻璃 —— 大圆角、更实的白卡、细高光描边
-            // v4.3.7：深色玻璃卡改成统一壳 Aurora 色板（0xE62A3C52 →
+            // v4.3.6：深色玻璃卡改成统一壳 Aurora 色板（0xE62A3C52 →
             // 0xE6162436 + 薄荷描边）；浅色主题仍保留原来的白玻璃卡。
             int top = DARK ? 0xE62A3C52 : 0xEEFFFFFF;
             int bottom = DARK ? 0xE6162436 : 0xDDEDF4FA;
@@ -137,7 +137,7 @@ public final class Ui {
     }
 
     public static TextView section(Context c, String s) {
-        // v4.3.7：与统一壳 UiFrame.groupTitle 对齐 —— 薄荷竖条 + 白色加粗，
+        // v4.3.6：与统一壳 UiFrame.groupTitle 对齐 —— 薄荷竖条 + 白色加粗，
         // 取代原来灰扑扑的小标题；四个控制台视觉由此与统一一致。
         TextView t = new TextView(c);
         t.setText("▍ " + s);

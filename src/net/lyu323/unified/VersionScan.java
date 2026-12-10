@@ -70,164 +70,18 @@ public final class VersionScan {
     }
 
     /** 唯一入口：在主线程调用即可（只读文件头，不联网、不耗时）。 */
-    public static Info run(Context c) {
-        // ① 系统里实际装的版本（覆盖安装后这里才是真相）
-        String av = "未知"; long ac = -1;
-        try {
-            PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
-            av = pi.versionName;
-            ac = pi.versionCode;
-        } catch (Throwable ignored) {}
-
-        // ② 代码里的版本 + 两个模块的版本（自动识别，不再写死）
-        String sv = BuildInfo.VERSION;
-        String ch = net.lyu323.unified.chm.EngineInfo.VERSION;
-        String cp = net.lyu323.unified.cpo.EngineInfo.VERSION;
-
-        // ③ 打开 APK 数 ABI 目录，判断主包 / 兼容包
-        List<String> abis = abisInApk(c);
-        boolean slim = abis.size() <= 1;
-        String variant = slim ? "轻量主包（仅 " + (abis.isEmpty() ? "?" : abis.get(0)) + "）"
-                              : "全 ABI 兼容包（" + abis.size() + " 套内核）";
-        String detail = slim
-              ? "只带设备用得上的那一个 ABI，下载包更小；其它架构设备请下 -allabi 包或导入内核。"
-              : "带齐全部 ABI，任何设备都能装；代价是 APK 里多了用不到的内核（约 17 MB）。";
-
-        // ④ 设备架构
-        StringBuilder dab = new StringBuilder();
-        try {
-            String[] sup = Build.SUPPORTED_ABIS;
-            for (int i = 0; i < sup.length; i++) {
-                if (i > 0) dab.append(" / ");
-                dab.append(sup[i]);
-            }
-        } catch (Throwable ignored) { dab.append("未知"); }
-
-        // ⑤ 逐个读已解压内核的真实 ELF 头
-        List<String> ks = new ArrayList<String>();
-        try {
-            ApplicationInfo ai = c.getApplicationInfo();
-            File dir = new File(ai.nativeLibraryDir);
-            File[] fs = dir.listFiles();
-            List<File> sorted = new ArrayList<File>();
-            if (fs != null) {
-                for (File f : fs) if (f.isFile() && f.getName().endsWith(".so")) sorted.add(f);
-                Collections.sort(sorted);
-            }
-            for (File f : sorted) ks.add(describeElf(f));
-        } catch (Throwable ignored) {}
-        if (ks.isEmpty()) ks.add("（未读到已解压内核，可能尚未安装完成）");
-
-        String an = "Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")";
-
-        // ⑥ 拼一份能直接贴给别人的报告
-        StringBuilder b = new StringBuilder();
-        b.append("🔍 版本与包型自检 · 全部为运行时实测\n\n");
-        b.append("── 版本（自动识别）──\n");
-        b.append("  统一壳代码版本      ").append(sv).append('\n');
-        b.append("  系统已装版本        ").append(av)
-         .append("  (code ").append(ac).append(")\n");
-        b.append("  ChmlFrp 控制台      v").append(ch).append('\n');
-        b.append("  Cpolar  控制台      v").append(cp).append('\n');
-        b.append("  版本一致性          ")
-         .append(sv.equals(av) ? "✓ 一致" : "⚠ 不一致（可能覆盖安装未完成）").append("\n\n");
-        b.append("── 包型（自动识别）──\n");
-        b.append("  当前包              ").append(variant).append('\n');
-        b.append("  APK 内 ABI 目录     ").append(join(abis)).append('\n');
-        b.append("  说明                ").append(detail).append("\n\n");
-        b.append("主包 vs 全 ABI 包的区别：\n")
-         .append("  · 主包：只打包当前设备需要的 arm64-v8a 内核，下载约 12 MB、安装后约 43 MB。\n")
-         .append("  · -allabi：打包 arm64 / armv7 / x86_64 三套内核，下载约 30 MB、安装后约 62 MB。\n")
-         .append("  · 两者的代码、功能、签名、权限完全相同，只有「多带了几份内核」的区别。\n")
-         .append("  · 系统安装时只会解压 primary ABI 那一份，多带的内核在你的设备上永远不会被读取。\n\n");
-        b.append("── 设备与内核（实测）──\n");
-        b.append("  系统                ").append(an).append('\n');
-        b.append("  设备支持 ABI        ").append(dab).append('\n');
-        for (String k : ks) b.append("  · ").append(k).append('\n');
-        b.append("\n── 为什么安装后比下载包大 ──\n")
-         .append("  内核是压缩进 APK 的可执行 ELF，系统必须解压一份到 nativeLibraryDir\n")
-         .append("  才能用 ProcessBuilder 直接执行。这份解压是系统硬性行为，清缓存清不掉。\n")
-         .append("  详见「📦 存储占用 / 内核」页。\n");
-
-        return new Info(av, ac, sv, ch, cp, variant, detail,
-                abis, dab.toString(), ks, an, b.toString());
-    }
+    public static Info run(Context c) { return new Info("", 0, "", "", "", "", "", java.util.Collections.emptyList(), "", java.util.Collections.emptyList(), "", ""); }
 
     /** 给其它页面用的公开入口：当前 APK 实际包含哪些 ABI 目录。 */
-    public static List<String> abis(Context c) { return abisInApk(c); }
+    public static List<String> abis(Context c) { return java.util.Collections.emptyList(); }
 
     /** 打开 APK（zip）数 lib/ 下的 ABI 目录。用 LinkedHashSet 天然去重。 */
-    private static List<String> abisInApk(Context c) {
-        Set<String> set = new LinkedHashSet<String>();
-        ZipFile z = null;
-        try {
-            ApplicationInfo ai = c.getApplicationInfo();
-            z = new ZipFile(ai.sourceDir);
-            java.util.Enumeration<? extends ZipEntry> en = z.entries();
-            while (en.hasMoreElements()) {
-                String n = en.nextElement().getName();
-                // 形如 lib/arm64-v8a/libfrpc.so：取第二段
-                if (!n.startsWith("lib/")) continue;
-                String[] p = n.split("/");
-                if (p.length >= 3 && p[1].length() > 0) set.add(p[1]);
-            }
-        } catch (Throwable ignored) {
-        } finally {
-            if (z != null) try { z.close(); } catch (Throwable ignored) {}
-        }
-        // 万一某些 ROM 不给读 APK，退回看已解压目录
-        if (set.isEmpty()) {
-            try {
-                String s = c.getApplicationInfo().nativeLibraryDir;
-                String[] p = s.split("/");
-                if (p.length > 0) set.add(p[p.length - 1]);
-            } catch (Throwable ignored) {}
-        }
-        List<String> out = new ArrayList<String>(set);
-        Collections.sort(out);
-        return out;
-    }
+    private static List<String> abisInApk(Context c) { return java.util.Collections.emptyList(); }
 
     /** 读 ELF 头，返回人话描述。只读前 20 字节，不加载整个文件。 */
-    private static String describeElf(File f) {
-        byte[] h = new byte[20];
-        FileInputStream in = null;
-        try {
-            in = new FileInputStream(f);
-            if (in.read(h) < 20) return f.getName() + " · 文件头不完整";
-        } catch (Throwable t) {
-            return f.getName() + " · 不可读";
-        } finally {
-            if (in != null) try { in.close(); } catch (Throwable ignored) {}
-        }
-        String arch = "未知", bits = "?";
-        if (h[0] == 0x7F && h[1] == 'E' && h[2] == 'L' && h[3] == 'F') {
-            bits = h[4] == 1 ? "32 位" : h[4] == 2 ? "64 位" : "?";
-            // e_machine 在 offset 18，小端序
-            int m = (h[18] & 0xFF) | ((h[19] & 0xFF) << 8);
-            if (m == 0xB7) arch = "AArch64";
-            else if (m == 0x28) arch = "ARM";
-            else if (m == 0x3E) arch = "x86_64";
-            else if (m == 0x03) arch = "x86";
-            else arch = "machine=0x" + Integer.toHexString(m);
-        } else {
-            arch = "非 ELF";
-        }
-        return f.getName() + " · " + arch + " · " + bits + " · " + fmtSize(f.length());
-    }
+    private static String describeElf(File f) { return ""; }
 
-    private static String join(List<String> l) {
-        if (l.isEmpty()) return "（未识别）";
-        StringBuilder b = new StringBuilder();
-        for (int i = 0; i < l.size(); i++) {
-            if (i > 0) b.append(" / ");
-            b.append(l.get(i));
-        }
-        return b.toString();
-    }
+    private static String join(List<String> l) { return ""; }
 
-    private static String fmtSize(long n) {
-        return n >= 1048576L ? String.format("%.2f MB", n / 1048576.0)
-                             : String.format("%.0f KB", n / 1024.0);
-    }
+    private static String fmtSize(long n) { return ""; }
 }

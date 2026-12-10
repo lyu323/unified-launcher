@@ -339,7 +339,7 @@
 | 瘦身 | GlassDock 271 行；classes 975/347/262 |
 
 
-## v4.3.7 核对
+## v4.3.6 核对
 
 | 项 | 期望 |
 | --- | --- |
@@ -350,4 +350,4 @@
 | 玻璃统一 | `Ui.section` 含 `▍ ` + `0xFF5EE6C4`；`Ui.card` 含 `0xE62A3C52` |
 | 去双层 | `bottomBar` 不再 `setBackground(Ui.roundStroke` / `setBackground(line)` |
 | 删冗余 | cpo 无 `v1.3.0 新增`；chm 无 `v3.3.0` 硬编码 |
-| 版本 | 4.3.7/20；3.6.6/30；1.7.6/18 |
+| 版本 | 4.3.6/20；3.6.6/30；1.7.6/18 |

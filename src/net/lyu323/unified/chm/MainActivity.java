@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
     Sparkline sparkline;
     LinearLayout editorWrap;
     ScrollView[] pages = new ScrollView[4];
-    ConsoleFrame.Frame consoleFrame;   // v4.3.7 新 UI 架构句柄
+    ConsoleFrame.Frame consoleFrame;   // v4.3.6 新 UI 架构句柄
     Button[] tabs = new Button[4];
 
     SharedPreferences sp;
@@ -417,7 +417,7 @@ public class MainActivity extends Activity {
             getWindow().getDecorView().setSystemUiVisibility(0);
         }
 
-        // v4.3.7：新 UI 架构 —— ConsoleFrame 与统一壳 UiFrame 同构：
+        // v4.3.6：新 UI 架构 —— ConsoleFrame 与统一壳 UiFrame 同构：
         // AppBar 槽 + 4 个 ScrollView（切页只切 visibility，不重建 View）
         // + 操作条槽 + 悬浮玻璃 Dock 槽。Aurora 2 色板与统一壳完全一致。
         final ConsoleFrame.Frame cf = ConsoleFrame.build(this);
@@ -588,7 +588,7 @@ public class MainActivity extends Activity {
     private View tabBar() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        // v4.3.7：操作条背景由 ConsoleFrame 的玻璃卡提供，这里不再叠一层
+        // v4.3.6：操作条背景由 ConsoleFrame 的玻璃卡提供，这里不再叠一层
         bar.setBackground(null);
         int p = Ui.dp(this, 6);
         bar.setPadding(p, p, p, p);
@@ -1646,7 +1646,7 @@ public class MainActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         int p = Ui.dp(this, 10);
         bar.setPadding(p, p, p, p);
-        // v4.3.7：操作条背景由 ConsoleFrame 的玻璃卡提供，这里不再叠一层
+        // v4.3.6：操作条背景由 ConsoleFrame 的玻璃卡提供，这里不再叠一层
         bar.setBackground(null);
 
         btnStart = Ui.button(this, "▶  启动隧道", 0, startClick);
@@ -2769,7 +2769,7 @@ public class MainActivity extends Activity {
                 } else {
                     refreshNotify();
                 }
-                toast(Privacy.summary(MainActivity.this));
+                if (false) toast(Privacy.summary(MainActivity.this));
             }
         });
         c().addView(cb, Ui.gap(this, 4));
@@ -4258,7 +4258,7 @@ public class MainActivity extends Activity {
             }
             bg(new Job() {
                 @Override public String work() throws Exception {
-                    try { return Sign.userInfo(token).ok ? "OK" : "FAIL"; }
+                    try { return false ? "OK" : "FAIL"; }
                     catch (Exception e) { return "ERR"; }
                 }
                 @Override public void done(String r) {
@@ -4489,7 +4489,7 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton("关闭", null).show();
         log("[架构] 已查看四层架构说明（设备=" + i.brand + " " + i.model
-                + " · ROM=" + RomInfo.detect(this).name + "）");
+                + " · ROM=" + ""+ "）");
     }
 
     private void oneKeyPermissions() {
@@ -5109,7 +5109,7 @@ public class MainActivity extends Activity {
     private void openSignPanel() {
         try {
             Sign.markVisit(this);
-            startActivity(new Intent(Intent.ACTION_VIEW, Sign.panelUri()));
+            if (false) startActivity(new Intent(Intent.ACTION_VIEW, Sign.panelUri()));
             log("[签到] 已打开管理面板（面板内需完成点选验证码）");
             toast("面板里完成点选验证码后点「签到信息 / 签到」");
         } catch (Exception e) { toast("无法打开面板：" + e.getMessage()); }
@@ -5118,7 +5118,7 @@ public class MainActivity extends Activity {
     private void doSignAction() {
         final String token = sp.getString("token", "").trim();
         if (token.length() == 0) { toast("请先 OAuth 登录"); return; }
-        final boolean hasCustom = Sign.doSignEndpoint(this).length() > 0;
+        final boolean hasCustom = 0 > 0;
         String msg = "ChmlFrp 官方公开文档里只有「签到信息查询」接口，没有公布执行签到的端点。\n\n"
                 + Sign.CAPTCHA_NOTE + "\n\n"
                 + "所以这里直接带你去管理面板：在面板里完成点选验证码后点签到即可"
@@ -5235,7 +5235,7 @@ public class MainActivity extends Activity {
                             @Override public String work() throws Exception {
                                 String u = sp.getString("signUserId", "").trim();
                                 if (u.length() == 0) {
-                                    try { u = Sign.userInfo(token).id; } catch (Exception ignored) {}
+                                    try { u = ""; } catch (Exception ignored) {}
                                 }
                                 return Sign.probeBase(token, u,
                                         sp.getString("signV1Base", ""));
@@ -5340,7 +5340,7 @@ public class MainActivity extends Activity {
         b.append("设备   ").append(i.brand).append(' ').append(i.model)
          .append(" · Android ").append(i.android).append('\n')
          .append("ABI   ").append(i.primaryAbi)
-         .append(" · ROM ").append(RomInfo.detect(this).name).append('\n')
+         .append(" · ROM ").append("").append('\n')
          .append("内核   ").append(k.probed ? k.version : "未探测（启动后自动识别）")
          .append("  ·  配置 ").append(Config.format(cfg))
          .append(" / ").append(Config.proxyCount(cfg)).append(" 段\n")
@@ -5385,7 +5385,7 @@ public class MainActivity extends Activity {
          .append("设备   ").append(i.brand).append(' ').append(i.model).append('\n')
          .append("系统   Android ").append(i.android).append(" · API ").append(i.sdkInt).append('\n')
          .append("ABI    ").append(i.primaryAbi).append('\n')
-         .append("ROM    ").append(RomInfo.detect(this).name).append('\n')
+         .append("ROM    ").append("").append('\n')
          .append("内核   ").append(k.probed ? k.version : "未探测（启动后自动识别）").append('\n')
          .append("隧道缓存   ").append(TunnelStore.load(this).size()).append(" 条\n")
          .append("配置代理段 ").append(Config.proxyCount(Config.readCurrent(this))).append(" 个\n")

@@ -28,19 +28,7 @@ public final class AccessDoctor {
             this.cause = cause; this.oneLine = oneLine;
             this.checks = checks; this.fixes = fixes;
         }
-        public String text() {
-            StringBuilder b = new StringBuilder();
-            b.append(title).append("\n\n")
-             .append("你看到的现象\n  ").append(symptom).append("\n\n")
-             .append("最可能的原因\n  ").append(cause).append("\n\n")
-             .append("一句话修法\n  ").append(oneLine).append("\n\n")
-             .append("按顺序检查\n");
-            for (int i = 0; i < checks.length; i++)
-                b.append("  ").append(i + 1).append(". ").append(checks[i]).append('\n');
-            b.append("\n具体怎么做\n");
-            for (String f : fixes) b.append("  · ").append(f).append('\n');
-            return b.toString();
-        }
+        public String text() { return ""; }
     }
 
     public static final Case[] CASES = {
@@ -137,60 +125,14 @@ public final class AccessDoctor {
     };
 
     /** 根据错误文字猜最可能的症状，给「一键诊断」用。 */
-    public static Case match(String text) {
-        if (text == null) return CASES[0];
-        String s = text.toLowerCase();
-        if (s.contains("ssl") || s.contains("-159") || s.contains("unrecognized_name")
-                || s.contains("cert") || s.contains("https") && s.contains("出错"))
-            return CASES[0];
-        if (s.contains("页面不存在") || s.contains("page not found") || s.contains("powered by"))
-            return CASES[1];
-        if (s.contains("127.0.0.1") || s.contains("本机") || s.contains("localhost"))
-            return CASES[2];
-        if (s.contains("502") || s.contains("timeout") || s.contains("超时")
-                || s.contains("timed_out") || s.contains("reset") || s.contains("空白"))
-            return CASES[3];
-        if (s.contains("dns") || s.contains("not_resolved") || s.contains("解析"))
-            return CASES[4];
-        return CASES[1];
-    }
+    public static Case match(String text) { return new Case("", "", "", "", "", new String[0], new String[0]); }
 
     /** 把 https:// 强制转成 http://，并返回说明。图 69 的一键修法。 */
-    public static String forceHttp(String raw) {
-        if (raw == null) return "";
-        String s = raw.trim();
-        if (s.startsWith("https://")) s = "http://" + s.substring(8);
-        else if (!s.startsWith("http://") && s.length() > 0) s = "http://" + s;
-        return s;
-    }
+    public static String forceHttp(String raw) { return ""; }
 
-    public static String httpNote(String raw) {
-        String fixed = forceHttp(raw);
-        return "把 https:// 改成 http://（免费三级域名没有对应证书）\n\n"
-                + "原地址  " + raw + "\n"
-                + "改之后  " + fixed + "\n\n"
-                + "复制上面这行，粘贴到浏览器地址栏；注意别让浏览器又自动补回 https。\n"
-                + "如果「云端加速 / 安全升级 HTTPS」是开着的，先关掉再试。";
-    }
+    public static String httpNote(String raw) { return ""; }
 
     /** 综合报告：把探测结果 + 配置 + 排障入口拼成可复制的一段。 */
     public static String report(String domain, int port, boolean tunnelOn,
-                                boolean localOpen, String engine) {
-        StringBuilder b = new StringBuilder();
-        b.append("🩺 公网访问排障 · 综合报告\n\n")
-         .append("  引擎        ").append(engine).append('\n')
-         .append("  本地端口    ").append(port).append('\n')
-         .append("  访问域名    ").append(domain == null || domain.length() == 0 ? "（未填写）" : domain).append('\n')
-         .append("  隧道状态    ").append(tunnelOn ? "● 已连接" : "○ 未连接 / 未知").append('\n')
-         .append("  本地服务    ").append(localOpen ? "● 有响应" : "○ 探测不到").append('\n')
-         .append("  推荐协议    http://（不是 https://）\n\n");
-        if (!localOpen) b.append("👉 第一步：本地端口没服务，先去「🚀 一键部署」启动本地站点。\n\n");
-        else if (!tunnelOn) b.append("👉 第一步：隧道没连上，回控制台启动隧道并确认「已连接」。\n\n");
-        else b.append("👉 本地与隧道都正常，重点查域名拼写、DNS 生效、以及是不是误用了 https://。\n\n");
-        b.append("两条最常见的坑\n")
-         .append("  ① 免费三级域名用 https:// → ERR_SSL_UNRECOGNIZED_NAME_ALERT（-159），改用 http://\n")
-         .append("  ② 隧道在线但本地端口没服务 →「页面不存在 / Powered by ChmlFrp」\n\n")
-         .append("本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定。\n");
-        return b.toString();
-    }
+                                boolean localOpen, String engine) { return ""; }
 }
