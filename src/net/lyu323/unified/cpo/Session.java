@@ -47,7 +47,9 @@ public final class Session {
     }
 
     public static boolean loggedIn(Context c) {
-        return token(c).length() > 0 || p(c).getBoolean("loggedIn", false);
+        // v6.8：只看加密档案里的真实令牌。旧版还认一个独立 SP 标志，
+        // 退出/删除账号后标志残留，会把「已退出」继续显示成「已登录」。
+        return token(c).length() > 0;
     }
 
     public static String label(Context c) {
