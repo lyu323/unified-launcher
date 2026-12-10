@@ -55,6 +55,8 @@ public class UnifiedActivity extends Activity
         super.onResume();
         loadData();
         if (ui != null) ui.refresh();
+        // v6.10：「进入 App 时自动检测」——回到前台也算进入，6h 节流防重复
+        try { BizApi.autoCheckUpdate(this0()); } catch (Throwable ignored) {}
     }
 
     @Override protected void onNewIntent(Intent i) {
@@ -150,15 +152,23 @@ public class UnifiedActivity extends Activity
     @Override public void onStart(int idx) {
         if (idx < 0 || idx >= data.tunnels.size()) return;
         final RefUI.Tunnel t = data.tunnels.get(idx);
+        final boolean stopping = t.running;
         try {
             if (!bizStart(t)) return;
-            t.running = !t.running;
-            t.status = t.running ? "在线" : "离线";
-            toast(t.running ? "已启动隧道" : "已停止隧道");
-        } catch (Throwable e) {
-            toast("操作失败：" + e.getMessage());
+            // v6.10：不再本地翻转 running。启停是异步的，状态由 Service
+            // 广播 / 下一次 loadData 按真实进程决定，避免「点了停止又变在线」。
+            toast(stopping ? "已发送停止指令" : "已发送启动指令");
+        } catch (Throwable ex) {
+            toast("操作失败：" + ex.getMessage());
         }
         ui.refresh();
+        new android.os.Handler(android.os.Looper.getMainLooper())
+                .postDelayed(new Runnable() {
+            public void run() {
+                try { loadData(); } catch (Throwable ignored) {}
+                if (ui != null) ui.refresh();
+            }
+        }, 1200);
     }
 
     @Override public void onRefresh() {
@@ -713,7 +723,9 @@ public class UnifiedActivity extends Activity
                 t.id = x.id; t.name = x.name; t.node = x.node;
                 t.type = x.type.length() > 0 ? x.type : "HTTP";
                 t.domain = x.domain.length() > 0 ? x.domain : x.conn;
-                t.running = x.onlineLooksUp(); t.status = t.running ? "在线" : "离线";
+                try { t.running = net.lyu323.unified.LiveState.chmRunning(this0()); }
+                catch (Throwable ignored) {}
+                t.status = x.onlineText();
                 t.engine = "chm"; allTunnels.add(t);
             }
         } catch (Throwable ignored) {}
@@ -724,7 +736,9 @@ public class UnifiedActivity extends Activity
                 t.id = x.id; t.name = x.name; t.node = x.node;
                 t.type = x.type.length() > 0 ? x.type : "HTTP";
                 t.domain = x.domain.length() > 0 ? x.domain : x.conn;
-                t.running = x.onlineLooksUp(); t.status = t.running ? "在线" : "离线";
+                try { t.running = net.lyu323.unified.LiveState.cpoRunning(this0()); }
+                catch (Throwable ignored) {}
+                t.status = x.onlineText();
                 t.engine = "cpo"; allTunnels.add(t);
             }
         } catch (Throwable ignored) {}
@@ -781,10 +795,12 @@ public class UnifiedActivity extends Activity
     }
 
     private boolean bizStart(RefUI.Tunnel t) {
-                if (net.lyu323.unified.chm.Config.readCurrent(this0()).trim().length() == 0) {
-            toast("配置为空：先在「选择隧道并拉取配置」或 ＋ 新建配置");
-            ui.showMenu(0, -1); return false;
-        }
+        // v6.10：只有「启动」才需要本机配置。旧版停止也走守卫，
+        // 配置为空时 toast + ui.showMenu(0,-1) 弹出一整张「隧道操作」菜单（图2）。
+        if (!t.running) {         if (net.lyu323.unified.chm.Config.readCurrent(this0()).trim().length() == 0) {
+            toast("还没有本机配置：点右上角 ＋ 新建，或先点刷新拉取官方配置");
+            return false;
+        } }
         Intent s;
         final boolean stopping = t.running;
         String eng = t.engine;
@@ -1330,9 +1346,9 @@ public class UnifiedActivity extends Activity
         ui.showConfirm(title, msg, ok);
     }
 
-    /** 自动更新提示走同一套白卡。 */
+    /** v6.10：有新版本时弹「去下载」白卡，而不是一个只叫「确定」的确认框。 */
     public void showUpdate(String title, String msg, final String url) {
-        ui.showConfirm(title, msg, new Runnable() {
+        ui.showUpdate(title, msg, new Runnable() {
             public void run() { if (url != null && url.length() > 0) openUrl(url); }
         });
     }
