@@ -1,7 +1,5 @@
 package net.lyu323.unified.chm;
 
-import net.lyu323.unified.UnifiedActivity;
-
 import android.annotation.TargetApi;
 import android.content.Intent;
 import android.graphics.drawable.Icon;
@@ -63,7 +61,7 @@ public class FrpTileService extends TileService {
             }
         } catch (Exception e) {
             // 后台启动被系统拒绝：打开 App 并带上请求，让用户点一下即可
-            Intent fallback = new Intent(this, UnifiedActivity.class)
+            Intent fallback = new Intent(this, MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .putExtra("tileRequest", on ? "stop" : "start");
             try { startActivityAndCollapse(fallback); }

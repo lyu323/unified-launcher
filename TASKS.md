@@ -123,7 +123,7 @@
 | F3 | 3D 启动界面（统一 / 切换 chm·cpo） | ✅ | `SplashStage` 三模式收拢 3 份代码；`Transition` 切换动画 + 卡片按压反馈 |
 | F4 | 优化其他功能细节 | ✅ | 自动快照、x86_64 提示、删 2 份 Fx3d、统一壳底部版本号、检查更新延迟 |
 | F5 | 优化 UI | ✅ | 两套 GlassDialog 卡片/内容区/dim 上调，修图 54 文字重影 |
-| F6 | 图标不够美观细腻，重新设计 | ✅ | 1536px 统一光弧 + 刻度环 + 玻璃菱形；兼容四层不变 |
+| F6 | 图标不够美观细腻，重新设计 | ✅ | 1536px 极光光弧 + 刻度环 + 玻璃菱形；兼容四层不变 |
 | F7 | 加其他功能和创意功能 | ✅ | 延迟 sparkline / 运行健康分 / 配置快照回滚 |
 | F8 | 同步 GitHub（每轮必做，不用提醒） | ✅ | 已固化为流程：main + tag + 正式 Release + 归档 Release |
 | F9 | 崩溃日志分析 | ✅ | 定位到 `refreshLog()` 在子线程改 TextView，已从根修复 |
@@ -306,13 +306,13 @@
 | 边界 | 备份不含令牌/日志；模板零外部依赖；记录只记动作与结论 |
 
 
-## T. 第九轮（真机六连修 + 统一版）· v4.1.0
+## T. 第九轮（真机六连修 + Aurora）· v4.1.0
 
 | # | 任务 | 状态 | 验收 |
 | --- | --- | --- | --- |
 | T1 | 状态实时化 | ✅ | `LiveState` + `refreshOverview()` 进入 refresher / onResume / 广播 |
 | T2 | 跨进程状态 | ✅ | 4 个 Service 发 `net.lyu323.unified.STATE`；统一壳 RECEIVER_EXPORTED |
-| T3 | UI 推倒重来 | ✅ | `Design.java`；4 份 Ui + 4 份 Theme 改 统一版；`menuRow` / `actionRow` |
+| T3 | UI 推倒重来 | ✅ | `Design.java`；4 份 Ui + 4 份 Theme 改 Aurora；`menuRow` / `actionRow` |
 | T4 | 控制台版本 | ✅ | 两个 EngineInfo 同步；header 双版本；`onlineVersionCheck()` 直开 GitHub |
 | T5 | 脚本运行器 | ✅ | `addStickyButton`；输出缓存 / 防重复 / 耗时退出码 |
 | T6 | 站点 | ✅ | 端口预检（异步）/ 实时刷新 / `siteFiles()` 文件浏览器 |
@@ -326,7 +326,7 @@
 | 版本 | 统一 4.1.0 / 12；chm 3.4.0 / 22；cpo 1.5.0 / 10 |
 | 编译 | javac 864 / 323 / 238 |
 | 状态 | `LiveState.java` 存在；refresher 含 `refreshOverview()` |
-| UI | 4 份 Ui.java 含 `0xFF5EE6C4`；4 份 Theme.java base 为 统一版 |
+| UI | 4 份 Ui.java 含 `0xFF5EE6C4`；4 份 Theme.java base 为 Aurora |
 | 下载 | 4 份下载器含 `TASKS` / `SEGMENTS = 4` / `Range: bytes=0-0` / `.p"` |
 | 文档 | 8 份全含 v4.1.0；互链 5 个 APK 指向新 tag |
 
@@ -355,16 +355,16 @@
 | 文档 | 8 份全含 v4.2.0；FAQ 第 34~39 问 |
 
 
-## X. 第十一轮（卡片样式 Dock）· v4.3.0
+## X. 第十一轮（液态玻璃 Dock）· v4.3.0
 
 | # | 任务 | 状态 | 验收 |
 | --- | --- | --- | --- |
 | X1 | 分析抖音链接 | ⚠️ | 短链只返回页面壳 + CSS 错误；按用户提供的文档实现，已如实说明 |
 | X2 | ① 悬浮胶囊 | ✅ | `wrap()` 半透明圆角 + margin；页面底部 92dp；`selectedPill()` |
-| X3 | ② 按压浮层浮层 | ✅ | `LensView.show/hide` 贝塞尔 Path |
-| X4 | ③ 光学描边 + 放大 | ✅ | RGB 错位描边 + 放大重绘 + 高光 + 阴影 |
-| X5 | ④ 跟手 / 拉长 / 回弹对齐 | ✅ | `onInterceptTouchEvent` + `OvershootInterpolator` |
-| X6 | ⑤ 中间＋仅点击 | ✅ | `quickPlus()`，不在对齐候选 |
+| X3 | ② 按压水滴透镜 | ✅ | `LensView.show/hide` 贝塞尔 Path |
+| X4 | ③ 光学彩边 + 放大 | ✅ | RGB 错位描边 + 放大重绘 + 高光 + 阴影 |
+| X5 | ④ 跟手 / 拉长 / 过冲吸附 | ✅ | `onInterceptTouchEvent` + `OvershootInterpolator` |
+| X6 | ⑤ 中间＋仅点击 | ✅ | `quickPlus()`，不在吸附候选 |
 | X7 | 参数面板 + 低端机降级 | ✅ | 5 开关 + 4 SeekBar + `isLowRamDevice` |
 | X8 | 5 个 APK / 三仓库发布 | ✅ | 5 份 GlassDock.java + main/tag/Release |
 
@@ -384,9 +384,9 @@
 
 | # | 任务 | 状态 | 验收 |
 | --- | --- | --- | --- |
-| Z1 | 排查底栏置顶 / 内容空白 / 巨型浮层 | ✅ | 根因：LensView MATCH_PARENT 撑高 WRAP_CONTENT 父 |
+| Z1 | 排查底栏置顶 / 内容空白 / 巨型水滴 | ✅ | 根因：LensView MATCH_PARENT 撑高 WRAP_CONTENT 父 |
 | Z2 | LensView 移 decor overlay + 坐标换算 | ✅ | `decorXY()` / `decorX()` / `decor.addView` |
-| Z3 | 浮层基准固定 58dp | ✅ | `dp(getContext(), 58)`，不再 `getHeight()` |
+| Z3 | 透镜基准固定 58dp | ✅ | `dp(getContext(), 58)`，不再 `getHeight()` |
 | Z4 | 外层容器保住 14dp 留白 | ✅ | `outer.addView(built, slp)` |
 | Z5 | AppBar 避开状态栏 | ✅ | `status_bar_height` |
 | Z6 | 独立控制台副标题动态版本 | ✅ | `AppInfo.VERSION` |
@@ -398,7 +398,7 @@
 | # | 任务 | 状态 | 验收 |
 | --- | --- | --- | --- |
 | AA1 | 点击底栏误弹参数面板 | ✅ | `dispatchTouchEvent` 成对收发计时 |
-| AA2 | 普通点击闪浮层 / DOWN 不显示 | ✅ | MOVE 超 12dp 才 `show()` |
+| AA2 | 普通点击闪透镜 / DOWN 不显示 | ✅ | MOVE 超 12dp 才 `show()` |
 | AA3 | 参数面板白底字看不清 | ✅ | `GradientDialogBg` + `styleDialog` |
 | AA4 | ＋ 菜单深色化 | ✅ | 自定义 TextView 列表 |
 | AA5 | 按钮断行被裁 | ✅ | `setSingleLine` + ellipsize + 降字号 |
@@ -422,7 +422,7 @@
 | AB9 | 5 APK / 三仓库 / 文档发布 | ✅ | v4.3.3 / v3.6.3 / v1.7.3 |
 
 
-## AC. 第十五轮（终端真跑 / 代下载 / 卡片样式真放大）· v4.3.4
+## AC. 第十五轮（终端真跑 / 代下载 / 液态玻璃真放大）· v4.3.4
 
 | # | 任务 | 状态 | 验收 |
 | --- | --- | --- | --- |
@@ -432,7 +432,7 @@
 | AC4 | JavaScript 真内置真跑 | ✅ | `evalJs()` / WebView / 第 11 种语言 |
 | AC5 | App 代下载并运行 | ✅ | `fetchAndRun` / `unzip` / `runScript` |
 | AC6 | 扫描公共存储运行时 | ✅ | `scanPublicRuntime()` |
-| AC7 | 卡片样式真放大 | ✅ | `PixelCopy` / `clipPath` / RGB 色散 |
+| AC7 | 液态玻璃真放大 | ✅ | `PixelCopy` / `clipPath` / RGB 色散 |
 | AC8 | 如实说明不能全部内置 | ✅ | FAQ 54 + 终端 note |
 | AC9 | 5 APK / 三仓库 / 文档发布 | ✅ | v4.3.4 / v3.6.4 / v1.7.4 |
 
@@ -441,7 +441,7 @@
 
 | # | 任务 | 状态 | 验收 |
 | --- | --- | --- | --- |
-| AD1 | 移除长按/拖拽浮层浮层 | ✅ | 5 份 GlassDock 无浮层/无长按/无抓屏 |
+| AD1 | 移除长按/拖拽水滴透镜 | ✅ | 5 份 GlassDock 无透镜/无长按/无抓屏 |
 | AD2 | 删除全部终端代码与入口 | ✅ | 5 份 LangTerminal.java 已删、无 show 调用 |
 | AD3 | 删除参数面板与偏好读写 | ✅ | 无 showSettings / 无 SharedPreferences 开关 |
 | AD4 | UI 保持简洁 | ✅ | 首页文案压短、工具页 10→6、＋菜单 5→3 |
@@ -450,7 +450,7 @@
 | AD7 | 文档清理终端宣传 | ✅ | FAQ 54 / CODE_GUIDE 18 改写 |
 
 
-## AE. 第十七轮（版本归位 / 四控制台新架构）· v4.3.6
+## AE. 第十七轮（版本归位 / 四控制台新架构）· v4.3.7
 
 | # | 任务 | 状态 | 验收 |
 | --- | --- | --- | --- |
@@ -458,20 +458,7 @@
 | AE2 | 删统一臃肿入口 | ✅ | 诊断组 15→9，重复项合并 |
 | AE3 | 四控制台 UI 推倒重来 | ✅ | 4 份 `ConsoleFrame.java` + 4 个 `buildUi` 接入 |
 | AE4 | 保持原功能 | ✅ | 业务方法零删除，`pages = cf.scrolls` |
-| AE5 | 卡片样式与统一一致 | ✅ | 统一版 色板 / `Ui.section` / `Ui.card` / 同一 GlassDock |
+| AE5 | 玻璃主题与统一一致 | ✅ | Aurora 色板 / `Ui.section` / `Ui.card` / 同一 GlassDock |
 | AE6 | 独立启动器精简 | ✅ | cpo 冗余分组合并、chm 硬编码版本修 |
-| AE7 | 三仓库 5 APK 同步 | ✅ | v4.3.6 / v3.6.6 / v1.7.6 |
+| AE7 | 三仓库 5 APK 同步 | ✅ | v4.3.7 / v3.6.6 / v1.7.6 |
 | AE8 | 文档 | ✅ | FAQ 58~60 / CODE_GUIDE 19 |
-
-
-## AF. 第十八轮（下载通知 / cpo 对齐 / 紧凑头部 / 文档详情）· v4.3.7
-
-| # | 任务 | 状态 | 验收 |
-| --- | --- | --- | --- |
-| AF1 | cpo UI 与功能对齐 chm | ✅ | 4 份 `Ui.java` 同一模板；如实说明 frp 专属能力不伪造 |
-| AF2 | chm/cpo 头部紧凑美观 | ✅ | 固定 统一版 深色、16sp 单行、104→60dp |
-| AF3 | 检查更新加通知栏进度/网速 | ✅ | 5 份 `DownloadNotify` + `snapshot()` |
-| AF4 | 通知栏暂停 / 继续 / 取消 | ✅ | 3 个 Action + Receiver + 4 份 Manifest 注册 |
-| AF5 | 所有文档移到关于/设置 | ✅ | 5 份 `AppDocs`，about ~250 行说明删除 |
-| AF6 | 新建文档详情页 | ✅ | 8 段带目录，点目录跳转 |
-| AF7 | 三仓库 5 APK 同步 | ✅ | v4.3.7 / v3.6.7 / v1.7.7 |

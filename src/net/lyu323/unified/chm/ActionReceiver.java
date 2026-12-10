@@ -1,7 +1,5 @@
 package net.lyu323.unified.chm;
 
-import net.lyu323.unified.UnifiedActivity;
-
 import android.app.NotificationManager;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
@@ -44,7 +42,7 @@ public class ActionReceiver extends BroadcastReceiver {
     }
 
     private void openPage(Context c, String extra, int page) {
-        Intent i = new Intent(c, UnifiedActivity.class)
+        Intent i = new Intent(c, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("fromNotify", true)
                 .putExtra("page", page);
@@ -124,7 +122,7 @@ public class ActionReceiver extends BroadcastReceiver {
             Toast.makeText(c, restart ? "正在重启隧道…" : "正在启动隧道…",
                     Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
-            Intent fallback = new Intent(c, UnifiedActivity.class)
+            Intent fallback = new Intent(c, MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .putExtra("tileRequest", restart ? "restart" : "start");
             try { c.startActivity(fallback); }

@@ -45,13 +45,13 @@
 | `src/net/lyu323/unified/BackupStore.java` | 设置备份恢复白名单 | 加新导出字段（脱敏边界别放宽） |
 | `src/net/lyu323/unified/SiteTemplates.java` | 4 套站点模板 | 加新模板 |
 | `src/net/lyu323/unified/UsageStore.java` | 本机使用记录 | 加新埋点 |
-| `src/net/lyu323/unified/Design.java` | **v4.1.0 统一版 唯一色板** | 改观感只改这里 |
+| `src/net/lyu323/unified/Design.java` | **v4.1.0 Aurora 唯一色板** | 改观感只改这里 |
 | `src/net/lyu323/unified/LiveState.java` | 跨进程状态桥 + 端口探测 | 加新状态源 |
 | `src/net/lyu323/unified/UiFrame.java` | **v4.2.0 页面骨架**（AppBar + 4 页 + NavBar） | 加页面 / 改导航 |
 | `src/net/lyu323/unified/NavBar.java` | 底部 4 Tab 组件 | 改导航样式 / 角标 |
 | `src/net/lyu323/unified/PublicUrl.java` | 公网地址三路聚合 | 加新地址来源 |
 | `src/net/lyu323/unified/BackendAdvisor.java` | 后端语言识别与运行方案 | 加新语言规则 |
-| `src/net/lyu323/unified/GlassDock.java` | **v4.3.0 卡片样式 Dock**（5 份同款） | 改底栏效果 / 参数 |
+| `src/net/lyu323/unified/GlassDock.java` | **v4.3.0 液态玻璃 Dock**（5 份同款） | 改底栏效果 / 参数 |
 | `AndroidManifest.xml` | 包名、权限、版本、入口 Activity | 加权限 / 改版本 |
 
 另外三个 `package-info.java`（根包 / chm / cpo）是**包级说明书**，
@@ -326,8 +326,8 @@ Sheet.MaxScroll 父容器 WRAP → 收到 heightSpec=UNSPECIFIED
 
 **② 观感只改 Design / Ui，不要在页面里写死颜色**
 
-统一壳读 `Design.*`，两个控制台读各自 `Ui.*` 的 统一版 静态色板与
-`Theme.base()`。页面里出现 `0xFF111E30` 这类字面量，统一版 就会破相。
+统一壳读 `Design.*`，两个控制台读各自 `Ui.*` 的 Aurora 静态色板与
+`Theme.base()`。页面里出现 `0xFF111E30` 这类字面量，Aurora 就会破相。
 
 **③ 弹窗按钮别再无条件 dismiss**
 
@@ -382,7 +382,7 @@ App 内置只有 MiniWeb 和 `/system/bin/sh`，**不内置任何语言运行时
 
 ---
 
-## 14. v4.3.0 卡片样式 Dock（改底栏前先读）
+## 14. v4.3.0 液态玻璃 Dock（改底栏前先读）
 
 **① 五个包各有一份同款 `GlassDock.java`**
 
@@ -401,21 +401,21 @@ cpolar_gh/src/net/lyu323/cpolar/GlassDock.java          独立 Cpolar
 
 `DockFrame.onInterceptTouchEvent`：
 - `DOWN` 返回 `false` → 子 View 的普通点击仍生效，同时 `postDelayed` 长按面板
-- `MOVE` 超过 12dp 才返回 `true` 接管 → 跟手 + 拉长 + 对齐
+- `MOVE` 超过 12dp 才返回 `true` 接管 → 跟手 + 拉长 + 吸附
 - 拦截后子 View 收到 `CANCEL`，不会重复触发 click；`UP` 由 `springTo()`
   统一调用 `acts[nearest].onClick()`
 
 不要改成「DOWN 就拦截」，那会吃掉所有普通点击。
 
-**③ 中间＋不在对齐候选里**
+**③ 中间＋不在吸附候选里**
 
 `items[]` 只有 4 个 Tab，`nearest()` 只遍历它。＋ 是 `quickPlus()`
-生成的悬浮按钮，**不进 items**，所以拖拽天然跳过、对齐到两侧最近图标。
+生成的悬浮按钮，**不进 items**，所以拖拽天然跳过、吸附到两侧最近图标。
 这正是文档第 5 条要的效果，不需要额外写「跳过加号」的分支。
 
 **④ 如实边界，别写过头**
 
-放大是「把图标按倍率重绘」，描边是「RGB 三次错位描边」，
+放大是「把图标按倍率重绘」，彩边是「RGB 三次错位描边」，
 都**不是** `backdrop-filter` / WebGL 的实时像素折射；不需要 Root /
 LSPosed / 系统 API。文档、README、FAQ、UI 文案都不许写成「真实折射」。
 
@@ -423,19 +423,19 @@ LSPosed / 系统 API。文档、README、FAQ、UI 文案都不许写成「真实
 
 `UiFrame` 的 `root`、4 个控制台的 `root`、外壳 `shell`、`DockFrame`
 都设了 `setClipChildren(false)`，页面底部留白 92dp。新增页面时别把
-这些去掉，否则浮层浮层冒不出胶囊上缘。
+这些去掉，否则水滴透镜冒不出胶囊上缘。
 
 
 ---
 
 ## 15. v4.3.1 布局修复（改玻璃 Dock 前必读）
 
-**浮层为什么挂在 decor 上，而不是 DockFrame 里？**
+**透镜为什么挂在 decor 上，而不是 DockFrame 里？**
 
 FrameLayout 里放一个 `MATCH_PARENT × MATCH_PARENT` 子 View，而父是
 `WRAP_CONTENT` 时，测量规格是 `AT_MOST 全屏`，子会把父**撑成整屏高**。
 v4.3.0 就是这么把底栏撑爆的：内容区被挤成 0 高、Tab 看似置顶、
-`getHeight()` 拿到整屏高让浮层变成巨柱。
+`getHeight()` 拿到整屏高让水滴变成巨柱。
 
 现在 `LensView` 由 `wrap()` 加到 `Activity.getWindow().getDecorView()`
 的全屏 overlay，不参与底栏测量；触摸点用 `decorXY()` / `decorX()`
@@ -447,7 +447,7 @@ DockFrame**。
 - 调用处 `root.addView(view)` 不带 LayoutParams 时，会用默认 params
   **覆盖** view 自己设的 margin。所以 14dp 悬浮留白挂在 `outer → shell`
   这一层，别直接设到会被 addView 的那个 View 上。
-- 浮层半径基准固定 58dp，**永远不要**用 `getHeight()` 之类随父容器
+- 透镜半径基准固定 58dp，**永远不要**用 `getHeight()` 之类随父容器
   浮动的数值去算，否则任何布局异常都会把它放大成巨柱。
 
 
@@ -466,9 +466,9 @@ DockFrame**。
 「DOWN 发 / UP+CANCEL 收」都放这里才可靠。改触摸逻辑时别把计时
 挪回 `onIntercept`/`onTouchEvent` 的某一侧。
 
-**浮层为什么只在拖拽时显示？**
+**透镜为什么只在拖拽时显示？**
 
-`DOWN` 立刻 `show()` 会让每次点 Tab 都闪一下浮层。文档②的「按住冒出」
+`DOWN` 立刻 `show()` 会让每次点 Tab 都闪一下水滴。文档②的「按住冒出」
 在 Android 上用「按住并拖动」近似：MOVE 超过 12dp 才 `show()`，
 `DOWN` 先 `hide()`。长按（560ms 无拖动）留给参数面板，两者不打架。
 
@@ -520,7 +520,7 @@ custom, mode)` 是关键：把 `pip install flask` 这类命令按探测到的�
 已删除，别再引用：
 
 - `LangTerminal.java`（5 份）与所有 `LangTerminal.show(...)` 入口
-- 浮层浮层类、抓屏放大、长按计时器、拖拽对齐、回弹弹簧、RGB 色散
+- 水滴透镜类、抓屏放大、长按计时器、拖拽吸附、过冲弹簧、RGB 色散
 - 参数面板方法与整套偏好读写
 
 现在 `GlassDock.java` 只有 271 行，对外只暴露 4 个方法：
@@ -542,7 +542,7 @@ DOWN/MOVE/UP 全部交给 tab 子 View。一旦在这里加拦截或计时器，
 
 ---
 
-## 19. v4.3.6 · ConsoleFrame（改控制台 UI 前必读）
+## 19. v4.3.7 · ConsoleFrame（改控制台 UI 前必读）
 
 **四个控制台共用一份骨架。** 内嵌 chm/cpo 在 `unified_repo`，独立 chm/cpo 在
 `github_repo` / `cpolar_gh`，四份 `ConsoleFrame.java` 只有 package 不同，
@@ -565,44 +565,11 @@ setContentView(cf.root);
 1. **切页不重建 View**。`Frame.select(i)` 只切 `scrolls[k].setVisibility(...)`，
    绝不 `removeAllViews()`。状态卡、输入框、日志、计时器都在各自 ScrollView 里，
    切回来必须还在。
-2. **不要给 `bottomBar()` 再设背景**。`actionSlot` 已经是一张 统一版 玻璃卡，
+2. **不要给 `bottomBar()` 再设背景**。`actionSlot` 已经是一张 Aurora 玻璃卡，
    双层的旧深蓝条已删；`tabBar()` 的背景会被 `GlassDock.wrap` 清成透明，
    也不用自己画。
 3. **色板只从 `ConsoleFrame` 取**。`BG / CARD / CARD_HI / TEXT / MUTED /
    ACCENT / FAINT / LINE` 与统一 `Design` 逐值一致；需要新组件用
    `card() / section() / row() / pageTitle() / pageSub() / tip()`。
 
-旧页面继续走 `Ui.*`：`section()` 与 `card()` 已对齐 统一版，21 套主题机制保留。
-
-
----
-
-## 20. v4.3.7 · 下载通知与文档详情（改之前必读）
-
-### DownloadNotify（5 份）
-
-```
-Activity 下载弹窗 ──attach(mirror)──┐
-                                    ├─→ DownloadNotify.INTERNAL ─→ 通知栏
-通知按钮 Receiver ──resume──────────┘        └─→ mirror（弹窗，可空）
-                                             └─→ ApkDownloader.start()
-```
-
-- `INTERNAL` 是**唯一观察者**，弹窗只是 `mirror`。关弹窗 `detach` 后下载与通知继续。
-- 通知三个 action 走 `PendingIntent.getBroadcast` → `DownloadNotify$Receiver`
-  （Manifest 里 `exported=false` 注册，action 前缀 `包名.DLN.`）。
-- `ApkDownloader.snapshot(url)` 不打断任务读 `{done,total,speed,eta}`。
-- 注意：在匿名 `Callback` 内部调本类静态方法必须写全限定
-  `DownloadNotify.progress(...)`，否则会被解析成接口的 `progress(long,long)`。
-
-### AppDocs（5 份）
-
-`AppDocs.show(c)` 是唯一文档详情页，`AppDocs.entry(c)` 是设置页第一行的入口行。
-`about()` / `aboutDialog()` 只保留「打开文档详情 / 免责声明 / 域名清单」三个按钮。
-
-**别再把长说明塞回设置页**：要加文档就改 `AppDocs.sections()`，一次改 5 份模板。
-
-### 4 份 Ui.java
-
-已从 chm 独立版生成 4 份（只换 package）。改组件请改模板思路：**4 份同步改**，
-否则 cpo 又会和 chm 长得不一样。
+旧页面继续走 `Ui.*`：`section()` 与 `card()` 已对齐 Aurora，21 套主题机制保留。

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="net.lyu323.unified"
-    android:versionCode="36"
-    android:versionName="6.12.0">
+    android:versionCode="21"
+    android:versionName="4.3.7">
 
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35" />
 
@@ -19,7 +19,6 @@
     </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- v4.0.9：下载完成后调起系统安装界面必需（targetSdk 35） -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -44,6 +43,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!-- ===== 引擎 A：ChmlFrp v3.3.0 原 UI（完整保留） ===== -->
+        <activity android:name=".chm.MainActivity" android:exported="true"
+            android:label="@string/chm_app_name" android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -70,6 +75,11 @@
         <receiver android:name=".chm.ActionReceiver" android:exported="false">
             <intent-filter><action android:name="net.lyu323.unified.chm.COPY_ADDR" /></intent-filter>
         </receiver>
+
+        <!-- ===== 引擎 B：Cpolar v1.4.0 原 UI（完整保留） ===== -->
+        <activity android:name=".cpo.MainActivity" android:exported="false"
+            android:label="@string/cpo_app_name" android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize" />
         <service android:name=".cpo.CpolarService" android:exported="false"
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
@@ -96,28 +106,5 @@
                 <action android:name="net.lyu323.unified.cpo.RESTART" />
             </intent-filter>
         </receiver>
-
-    <!-- v4.3.7：通知栏下载 暂停 / 继续 / 取消 -->
-    <receiver android:name="net.lyu323.unified.DownloadNotify$Receiver" android:exported="false">
-        <intent-filter>
-            <action android:name="net.lyu323.unified.DLN.PAUSE" />
-            <action android:name="net.lyu323.unified.DLN.RESUME" />
-            <action android:name="net.lyu323.unified.DLN.CANCEL" />
-        </intent-filter>
-    </receiver>
-    <receiver android:name="net.lyu323.unified.chm.DownloadNotify$Receiver" android:exported="false">
-        <intent-filter>
-            <action android:name="net.lyu323.unified.chm.DLN.PAUSE" />
-            <action android:name="net.lyu323.unified.chm.DLN.RESUME" />
-            <action android:name="net.lyu323.unified.chm.DLN.CANCEL" />
-        </intent-filter>
-    </receiver>
-    <receiver android:name="net.lyu323.unified.cpo.DownloadNotify$Receiver" android:exported="false">
-        <intent-filter>
-            <action android:name="net.lyu323.unified.cpo.DLN.PAUSE" />
-            <action android:name="net.lyu323.unified.cpo.DLN.RESUME" />
-            <action android:name="net.lyu323.unified.cpo.DLN.CANCEL" />
-        </intent-filter>
-    </receiver>
     </application>
 </manifest>

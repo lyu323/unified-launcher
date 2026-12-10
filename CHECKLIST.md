@@ -113,7 +113,7 @@
 | 线程安全 | `chm.log()` 非主线程 post 到主线程；三个 `toast()` 同样保护；CrashLog 版本读 BuildInfo |
 | 3D 统一 | `SplashStage` 三模式；`UnionSplash` / 两个 `SplashView` 均为薄包装；两份 Fx3d 已删 |
 | 切换动画 | `Transition.noSystem()` + 两个 MainActivity `Transition.enter()`；卡片 press 反馈 |
-| 图标 | 1536px 超采样、统一渐变光弧、60 格刻度、26 层玻璃菱形；仍 22 个资源 |
+| 图标 | 1536px 超采样、极光渐变光弧、60 格刻度、26 层玻璃菱形；仍 22 个资源 |
 | 弹窗 | 两套 GlassDialog：卡片 alpha E2/F4/FC、内容区 F6 不透明底、dim 0.76/0.66 |
 | 创意功能 | `NetProbe.KEY_HISTORY` 12 点 sparkline、`HealthScore`、`ConfigSnapshot` 三个入口 |
 | 自动快照 | `Config.write` / `CpolarConfig.write` 写入前各存一份 |
@@ -258,12 +258,12 @@
 | 生命周期 | `statsTicker` 在 `onDestroy` 中 `removeCallbacks` |
 
 
-## v4.3.0 卡片样式 Dock 核对
+## v4.3.0 液态玻璃 Dock 核对
 
 | 项 | 期望 |
 | --- | --- |
 | 5 份类 | `unified/GlassDock.java`、`unified/chm/`、`unified/cpo/`、`chmlfrp/`、`cpolar/` |
-| 五件事 | `GLASS_BG` 半透明 / `LensView` 浮层 Path / RGB 三次描边 / `OvershootInterpolator` / `quickPlus` |
+| 五件事 | `GLASS_BG` 半透明 / `LensView` 水滴 Path / RGB 三次描边 / `OvershootInterpolator` / `quickPlus` |
 | 参数面板 | `Prefs` 含 capsule/lens/optics/spring/plus + lensScale/zoom/rainbow/stiffness；`isLowEnd` |
 | 统一壳 | `NavBar.build` 调 `GlassDock.wrap`；`UiFrame.build` 带 onPlus、clipChildren、92dp |
 | 4 控制台 | 各含 `GlassDock.wrap(this, tabBar(), tabs, ...)` 与 `quickPlus` |
@@ -276,7 +276,7 @@
 | 项 | 期望 |
 | --- | --- |
 | 5 份 GlassDock | 均含 `decor.addView(lens` / `decorXY` / `decorX` / `dp(getContext(), 58)` |
-| 无 MATCH_PARENT 浮层子项 | 不含 `dock.addView(lens` |
+| 无 MATCH_PARENT 透镜子项 | 不含 `dock.addView(lens` |
 | 外层留白 | `outer.addView(built, slp)` 且 `slp.setMargins(dp(c, 14)` |
 | AppBar | `status_bar_height` 出现在 `UiFrame.java` |
 | 副标题 | 独立 chm/cpo 不含写死的 `v3.3.0` / `v1.3.0` 于副标题 |
@@ -288,8 +288,8 @@
 | 项 | 期望 |
 | --- | --- |
 | 长按计时 | `dispatchTouchEvent` 里 DOWN post / UP+CANCEL remove |
-| 浮层 | `lens.hide()` 在 DOWN；`lens.show` 在 MOVE 超阈值分支 |
-| 深色面板 | `GradientDialogBg` / `styleDialog` / 无 `b.setTitle("卡片样式 Dock")` |
+| 透镜 | `lens.hide()` 在 DOWN；`lens.show` 在 MOVE 超阈值分支 |
+| 深色面板 | `GradientDialogBg` / `styleDialog` / 无 `b.setTitle("液态玻璃 Dock")` |
 | ＋ 菜单 | 自定义 TextView 列表 + `GradientDialogBg` |
 | 按钮 | `setSingleLine(true)` + `TruncateAt.END` |
 | 终端 | 5 份 `LangTerminal.java`，含 `LANGS[10]` / `LIBS` / `exec()` / `probeCmd()` |
@@ -332,14 +332,14 @@
 | 项 | 期望 |
 | --- | --- |
 | 终端 | 无 `LangTerminal.java`、无 `LangTerminal.show(` |
-| 浮层 | 无 `LensView` / `PixelCopy` / `showSettings` / `longPress` / `springTo` |
+| 透镜 | 无 `LensView` / `PixelCopy` / `showSettings` / `longPress` / `springTo` |
 | 底栏 | `DockFrame` 不 setClickable、不覆写触摸；只 wrap / selectedPill / quickPlus |
 | 简洁 | 首页副标题「公网地址 · 运行状态」、工具页 6 项、＋菜单 3 项 |
 | 版本 | 4.3.5/19；3.6.5/29；1.7.5/17 |
 | 瘦身 | GlassDock 271 行；classes 975/347/262 |
 
 
-## v4.3.6 核对
+## v4.3.7 核对
 
 | 项 | 期望 |
 | --- | --- |
@@ -350,17 +350,4 @@
 | 玻璃统一 | `Ui.section` 含 `▍ ` + `0xFF5EE6C4`；`Ui.card` 含 `0xE62A3C52` |
 | 去双层 | `bottomBar` 不再 `setBackground(Ui.roundStroke` / `setBackground(line)` |
 | 删冗余 | cpo 无 `v1.3.0 新增`；chm 无 `v3.3.0` 硬编码 |
-| 版本 | 4.3.6/20；3.6.6/30；1.7.6/18 |
-
-
-## v4.3.7 核对
-
-| 项 | 期望 |
-| --- | --- |
-| 下载通知 | 5 份 `DownloadNotify.java`；含 `ACT_PAUSE/RESUME/CANCEL`、`setProgress`、`Notification.Action` |
-| 快照 | 4 份 `ApkDownloader` 含 `snapshot(String url)` |
-| 接入 | 5 处 `DownloadNotify.start(`；4 份 Manifest 有 `DownloadNotify$Receiver` |
-| Ui 统一 | 4 份 `Ui.java` 除 package 外逐字一致 |
-| 头部 | 4 份含 `0xE62A3C52`、`t.setTextSize(16)`、`t.setSingleLine(true)`；无 `HEADER_START` 背景 |
-| 文档 | 5 份 `AppDocs.java`；about/aboutDialog ≤ 20 行；无「使用流程/历史更新/v1.3.0 新增」 |
-| 版本 | 4.3.7/21；3.6.7/31；1.7.7/19 |
+| 版本 | 4.3.7/20；3.6.6/30；1.7.6/18 |

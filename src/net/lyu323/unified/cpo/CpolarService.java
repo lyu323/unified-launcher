@@ -1,7 +1,4 @@
-// v6.12：仅修通知状态与失败可见，未改任何 UI
 package net.lyu323.unified.cpo;
-
-import net.lyu323.unified.UnifiedActivity;
 
 import net.lyu323.unified.LatencyWorker;
 import net.lyu323.unified.NetProbe;
@@ -60,56 +57,6 @@ import java.util.concurrent.TimeUnit;
 public class CpolarService extends Service {
 
     public static final String ACTION_START = "net.lyu323.unified.cpo.SVC_START";
-
-    /** v6.3.0：开关切换后让前台服务立即申请/释放锁，不再写没人读的 key。 */
-    public static final String ACTION_APPLY_PREFS = "net.lyu323.unified.cpo.APPLY_PREFS";
-
-    private android.os.PowerManager.WakeLock wakeLock;
-    private android.net.wifi.WifiManager.WifiLock wifiLock;
-
-    private void applyLocks() {
-        android.content.SharedPreferences p = sp();
-        boolean active = wantTunnel && !userStopped;
-        boolean needWake = active && p.getBoolean("wakeLock", false);
-        boolean needWifi = active && p.getBoolean("wifiLock", false);
-        try {
-            if (needWake) {
-                if (wakeLock == null) {
-                    android.os.PowerManager pm = (android.os.PowerManager)
-                            getSystemService(Context.POWER_SERVICE);
-                    wakeLock = pm.newWakeLock(
-                            android.os.PowerManager.PARTIAL_WAKE_LOCK,
-                            "unified-cpo:tunnel");
-                    wakeLock.setReferenceCounted(false);
-                }
-                if (!wakeLock.isHeld()) wakeLock.acquire();
-            } else if (wakeLock != null && wakeLock.isHeld()) {
-                wakeLock.release();
-            }
-        } catch (Throwable ignored) {}
-        try {
-            if (needWifi) {
-                if (wifiLock == null) {
-                    android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager)
-                            getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-                    wifiLock = wm.createWifiLock(
-                            android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF,
-                            "unified-cpo:tunnel");
-                    wifiLock.setReferenceCounted(false);
-                }
-                if (!wifiLock.isHeld()) wifiLock.acquire();
-            } else if (wifiLock != null && wifiLock.isHeld()) {
-                wifiLock.release();
-            }
-        } catch (Throwable ignored) {}
-    }
-
-    private void releaseLocks() {
-        try { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); }
-        catch (Throwable ignored) {}
-        try { if (wifiLock != null && wifiLock.isHeld()) wifiLock.release(); }
-        catch (Throwable ignored) {}
-    }
     public static final String ACTION_STOP = "net.lyu323.unified.cpo.SVC_STOP";
     public static final String ACTION_RESTART = "net.lyu323.unified.cpo.SVC_RESTART";
     public static final String ACTION_REFRESH = "net.lyu323.unified.cpo.SVC_REFRESH";
@@ -219,7 +166,6 @@ public class CpolarService extends Service {
     }
 
     @Override public void onDestroy() {
-        releaseLocks();
         if (netReceiver != null) {
             try { unregisterReceiver(netReceiver); } catch (Exception ignored) {}
         }
@@ -229,19 +175,10 @@ public class CpolarService extends Service {
 
     @Override public int onStartCommand(Intent i, int flags, int startId) {
         String a = i == null ? "" : i.getAction();
-
-        if (ACTION_APPLY_PREFS.equals(a)) {
-            applyLocks();
-            if (!(wantTunnel)) stopSelf();
-            return START_NOT_STICKY;
-        }
         if (ACTION_STOP.equals(a)) {
-            // v6.5 stop-fg guard：满足前台契约，避免误用 startForegroundService 崩溃
-            try { startForeground(1, minimalNotification()); } catch (Throwable ignored) {}
             epoch++;
             userStopped = true;
             wantTunnel = false;
-            applyLocks();
             stopTunnel();
             Traffic.finish(this);
             refreshNotify();
@@ -261,7 +198,6 @@ public class CpolarService extends Service {
             }
         }
         guardStart();
-        applyLocks();
         return START_NOT_STICKY;
     }
 
@@ -303,10 +239,6 @@ public class CpolarService extends Service {
                 if (!alive(my)) break;
                 if (e.fatal) {
                     lastFatal = e.reason;
-                    // v6.12：把失败原因交给界面弹一次，别让用户对着「正在启动…」猜
-                    try { prefs(this).edit()
-                            .putString("lastStartError", e.reason).apply(); }
-                    catch (Throwable ignored) {}
                     append(this, "[守护] 判定为不可重连错误，已停止：" + e.reason);
                     append(this, "[诊断] " + Diagnose.reason(e.output));
                     wantTunnel = false;
@@ -371,7 +303,7 @@ public class CpolarService extends Service {
         String yml = CpolarConfig.read(this);
         String err = CpolarConfig.validate(yml);
         if (err.length() > 0) {
-            String token = Session.token(this);
+            String token = sp().getString("token", "").trim();
             List<CpolarTunnel> list = CpolarConfig.deserialize(sp().getString("tunnels", ""));
             if (token.length() == 0 || list.isEmpty()) {
                 e.fatal = true;
@@ -412,16 +344,12 @@ public class CpolarService extends Service {
             mine[0] = pb.start();
             proc = mine[0];
             running = true;
-            try {
-                ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE))
-                        .notify(1, buildNotification());
-            } catch (Throwable ignored) {}
             net.lyu323.unified.LiveState.broadcast(CpolarService.this, "cpo", true, "unified");
             startAt = System.currentTimeMillis();
             sp().edit().putBoolean("running", true).putLong("startAt", startAt)
                     .putString("exit", "").commit();
             append(this, "[启动] " + CpolarConfig.count(yml) + " 条隧道 · 命令 "
-                    + cmd.toString().replace(Session.token(this), "[TOKEN]"));
+                    + cmd.toString().replace(sp().getString("token", ""), "[TOKEN]"));
             append(this, "[启动] 内核：" + binaryInfo(this));
             refreshNotify();
             Traffic.begin(this);
@@ -652,8 +580,7 @@ public class CpolarService extends Service {
                     ? new Notification.Builder(this, CH_MAIN) : new Notification.Builder(this);
             return b.setSmallIcon(android.R.drawable.stat_sys_upload)
                     .setContentTitle("Cpolar · 隧道服务")
-                    .setContentText(running ? "● 运行中" : waiting ? "◌ 重连中"
-                        : starting ? "正在启动…" : "○ 未运行").setOngoing(true)
+                    .setContentText("正在启动…").setOngoing(true)
                     .setOnlyAlertOnce(true).build();
         } catch (Throwable t) {
             return new Notification.Builder(this)
@@ -739,7 +666,7 @@ public class CpolarService extends Service {
         Icon icon = NotifyIcon.create(this);
         b.setSmallIcon(icon != null ? icon
                 : Icon.createWithResource(this, android.R.drawable.stat_sys_upload));
-        Intent back = new Intent(this, UnifiedActivity.class).putExtra("fromNotify", true);
+        Intent back = new Intent(this, MainActivity.class).putExtra("fromNotify", true);
         PendingIntent pi = PendingIntent.getActivity(this, 0, back,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
@@ -866,7 +793,7 @@ public class CpolarService extends Service {
             b.setContentTitle(t).setContentText(x).setAutoCancel(true)
                     .setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE)
                     .setContentIntent(PendingIntent.getActivity(this, 104,
-                            new Intent(this, UnifiedActivity.class).putExtra("page", 2),
+                            new Intent(this, MainActivity.class).putExtra("page", 2),
                             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
             NotificationManager nm = (NotificationManager)
                     getSystemService(Context.NOTIFICATION_SERVICE);

@@ -1,7 +1,4 @@
-// v6.12：仅修通知状态与失败可见，未改任何 UI
 package net.lyu323.unified.chm;
-
-import net.lyu323.unified.UnifiedActivity;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -41,56 +38,6 @@ import java.util.List;
  */
 public class FrpService extends Service {
     public static final String ACTION_START = "net.lyu323.unified.chm.START";
-
-    /** v6.3.0：开关切换后让前台服务立即申请/释放锁，不再写没人读的 key。 */
-    public static final String ACTION_APPLY_PREFS = "net.lyu323.unified.chm.APPLY_PREFS";
-
-    private android.os.PowerManager.WakeLock wakeLock;
-    private android.net.wifi.WifiManager.WifiLock wifiLock;
-
-    private void applyLocks() {
-        android.content.SharedPreferences p = prefs(this);
-        boolean active = want(this) && !userStopped;
-        boolean needWake = active && p.getBoolean("wakeLock", false);
-        boolean needWifi = active && p.getBoolean("wifiLock", false);
-        try {
-            if (needWake) {
-                if (wakeLock == null) {
-                    android.os.PowerManager pm = (android.os.PowerManager)
-                            getSystemService(Context.POWER_SERVICE);
-                    wakeLock = pm.newWakeLock(
-                            android.os.PowerManager.PARTIAL_WAKE_LOCK,
-                            "unified-chm:tunnel");
-                    wakeLock.setReferenceCounted(false);
-                }
-                if (!wakeLock.isHeld()) wakeLock.acquire();
-            } else if (wakeLock != null && wakeLock.isHeld()) {
-                wakeLock.release();
-            }
-        } catch (Throwable ignored) {}
-        try {
-            if (needWifi) {
-                if (wifiLock == null) {
-                    android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager)
-                            getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-                    wifiLock = wm.createWifiLock(
-                            android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF,
-                            "unified-chm:tunnel");
-                    wifiLock.setReferenceCounted(false);
-                }
-                if (!wifiLock.isHeld()) wifiLock.acquire();
-            } else if (wifiLock != null && wifiLock.isHeld()) {
-                wifiLock.release();
-            }
-        } catch (Throwable ignored) {}
-    }
-
-    private void releaseLocks() {
-        try { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); }
-        catch (Throwable ignored) {}
-        try { if (wifiLock != null && wifiLock.isHeld()) wifiLock.release(); }
-        catch (Throwable ignored) {}
-    }
     public static final String ACTION_STOP = "net.lyu323.unified.chm.STOP";
     public static final String ACTION_NETWORK = "net.lyu323.unified.chm.NETWORK";
     public static final String ACTION_REFRESH = "net.lyu323.unified.chm.REFRESH_NOTIFY";
@@ -165,21 +112,10 @@ public class FrpService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? "" : intent.getAction();
 
-
-        if (ACTION_APPLY_PREFS.equals(action)) {
-            applyLocks();
-            if (!(want(this))) stopSelf();
-            return START_NOT_STICKY;
-        }
         if (ACTION_STOP.equals(action)) {
-            // v6.5 stop-fg guard：万一上层误用 startForegroundService 发来 STOP，
-            // 先满足 5 秒前台契约再收掉通知，避免系统抛
-            // ForegroundServiceDidNotStartException 直接杀进程。
-            try { startForeground(1, minimalNotification()); } catch (Throwable ignored) {}
             epoch++;
             userStopped = true;
             want(this, false);
-            applyLocks();
             prefs(this).edit().putBoolean("serviceKilled", false).commit();
             stopTunnel();
             Traffic.finish(this);
@@ -234,7 +170,6 @@ public class FrpService extends Service {
         userStopped = false;
         lastFatal = "";
         want(this, true);
-        applyLocks();
         try {
             NotificationManager nmx = (NotificationManager)
                     getSystemService(Context.NOTIFICATION_SERVICE);
@@ -308,10 +243,6 @@ public class FrpService extends Service {
 
                 if (e.fatal) {
                     lastFatal = e.reason;
-                    // v6.12：把失败原因交给界面弹一次，别让用户对着「正在启动…」猜
-                    try { prefs(this).edit()
-                            .putString("lastStartError", e.reason).apply(); }
-                    catch (Throwable ignored) {}
                     append(this, "[守护] 判定为不可重连错误，已停止：" + e.reason);
                     append(this, "[诊断] " + diagnose(e.output));
                     want(this, false);
@@ -434,10 +365,6 @@ public class FrpService extends Service {
             mine = proc;
             running = true;
             net.lyu323.unified.LiveState.broadcast(FrpService.this, "chm", true, "unified");
-            try {
-                ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE))
-                        .notify(1, buildNotification());
-            } catch (Throwable ignored) {}
             starting = false;   // 真正拉起后才放开去重
             startedAt = System.currentTimeMillis();
             append(this, "[启动器] 进程已拉起 · 参数 " + safeCmd(cmd));
@@ -567,7 +494,6 @@ public class FrpService extends Service {
     }
 
     @Override public void onDestroy() {
-        releaseLocks();
         // 用户想让它常驻、又不是主动停止 → 大概率被系统回收，写标记给适配度/权限页用
         if (want(this) && !userStopped) {
             prefs(this).edit().putBoolean("serviceKilled", true).commit();
@@ -731,8 +657,7 @@ public class FrpService extends Service {
                     ? new Notification.Builder(this, "frp") : new Notification.Builder(this);
             return b.setSmallIcon(android.R.drawable.stat_sys_upload)
                     .setContentTitle("ChmlFrp · 隧道服务")
-                    .setContentText(running ? "● 运行中" : waiting ? "◌ 重连中"
-                        : starting ? "正在启动…" : "○ 未运行").setOngoing(true)
+                    .setContentText("正在启动…").setOngoing(true)
                     .setOnlyAlertOnce(true).build();
         } catch (Throwable t) {
             return new Notification.Builder(this)
@@ -753,10 +678,7 @@ public class FrpService extends Service {
 
         SharedPreferences sp = prefs(this);
         // 服务可能由开机广播单独拉起，此时 Activity 没运行，静态色板需自行初始化
-        // v6.12：UI 框架类在 Service 里抛异常会让整张通知降级成固定文本，
-        // 这里局部兜住，保证通知永远能按真实状态构建出来。
-        try { Ui.apply(Theme.resolve(this, sp.getInt("themeId", 0))); }
-        catch (Throwable ignored) {}
+        Ui.apply(Theme.resolve(this, sp.getInt("themeId", 0)));
         final boolean themeColor = sp.getBoolean("notifyThemeColor", true);
         final boolean binary = sp.getBoolean("binaryUnits", true);
         final boolean full = sp.getBoolean("notifyFull", true);
@@ -796,7 +718,7 @@ public class FrpService extends Service {
         final boolean silentMode = Privacy.silent(this);
 
         // PendingIntent：返回 App / 停止 / 打开地址 / 复制地址
-        Intent it = new Intent(this, UnifiedActivity.class);
+        Intent it = new Intent(this, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(this, 0, it,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Intent stop = new Intent(this, FrpService.class).setAction(ACTION_STOP);
@@ -835,7 +757,7 @@ public class FrpService extends Service {
             view = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Config.urlOf(ep)));
             view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         } else {
-            view = new Intent(this, UnifiedActivity.class);
+            view = new Intent(this, MainActivity.class);
         }
         PendingIntent openPi = PendingIntent.getActivity(this, 3, view,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -862,7 +784,7 @@ public class FrpService extends Service {
         else b.setSmallIcon(android.R.drawable.stat_sys_upload);
         if (themeColor) {
             b.setColor(Ui.BLUE);
-            // 深色 / 卡片样式下 colorized 会把整条通知染成蓝紫，
+            // 深色 / 玻璃主题下 colorized 会把整条通知染成蓝紫，
             // 系统据此给 Action 文字配了低对比色（截图里几乎看不清）。
             // 只在浅色主题启用；暗色一律交给系统保证对比度。
             if (Build.VERSION.SDK_INT >= 26 && !Ui.DARK && !Ui.GLASS
@@ -1010,7 +932,7 @@ public class FrpService extends Service {
             b.setSmallIcon(icon != null ? icon
                     : android.graphics.drawable.Icon.createWithResource(this,
                         android.R.drawable.stat_sys_upload));
-            Intent back = new Intent(this, UnifiedActivity.class)
+            Intent back = new Intent(this, MainActivity.class)
                     .putExtra("fromNotify", true).putExtra("page", 2);
             PendingIntent pi = PendingIntent.getActivity(this, 10, back,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -1033,7 +955,7 @@ public class FrpService extends Service {
                     .setAction(ActionReceiver.ACTION_START_TUNNEL);
             PendingIntent startPi = PendingIntent.getBroadcast(this, 4, startTunnel,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            Intent back = new Intent(this, UnifiedActivity.class);
+            Intent back = new Intent(this, MainActivity.class);
             PendingIntent backPi = PendingIntent.getActivity(this, 0, back,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 

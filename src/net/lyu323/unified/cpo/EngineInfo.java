@@ -17,8 +17,8 @@ public final class EngineInfo {
 
     private EngineInfo() {}
 
-    public static final String VERSION = "1.8.0";
-    public static final int VERSION_CODE = 11;
+    public static final String VERSION = "1.7.6";
+    public static final int VERSION_CODE = 10;
     public static final String NAME = "Cpolar 启动器";
     public static final String REPO = "https://github.com/lyu323/cpolar-launcher";
     public static final String KERNEL = "libcpolar.so";
@@ -32,7 +32,7 @@ public final class EngineInfo {
         "Web UI 9200 / 通知栏启停",
         "authtoken 多账号管理",
         "浏览器登录辅助 / 内核体检",
-        "21 套主题 / 卡片样式弹窗",
+        "21 套主题 / 液态玻璃弹窗",
         "隐藏后台 / 开机自启 / 快捷磁贴",
     };
 

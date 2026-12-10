@@ -12,7 +12,7 @@ public class BootReceiver extends BroadcastReceiver {
         android.content.SharedPreferences sp =
                 c.getSharedPreferences("cpolar", Context.MODE_PRIVATE);
         if (!sp.getBoolean("autostart", false)) return;
-        String token = Session.token(c);
+        String token = sp.getString("token", "").trim();
         if (token.length() == 0) return;
         if (CpolarConfig.validate(CpolarConfig.read(c)).length() > 0) return;
         Intent s = new Intent(c, CpolarService.class).setAction(CpolarService.ACTION_START);
