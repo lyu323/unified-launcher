@@ -366,7 +366,7 @@ public class CpolarService extends Service {
         String yml = CpolarConfig.read(this);
         String err = CpolarConfig.validate(yml);
         if (err.length() > 0) {
-            String token = sp().getString("token", "").trim();
+            String token = Session.token(this);
             List<CpolarTunnel> list = CpolarConfig.deserialize(sp().getString("tunnels", ""));
             if (token.length() == 0 || list.isEmpty()) {
                 e.fatal = true;
@@ -412,7 +412,7 @@ public class CpolarService extends Service {
             sp().edit().putBoolean("running", true).putLong("startAt", startAt)
                     .putString("exit", "").commit();
             append(this, "[启动] " + CpolarConfig.count(yml) + " 条隧道 · 命令 "
-                    + cmd.toString().replace(sp().getString("token", ""), "[TOKEN]"));
+                    + cmd.toString().replace(Session.token(this), "[TOKEN]"));
             append(this, "[启动] 内核：" + binaryInfo(this));
             refreshNotify();
             Traffic.begin(this);

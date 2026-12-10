@@ -3,6 +3,8 @@ package net.lyu323.unified.cpo;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import net.lyu323.unified.Vault;
+
 /**
  * 登录会话（对齐 ChmlFrp 的「登录一次，下次不用再登录」）。
  *
@@ -25,11 +27,11 @@ public final class Session {
         String t = token == null ? "" : token.trim();
         String l = (label == null || label.trim().length() == 0)
                 ? shortLabel(t) : label.trim();
-        p(c).edit().putString("token", t)
-                .putString("tokenLabel", l)
-                .putBoolean("loggedIn", t.length() > 0)
+        // v6.7：authtoken 进 Keystore 加密档案，SP 不再留明文
+        Vault.migrate(c);
+        Vault.putCurrent(c, "cpo", t, "", l, "", "");
+        p(c).edit().putBoolean("loggedIn", t.length() > 0)
                 .putLong("loginAt", System.currentTimeMillis()).commit();
-        AccountStore.saveCurrent(c, l);
     }
 
     /** 短标签：只显示令牌前 8 位，绝不写完整令牌到 UI / 日志。 */
@@ -40,7 +42,8 @@ public final class Session {
 
     /** 兼容旧版：MainActivity 直接写 sp("token") 也认。 */
     public static String token(Context c) {
-        return p(c).getString("token", "").trim();
+        Vault.migrate(c);
+        return Vault.token(c, "cpo");
     }
 
     public static boolean loggedIn(Context c) {
@@ -48,7 +51,7 @@ public final class Session {
     }
 
     public static String label(Context c) {
-        String l = p(c).getString("tokenLabel", "");
+        String l = Vault.label(c, "cpo");
         return l.length() > 0 ? l : shortLabel(token(c));
     }
 
@@ -85,9 +88,8 @@ public final class Session {
 
     /** 退出登录：清令牌与档案标记，但保留隧道配置（与 ChmlFrp 行为一致）。 */
     public static void clear(Context c) {
-        p(c).edit().putString("token", "").putString("tokenLabel", "")
-                .putBoolean("loggedIn", false).putBoolean("lastVerifyOk", false)
+        Vault.logout(c, "cpo");
+        p(c).edit().putBoolean("loggedIn", false).putBoolean("lastVerifyOk", false)
                 .remove("loginAt").commit();
-        AccountStore.logout(c);
     }
 }
