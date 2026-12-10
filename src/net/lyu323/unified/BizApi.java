@@ -125,9 +125,10 @@ public final class BizApi {
             try {
                 String r = net.lyu323.unified.chm.Net.request(
                         net.lyu323.unified.chm.Net.API + "tunnel", t, null);
-                net.lyu323.unified.chm.TunnelStore.save(c, r);
-                chmN = net.lyu323.unified.chm.TunnelStore.load(c).size();
+                // v6.11：接口空响应不覆盖缓存，避免刷新后「0 条 / 暂无隧道」
+                chmN = net.lyu323.unified.chm.TunnelStore.saveIfNonEmpty(c, r);
                 m.append("ChmlFrp 隧道 ").append(chmN).append(" 条");
+                if (chmN == 0) m.append("（接口未返回，已保留上次列表）");
             } catch (Exception e) { m.append("ChmlFrp 拉取失败"); }
             try {
                 net.lyu323.unified.chm.Sign.User u =
@@ -195,8 +196,18 @@ public final class BizApi {
         String body = net.lyu323.unified.chm.Net.request(
                 net.lyu323.unified.chm.Net.configUrl(node, names), t, null);
         JSONObject o = new JSONObject(body);
-        if (o.optInt("code", -1) != 200) return "API：" + o.optString("msg", body);
+        JSONObject d = o.optJSONObject("data");
         String cfg = o.optString("data", "");
+        if (cfg.length() == 0 && d != null) {
+            cfg = d.optString("config", d.optString("data", d.optString("text", "")));
+            if (cfg.length() == 0) {
+                JSONObject d2 = d.optJSONObject("data");
+                if (d2 != null) cfg = d2.optString("config", d2.optString("data", ""));
+            }
+        }
+        boolean ok = "success".equalsIgnoreCase(o.optString("state", ""))
+                || o.optInt("code", -1) == 200 || cfg.length() > 0;
+        if (!ok) return "API：" + o.optString("msg", body);
         if (cfg.length() == 0) return "接口返回配置为空";
         net.lyu323.unified.chm.Config.write(c,
                 net.lyu323.unified.chm.Config.DEFAULT, cfg);
