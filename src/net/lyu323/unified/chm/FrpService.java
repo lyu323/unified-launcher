@@ -1,3 +1,4 @@
+// v6.12：仅修通知状态与失败可见，未改任何 UI
 package net.lyu323.unified.chm;
 
 import net.lyu323.unified.UnifiedActivity;
@@ -307,6 +308,10 @@ public class FrpService extends Service {
 
                 if (e.fatal) {
                     lastFatal = e.reason;
+                    // v6.12：把失败原因交给界面弹一次，别让用户对着「正在启动…」猜
+                    try { prefs(this).edit()
+                            .putString("lastStartError", e.reason).apply(); }
+                    catch (Throwable ignored) {}
                     append(this, "[守护] 判定为不可重连错误，已停止：" + e.reason);
                     append(this, "[诊断] " + diagnose(e.output));
                     want(this, false);
@@ -429,6 +434,10 @@ public class FrpService extends Service {
             mine = proc;
             running = true;
             net.lyu323.unified.LiveState.broadcast(FrpService.this, "chm", true, "unified");
+            try {
+                ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE))
+                        .notify(1, buildNotification());
+            } catch (Throwable ignored) {}
             starting = false;   // 真正拉起后才放开去重
             startedAt = System.currentTimeMillis();
             append(this, "[启动器] 进程已拉起 · 参数 " + safeCmd(cmd));
@@ -722,7 +731,8 @@ public class FrpService extends Service {
                     ? new Notification.Builder(this, "frp") : new Notification.Builder(this);
             return b.setSmallIcon(android.R.drawable.stat_sys_upload)
                     .setContentTitle("ChmlFrp · 隧道服务")
-                    .setContentText("正在启动…").setOngoing(true)
+                    .setContentText(running ? "● 运行中" : waiting ? "◌ 重连中"
+                        : starting ? "正在启动…" : "○ 未运行").setOngoing(true)
                     .setOnlyAlertOnce(true).build();
         } catch (Throwable t) {
             return new Notification.Builder(this)
@@ -743,7 +753,10 @@ public class FrpService extends Service {
 
         SharedPreferences sp = prefs(this);
         // 服务可能由开机广播单独拉起，此时 Activity 没运行，静态色板需自行初始化
-        Ui.apply(Theme.resolve(this, sp.getInt("themeId", 0)));
+        // v6.12：UI 框架类在 Service 里抛异常会让整张通知降级成固定文本，
+        // 这里局部兜住，保证通知永远能按真实状态构建出来。
+        try { Ui.apply(Theme.resolve(this, sp.getInt("themeId", 0))); }
+        catch (Throwable ignored) {}
         final boolean themeColor = sp.getBoolean("notifyThemeColor", true);
         final boolean binary = sp.getBoolean("binaryUnits", true);
         final boolean full = sp.getBoolean("notifyFull", true);

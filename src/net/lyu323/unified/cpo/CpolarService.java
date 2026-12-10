@@ -1,3 +1,4 @@
+// v6.12：仅修通知状态与失败可见，未改任何 UI
 package net.lyu323.unified.cpo;
 
 import net.lyu323.unified.UnifiedActivity;
@@ -302,6 +303,10 @@ public class CpolarService extends Service {
                 if (!alive(my)) break;
                 if (e.fatal) {
                     lastFatal = e.reason;
+                    // v6.12：把失败原因交给界面弹一次，别让用户对着「正在启动…」猜
+                    try { prefs(this).edit()
+                            .putString("lastStartError", e.reason).apply(); }
+                    catch (Throwable ignored) {}
                     append(this, "[守护] 判定为不可重连错误，已停止：" + e.reason);
                     append(this, "[诊断] " + Diagnose.reason(e.output));
                     wantTunnel = false;
@@ -407,6 +412,10 @@ public class CpolarService extends Service {
             mine[0] = pb.start();
             proc = mine[0];
             running = true;
+            try {
+                ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE))
+                        .notify(1, buildNotification());
+            } catch (Throwable ignored) {}
             net.lyu323.unified.LiveState.broadcast(CpolarService.this, "cpo", true, "unified");
             startAt = System.currentTimeMillis();
             sp().edit().putBoolean("running", true).putLong("startAt", startAt)
@@ -643,7 +652,8 @@ public class CpolarService extends Service {
                     ? new Notification.Builder(this, CH_MAIN) : new Notification.Builder(this);
             return b.setSmallIcon(android.R.drawable.stat_sys_upload)
                     .setContentTitle("Cpolar · 隧道服务")
-                    .setContentText("正在启动…").setOngoing(true)
+                    .setContentText(running ? "● 运行中" : waiting ? "◌ 重连中"
+                        : starting ? "正在启动…" : "○ 未运行").setOngoing(true)
                     .setOnlyAlertOnce(true).build();
         } catch (Throwable t) {
             return new Notification.Builder(this)
