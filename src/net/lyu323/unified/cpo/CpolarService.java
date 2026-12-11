@@ -93,6 +93,40 @@ public class CpolarService extends Service {
 
     public static boolean isRunning() { return running; }
     public static long startAt() { return startAt; }
+    /** 第十七步：给客户端与通知读的真实阶段，不再让「重连中」被当成运行中。 */
+    public static String phase() {
+        if (running) return "● 运行中";
+        if (waiting) return "◌ 重连中";
+        if (starting) return "◌ 连接中";
+        if (lastFatal.length() > 0) return "✕ 启动失败";
+        return "○ 未运行";
+    }
+    public static boolean isBusy() { return running || waiting || starting; }
+    public static boolean isFailed() { return !isBusy() && lastFatal.length() > 0; }
+    public static String lastError() { return lastFatal; }
+    /** 守护本次运行时长：重连期间也走字，不再显示「—」。 */
+    public static long guardStartedAt = 0L;
+    public static String guardUptime() {
+        long at = startAt > 0 ? startAt : guardStartedAt;
+        if (at <= 0) return "";
+        long s = (System.currentTimeMillis() - at) / 1000;
+        long hh = s / 3600, mm = (s % 3600) / 60, ss = s % 60;
+        return hh > 0 ? String.format("%d:%02d:%02d", hh, mm, ss)
+                : String.format("%02d:%02d", mm, ss);
+    }
+    public static String guardStartShort() {
+        long at = startAt > 0 ? startAt : guardStartedAt;
+        if (at <= 0) return "—";
+        return new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+                .format(new java.util.Date(at));
+    }
+    public static String guardStartText() {
+        long at = startAt > 0 ? startAt : guardStartedAt;
+        if (at <= 0) return "—";
+        return new java.text.SimpleDateFormat("yyyy/MM/dd HH:mm:ss", java.util.Locale.getDefault())
+                .format(new java.util.Date(at));
+    }
+
     /** 第十六步：本次运行的绝对开始时刻，给通知栏「什么时候开始运行」用。 */
     public static String startedAtText(long at) {
         if (at <= 0) return "—";
@@ -212,6 +246,8 @@ public class CpolarService extends Service {
         if (ACTION_STOP.equals(a)) {
             epoch++;
             userStopped = true;
+            guardStartedAt = 0;
+            lastFatal = "";
             wantTunnel = false;
             stopTunnel();
             Traffic.finish(this);
@@ -243,6 +279,7 @@ public class CpolarService extends Service {
         wantTunnel = true;
         lastFatal = "";
         restartAttempt = 0;
+        guardStartedAt = System.currentTimeMillis();
         if (running || starting) {
             append(this, "[启动器] " + (starting ? "正在启动中" : "已在运行中")
                     + "，忽略重复启动请求");
@@ -638,8 +675,9 @@ public class CpolarService extends Service {
             big.append("\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500").append('\n');
         }
         big.append(state);
-        if (running && startAt > 0)
-            big.append("  ·  已运行 ").append(fmt(System.currentTimeMillis() - startAt));
+        if (guardUptime().length() > 0)
+            big.append("  ·  已运行 ").append(guardUptime());
+        if (waiting) big.append("  ·  正在重连");
         big.append('\n');
         if (density == 0) {
             // 紧凑 5 行：OriginOS 等 ROM 对 BigTextStyle 行数有硬上限
@@ -725,11 +763,12 @@ public class CpolarService extends Service {
         } else if ("node".equals(fold)) {
             first = CpolarKernel.node();
         }
-        if (running && startAt > 0) {
-            first = first + "  ·  已运行 " + fmt(System.currentTimeMillis() - startAt);
-            b.setSubText("开始 " + startedAtShort(startAt) + "  ·  已运行 "
-                    + fmt(System.currentTimeMillis() - startAt));
-            b.setWhen(startAt).setShowWhen(true);
+        if (guardUptime().length() > 0) {
+            first = first + "  ·  已运行 " + guardUptime()
+                    + (waiting ? "  ·  重连中" : "");
+            b.setSubText("开始 " + guardStartShort() + "  ·  已运行 " + guardUptime()
+                    + (waiting ? "  ·  重连中" : ""));
+            b.setWhen(startAt > 0 ? startAt : guardStartedAt).setShowWhen(true);
         }
         b.setContentTitle(title).setContentText(first).setContentIntent(pi)
                 .setOngoing(running).setOnlyAlertOnce(true);
