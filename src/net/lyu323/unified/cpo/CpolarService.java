@@ -93,6 +93,40 @@ public class CpolarService extends Service {
 
     public static boolean isRunning() { return running; }
     public static long startAt() { return startAt; }
+    /** 第十六步：本次运行的绝对开始时刻，给通知栏「什么时候开始运行」用。 */
+    public static String startedAtText(long at) {
+        if (at <= 0) return "—";
+        return new java.text.SimpleDateFormat("yyyy/MM/dd HH:mm:ss",
+                java.util.Locale.getDefault()).format(new java.util.Date(at));
+    }
+    public static String startedAtShort(long at) {
+        if (at <= 0) return "—";
+        return new java.text.SimpleDateFormat("HH:mm:ss",
+                java.util.Locale.getDefault()).format(new java.util.Date(at));
+    }
+    public static CharSequence styledBig(String text) {
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(text);
+        int p = 0;
+        while (p < text.length()) {
+            int e = text.indexOf('\n', p);
+            if (e < 0) e = text.length();
+            int k = 0;
+            while (k < e - p) {
+                char ch = text.charAt(p + k);
+                if (ch == ' ' || ch == '\u3000' || ch == '\u00b7') break;
+                k++;
+            }
+            if (k > 0 && k <= 4 && p + k < e) {
+                sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                        p, p + k, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFB8657C),
+                        p, p + k, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            p = e + 1;
+        }
+        return sb;
+    }
+
     public static boolean isStarting() { return starting; }
     public static boolean isWaiting() { return waiting; }
     public static String lastFatal() { return lastFatal; }
@@ -452,11 +486,9 @@ public class CpolarService extends Service {
         notifierThread = new Thread(new Runnable() {
             @Override public void run() {
                 while (my == epoch && !userStopped) {
-                    try { Thread.sleep(3000); } catch (Exception e) { break; }
+                    try { Thread.sleep(1000); } catch (Exception e) { break; }
                     if (my != epoch || userStopped) break;
-                    try {
-                        if (sp().getBoolean("notifySpeed", true)) refreshNotify();
-                    } catch (Exception ignored) {}
+                    try { refreshNotify(); } catch (Exception ignored) {}
                 }
             }
         }, "cpolar-notify");
@@ -601,9 +633,13 @@ public class CpolarService extends Service {
                                     java.util.List<CpolarUrls.U> urls,
                                     int tunnels, String state) {
         StringBuilder big = new StringBuilder();
+        if (running && startAt > 0) {
+            big.append("开始  ").append(startedAtText(startAt)).append('\n');
+            big.append("\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500").append('\n');
+        }
         big.append(state);
         if (running && startAt > 0)
-            big.append(" · 已运行 ").append(fmt(System.currentTimeMillis() - startAt));
+            big.append("  ·  已运行 ").append(fmt(System.currentTimeMillis() - startAt));
         big.append('\n');
         if (density == 0) {
             // 紧凑 5 行：OriginOS 等 ROM 对 BigTextStyle 行数有硬上限
@@ -617,8 +653,9 @@ public class CpolarService extends Service {
             if (NotifyFields.has(fields, 1)) big.append("隧道  ").append(tunnels).append(" 条\n");
             if (NotifyFields.has(fields, 2)) big.append("内核  ").append(CpolarKernel.typeLabel()).append('\n');
             if (NotifyFields.has(fields, 3)) big.append("节点  ").append(CpolarKernel.node()).append('\n');
-            if (NotifyFields.has(fields, 4) && !urls.isEmpty())
-                big.append("地址  ").append("").append('\n');
+            if (NotifyFields.has(fields, 4))
+                big.append("地址  ").append(urls.isEmpty() ? "—"
+                        : net.lyu323.unified.cpo.Privacy.url(c, urls.get(0).url)).append('\n');
             if (NotifyFields.has(fields, 5)) big.append("地址数  ").append(urls.size()).append(" 个\n");
             if (NotifyFields.has(fields, 6)) big.append("守护  ").append(guardLabel(c)).append('\n');
             if (NotifyFields.has(fields, 7)) big.append("网络  ").append(netType(c)).append('\n');
@@ -646,8 +683,11 @@ public class CpolarService extends Service {
             if (NotifyFields.has(fields, 15)) big.append(NetProbe.cached(c, "cpolar")).append('\n');
             if (density == 2 && urls.size() > 1) {
                 big.append("── 全部地址 ──\n");
-                for (CpolarUrls.U u : urls)
-                    big.append(u.proto).append("  ").append("").append('\n');
+                for (CpolarUrls.U u : urls) {
+                    String uv = "";
+                    try { uv = u.url; } catch (Throwable ignored) {}
+                    big.append(u.proto).append("  ").append(uv.length() > 0 ? uv : "—").append('\n');
+                }
             }
         }
         return big.toString();
@@ -685,6 +725,12 @@ public class CpolarService extends Service {
         } else if ("node".equals(fold)) {
             first = CpolarKernel.node();
         }
+        if (running && startAt > 0) {
+            first = first + "  ·  已运行 " + fmt(System.currentTimeMillis() - startAt);
+            b.setSubText("开始 " + startedAtShort(startAt) + "  ·  已运行 "
+                    + fmt(System.currentTimeMillis() - startAt));
+            b.setWhen(startAt).setShowWhen(true);
+        }
         b.setContentTitle(title).setContentText(first).setContentIntent(pi)
                 .setOngoing(running).setOnlyAlertOnce(true);
 
@@ -696,7 +742,7 @@ public class CpolarService extends Service {
                 urls, tunnels, state);
         String bigAll = big + (running ? "" : "\n\n点此返回启动器，或点下方「▶ 启动隧道」");
         b.setStyle(new Notification.BigTextStyle()
-                .setBigContentTitle(title).bigText(bigAll.trim()));
+                .setBigContentTitle(title).bigText(styledBig(bigAll.trim())));
 
         if (sp().getBoolean("notifyThemeColor", true)) {
             b.setColor(Ui.BLUE);
