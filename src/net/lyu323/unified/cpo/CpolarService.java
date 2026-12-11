@@ -194,7 +194,7 @@ public class CpolarService extends Service {
         try { Ui.apply(Theme.resolve(this, sp().getInt("themeId", 0))); }
         catch (Throwable ignored) {}
         try { createChannels(); } catch (Throwable ignored) {}
-        try { startForeground(NOTIFY_ID, buildNotification()); }
+        try { startForeground(NOTIFY_ID, frontNotification()); }
         catch (Throwable t) {
             net.lyu323.unified.CrashLog.record(this, "cpo.onCreate.startForeground", t);
             try { startForeground(NOTIFY_ID, minimalNotification()); } catch (Throwable ignored) {}
@@ -246,16 +246,17 @@ public class CpolarService extends Service {
         if (ACTION_STOP.equals(a)) {
             epoch++;
             userStopped = true;
+            cancelTunnelNotifications();
             guardStartedAt = 0;
             lastFatal = "";
             wantTunnel = false;
             stopTunnel();
             Traffic.finish(this);
-            refreshNotify();
+            notifyTunnels();
             return START_NOT_STICKY;
         }
         if (ACTION_REFRESH.equals(a)) {
-            refreshNotify();
+            notifyTunnels();
             return START_NOT_STICKY;
         }
         if (ACTION_RESTART.equals(a)
@@ -339,7 +340,7 @@ public class CpolarService extends Service {
                 net.lyu323.unified.LiveState.broadcast(CpolarService.this, "cpo", false, "unified");
                 proc = null;
                 startAt = 0;
-                refreshNotify();
+                notifyTunnels();
             }
         }
     }
@@ -422,7 +423,7 @@ public class CpolarService extends Service {
             append(this, "[启动] " + CpolarConfig.count(yml) + " 条隧道 · 命令 "
                     + cmd.toString().replace(sp().getString("token", ""), "[TOKEN]"));
             append(this, "[启动] 内核：" + binaryInfo(this));
-            refreshNotify();
+            notifyTunnels();
             Traffic.begin(this);
         } catch (Exception ex) {
             e.fatal = true;
@@ -446,7 +447,7 @@ public class CpolarService extends Service {
                             List<CpolarUrls.U> l = CpolarUrls.deserialize(sp().getString("urls", ""));
                             l.add(u);
                             saveUrls(CpolarUrls.merge(l, new ArrayList<CpolarUrls.U>()));
-                            refreshNotify();
+                            notifyTunnels();
                         }
                     }
                 } catch (Exception ignored) {
@@ -490,7 +491,7 @@ public class CpolarService extends Service {
         if (my == epoch) {
             running = false;
             proc = null;
-            refreshNotify();
+            notifyTunnels();
         }
         if (!userStopped && !e.fatal) {
             postEvent("隧道已断开", "cpolar 客户端退出（code=" + e.code
@@ -515,7 +516,7 @@ public class CpolarService extends Service {
         startAt = 0;
         sp().edit().putBoolean("running", false).putString("exit", "user").commit();
         append(this, "[停止] 已请求停止（不会自动重连）");
-        refreshNotify();
+        notifyTunnels();
     }
 
     /** 通知栏每 3 秒刷新实时速度（可在设置页关闭）。 */
@@ -525,7 +526,7 @@ public class CpolarService extends Service {
                 while (my == epoch && !userStopped) {
                     try { Thread.sleep(1000); } catch (Exception e) { break; }
                     if (my != epoch || userStopped) break;
-                    try { refreshNotify(); } catch (Exception ignored) {}
+                    try { notifyTunnels(); } catch (Exception ignored) {}
                 }
             }
         }, "cpolar-notify");
@@ -559,7 +560,7 @@ public class CpolarService extends Service {
         if (ci > 0) try { lp = Integer.parseInt(hp.substring(ci + 1)); }
                 catch (Exception ignored) {}
         LatencyWorker.start(this, "cpolar", lh, lp,
-                new Runnable() { @Override public void run() { refreshNotify(); } });
+                new Runnable() { @Override public void run() { notifyTunnels(); } });
         pollThread = new Thread(new Runnable() {
             @Override public void run() {
                 while (polling && running) {
@@ -576,7 +577,7 @@ public class CpolarService extends Service {
                         if (!api.isEmpty()) {
                             List<CpolarUrls.U> old = CpolarUrls.deserialize(sp().getString("urls", ""));
                             saveUrls(CpolarUrls.merge(old, api));
-                            refreshNotify();
+                            notifyTunnels();
                         }
                     }
                     try { Thread.sleep(6000); } catch (Exception e) { break; }
@@ -634,6 +635,196 @@ public class CpolarService extends Service {
 
     /** v4.0.1：通知构建永不抛异常，任何失败都降级成极简通知，
      *  否则 startForeground() 里的异常会直接把进程带崩（原闪退主因）。 */
+
+    // ============================================================ 第十八步：一条隧道一条通知 + 真实探活
+    private static final int NOTIFY_TUNNEL_BASE = 3101;
+    private static volatile long lastLocalProbeAt = 0L, lastPublicProbeAt = 0L;
+
+    private java.util.List<CpolarTunnel> cpoTunnels() {
+        try { return CpolarConfig.parse(CpolarConfig.read(this)); }
+        catch (Throwable t) { return new java.util.ArrayList<CpolarTunnel>(); }
+    }
+    private String cpoDomain(CpolarTunnel t, int idx) {
+        try {
+            java.util.List<CpolarUrls.U> us =
+                    CpolarUrls.deserialize(sp().getString("urls", ""));
+            for (int i = 0; i < us.size(); i++) {
+                CpolarUrls.U u = us.get(i);
+                if (u.name != null && u.name.equals(t.name)) return shortUrl(u.url);
+            }
+            if (idx < us.size()) return shortUrl(us.get(idx).url);
+        } catch (Throwable ignored) {}
+        if (t.hostname.length() > 0) return t.hostname;
+        if (t.subdomain.length() > 0) return t.subdomain;
+        return t.remoteAddr.length() > 0 ? t.remoteAddr : "";
+    }
+    private static String shortUrl(String u) {
+        if (u == null) return "";
+        try {
+            android.net.Uri x = android.net.Uri.parse(u);
+            String h = x.getHost();
+            if (h == null) return u;
+            return (x.getPort() > 0 ? h + ":" + x.getPort() : h);
+        } catch (Throwable t) { return u; }
+    }
+
+    private Notification frontNotification() {
+        java.util.List<CpolarTunnel> ts = cpoTunnels();
+        if (!ts.isEmpty()) {
+            try { return buildTunnelNotification(ts.get(0), 0); }
+            catch (Throwable ignored) {}
+        }
+        return buildNotification();
+    }
+    private void notifyTunnels() {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            java.util.List<CpolarTunnel> ts = cpoTunnels();
+            if (ts.isEmpty()) { nm.notify(NOTIFY_ID, buildNotification()); }
+            else {
+                for (int i = 0; i < ts.size(); i++) {
+                    try {
+                        nm.notify(i == 0 ? NOTIFY_ID : NOTIFY_TUNNEL_BASE + i,
+                                buildTunnelNotification(ts.get(i), i));
+                    } catch (Throwable ignored) {}
+                }
+                for (int j = ts.size(); j < ts.size() + 8; j++) nm.cancel(NOTIFY_TUNNEL_BASE + j);
+            }
+        } catch (Throwable ignored) {}
+        probeWeb();
+    }
+    private void cancelTunnelNotifications() {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            for (int j = 0; j < 16; j++) nm.cancel(NOTIFY_TUNNEL_BASE + j);
+        } catch (Throwable ignored) {}
+    }
+
+    private Notification buildTunnelNotification(CpolarTunnel t, int idx) {
+        SharedPreferences p = sp();
+        String name = t.name.length() > 0 ? t.name : "隧道 " + (idx + 1);
+        String dom = cpoDomain(t, idx);
+        String local = "127.0.0.1:" + t.addr;
+        String pl = p.getString("probeLocal", "");
+        String pp = p.getString("probePublic", "");
+        String pm = p.getString("probeMsg", "");
+        String ph = phase();
+        String badge = "", diag = "";
+        if ("404".equals(pp)) { badge = "⚠ 公网未连通"; diag = pm; }
+        else if ("fail".equals(pp) && dom.length() > 0) { badge = "⚠ 公网无响应"; diag = pm; }
+        else if ("fail".equals(pl)) { badge = "⚠ 本地服务无响应"; diag = "内置网站端口未响应 /__launcher_ping"; }
+        if (isFailed()) { badge = "✕ 启动失败"; diag = lastError(); }
+
+        String ttl = name + "  ·  CPO";
+        String line = (badge.length() > 0 ? badge : ph)
+                + (isBusy() ? "  ·  已运行 " + guardUptime() : "");
+        if (diag.length() == 0 && dom.length() > 0) line = line + "  ·  " + dom;
+
+        StringBuilder big = new StringBuilder();
+        big.append("状态  ").append(badge.length() > 0 ? badge : ph);
+        if (isBusy()) big.append("  ·  已运行 ").append(guardUptime());
+        big.append('\n');
+        big.append("节点  地区 ").append(t.region.length() > 0 ? t.region : "—")
+           .append("  ·  ").append(t.proto.toUpperCase()).append('\n');
+        big.append("本地  ").append(local).append('\n');
+        big.append("公网  ").append(dom.length() > 0 ? dom : "—").append('\n');
+        big.append("守护  ").append(guardLabel(this)).append('\n');
+        if (guardStartedAt > 0 || startAt > 0)
+            big.append("开始  ").append(guardStartText()).append('\n');
+        if (diag.length() > 0) big.append("诊断  ").append(diag).append('\n');
+
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) b = new Notification.Builder(this, CH_MAIN);
+        else b = new Notification.Builder(this);
+        Icon ic = NotifyIcon.create(this);
+        b.setSmallIcon(ic != null ? ic : Icon.createWithResource(this, android.R.drawable.stat_sys_upload));
+        Intent back = new Intent(this, MainActivity.class).putExtra("fromNotify", true);
+        PendingIntent pi = PendingIntent.getActivity(this, 500 + idx, back,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        b.setContentTitle(ttl).setContentText(line).setContentIntent(pi)
+                .setOngoing(!isFailed()).setOnlyAlertOnce(true);
+        if (guardStartedAt > 0 || startAt > 0) {
+            b.setWhen(startAt > 0 ? startAt : guardStartedAt).setShowWhen(true);
+            b.setSubText("开始 " + guardStartShort() + "  ·  已运行 " + guardUptime());
+        }
+        b.setStyle(new Notification.BigTextStyle()
+                .setBigContentTitle(ttl)
+                .setSummaryText(dom.length() > 0 ? dom : name)
+                .bigText(styledBig(big.toString().trim())));
+        if (dom.length() > 0) {
+            try {
+                Intent v = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                        dom.contains(".") ? "http://" + dom : dom));
+                v.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                b.addAction(android.R.drawable.ic_menu_view, "打开地址",
+                        PendingIntent.getActivity(this, 600 + idx, v,
+                                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+            } catch (Throwable ignored) {}
+        }
+        b.addAction(android.R.drawable.ic_media_pause, "停止",
+                PendingIntent.getService(this, 700 + idx,
+                        new Intent(this, CpolarService.class).setAction(ACTION_STOP),
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        return b.build();
+    }
+
+    private void probeWeb() {
+        long now = System.currentTimeMillis();
+        SharedPreferences p = sp();
+        if (now - lastLocalProbeAt > 3000) {
+            lastLocalProbeAt = now;
+            String v = net.lyu323.unified.BuiltinWeb.isRunning()
+                    ? httpPing("http://127.0.0.1:" + net.lyu323.unified.BuiltinWeb.port() + "/__launcher_ping", 1500)
+                    : "STOPPED";
+            p.edit().putString("probeLocal",
+                    v.contains(net.lyu323.unified.BuiltinWeb.PING_BODY) ? "ok" : (v.equals("STOPPED") ? "stopped" : "fail"))
+                    .putLong("probeAt", now).commit();
+        }
+        if (now - lastPublicProbeAt > 8000) {
+            lastPublicProbeAt = now;
+            String dom = "";
+            try {
+                java.util.List<CpolarUrls.U> us = CpolarUrls.deserialize(p.getString("urls", ""));
+                for (int i = 0; i < us.size(); i++) {
+                    String d = shortUrl(us.get(i).url);
+                    if (d.contains(".")) { dom = d; break; }
+                }
+            } catch (Throwable ignored) {}
+            String st = "skip", msg = "";
+            if (!isBusy()) msg = "隧道未运行，跳过公网探活";
+            else if (dom.length() == 0) msg = "尚未获取到公网地址";
+            else if (!net.lyu323.unified.BuiltinWeb.isRunning()) msg = "内置网站未启动，跳过公网探活";
+            else {
+                String v = httpPing("http://" + dom + "/__launcher_ping", 3500);
+                if (v.contains(net.lyu323.unified.BuiltinWeb.PING_BODY)) { st = "ok"; msg = "公网可访问 · " + dom; }
+                else if (v.contains("页面不存在") || v.contains("Powered by ChmlFrp")) {
+                    st = "404"; msg = "节点返回「页面不存在」· 隧道未注册 / 域名与配置不一致";
+                } else { st = "fail"; msg = "公网无响应 · " + (v.length() > 70 ? v.substring(0, 70) : v); }
+            }
+            p.edit().putString("probePublic", st).putString("probeMsg", msg)
+                    .putLong("probeAt", now).commit();
+        }
+    }
+    private static String httpPing(String url, int timeout) {
+        java.net.HttpURLConnection c = null;
+        try {
+            c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            c.setConnectTimeout(timeout); c.setReadTimeout(timeout);
+            c.setRequestMethod("GET");
+            c.setRequestProperty("User-Agent", "LauncherProbe/1.0");
+            c.setInstanceFollowRedirects(true);
+            java.io.InputStream is = c.getResponseCode() >= 400 ? c.getErrorStream() : c.getInputStream();
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[1024]; int n, total = 0;
+            while ((n = is.read(buf)) > 0 && total < 4096) { bos.write(buf, 0, n); total += n; }
+            is.close();
+            return new String(bos.toByteArray(), "UTF-8");
+        } catch (Throwable t) {
+            return "ERR:" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
+        } finally { if (c != null) try { c.disconnect(); } catch (Throwable ignored) {} }
+    }
+    // ============================================================ 第十八步结束
+
     private Notification buildNotification() {
         try { return buildNotificationInner(); }
         catch (Throwable t) {
@@ -862,7 +1053,7 @@ public class CpolarService extends Service {
         try {
             NotificationManager nm = (NotificationManager)
                     getSystemService(Context.NOTIFICATION_SERVICE);
-            nm.notify(NOTIFY_ID, buildNotification());
+            nm.notify(NOTIFY_ID, frontNotification());
         } catch (Exception ignored) {}
     }
 
