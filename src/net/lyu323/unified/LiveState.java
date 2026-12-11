@@ -16,7 +16,6 @@ import java.net.Socket;
  *   ③ 部署弹窗也是一次性文本，站点起来后不更新。
  *
  * 方案：
- *   · 跨进程：独立控制台（chmlfrp-launcher / cpolar-launcher）在 Service
  *     启停时发 {@link #ACTION} 广播，本 App 动态注册 RECEIVER_EXPORTED 接收；
  *     统一壳自己的 Service 也发，保证两个来源一致。
  *   · 兜底：每 3 秒异步探测本机 9200 / 4040 管理端口，即使没收到广播，
@@ -29,14 +28,14 @@ public final class LiveState {
     private LiveState() {}
 
     public static final String ACTION = "net.lyu323.unified.STATE";
-    public static final String EXTRA_ENGINE = "engine";   // "chm" / "cpo"
+    public static final String EXTRA_ENGINE = "engine";   // "chm"
     public static final String EXTRA_RUNNING = "running";
     public static final String EXTRA_FROM = "from";
 
-    private static volatile boolean peerChm = false, peerCpo = false;
-    private static volatile long peerChmAt = 0L, peerCpoAt = 0L;
+    private static volatile boolean peerChm = false;
+    private static volatile long peerChmAt = 0L;
     private static volatile String peerFrom = "";
-    private static volatile boolean portChm = false, portCpo = false;
+    private static volatile boolean portChm = false;
     private static volatile long lastProbe = 0L;
     private static volatile boolean probing = false;
 
@@ -59,7 +58,6 @@ public final class LiveState {
     public static void onState(String engine, boolean running, String from) {
         long now = System.currentTimeMillis();
         if ("chm".equals(engine)) { peerChm = running; peerChmAt = now; }
-        else if ("cpo".equals(engine)) { peerCpo = running; peerCpoAt = now; }
         if (from != null && from.length() > 0) peerFrom = from;
     }
 
@@ -73,22 +71,15 @@ public final class LiveState {
         return (fresh(peerChmAt) && peerChm) || portChm;
     }
 
-    public static boolean cpoRunning(Context c) {
-        try {
-            if (net.lyu323.unified.cpo.CpolarService.isRunning()) return true;
-        } catch (Throwable ignored) {}
-        return (fresh(peerCpoAt) && peerCpo) || portCpo;
-    }
 
     /** 状态来源说明，给用户看清楚「为什么这里说在运行」。 */
     public static String source(Context c, boolean chm) {
         try {
             if (chm && net.lyu323.unified.chm.FrpService.isRunning()) return "本 App 引擎";
-            if (!chm && net.lyu323.unified.cpo.CpolarService.isRunning()) return "本 App 引擎";
         } catch (Throwable ignored) {}
-        boolean p = chm ? (fresh(peerChmAt) && peerChm) : (fresh(peerCpoAt) && peerCpo);
+        boolean p = fresh(peerChmAt) && peerChm;
         if (p) return "外部控制台" + (peerFrom.length() > 0 ? "（" + peerFrom + "）" : "");
-        boolean port = chm ? portChm : portCpo;
+        boolean port = portChm;
         if (port) return "本机管理端口探测";
         return "";
     }
@@ -101,7 +92,6 @@ public final class LiveState {
         new Thread(new Runnable() {
             @Override public void run() {
                 try { portChm = open(9200); } catch (Throwable ignored) {}
-                try { portCpo = open(4040); } catch (Throwable ignored) {}
                 probing = false;
             }
         }, "live-state-probe").start();
@@ -118,8 +108,8 @@ public final class LiveState {
     }
 
     public static String peerInfo() {
-        return "广播缓存 chm=" + peerChm + " cpo=" + peerCpo
-                + " · 端口 9200=" + portChm + " 4040=" + portCpo
+        return "广播缓存 chm=" + peerChm
+                + " · 端口 9200=" + portChm
                 + (peerFrom.length() > 0 ? " · 来源 " + peerFrom : "");
     }
 }

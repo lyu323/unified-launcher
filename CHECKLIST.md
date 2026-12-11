@@ -18,41 +18,28 @@
 
 | 项 | 期望 |
 | --- | --- |
-| `CpolarService.buildNotificationInner()` | 不含 `CpolarApi.panelSummary()` / 任何网络调用，只读 `sp("panelCache")` |
-| `CpolarService.onCreate()` | `startForeground` 在 try/catch 内，失败降级 `minimalNotification()` |
 | `FrpService.buildNotification()` | try/catch 包裹，失败降级 |
 | `FrpService.ACTION_REFRESH` | 用极简通知满足 5 秒前台要求，不构建完整通知 |
-| `CpolarApi.fetchLocal()` | 主线程只读 `panelRawCache`；子线程请求后写缓存；非 200 也写空 |
-| `CpolarApi.test()` | 主线程只读 `sTestCache` 静态缓存；子线程真测后写缓存 |
 | 所有 `startForegroundService` 入口 | 广播 / 开机 / 磁贴 / 通知动作 / 刷新 全部 try/catch + CrashLog |
 | `CrashLog.install()` | 壳与两个 Service 的 `onCreate` 都安装；写日志后交回系统默认 handler |
 
 ## 已知仍在主线程但**不联网**的调用（安全）
 
-- `Config.readCurrent` / `CpolarConfig.read`：读本机文件
 - `Kernel.cached()` / `Traffic.*` / `Theme.*` / `NotifyFields.read`：内存或 SharedPreferences
 - `EnginePrecheck.run()`：读 `nativeLibraryDir` 下 ELF 头、读 sp、查权限，全部本机
 
 ## 子线程网络（保留，不改动）
 
 - `chm Diagnose.check` / `FrpService.probe`：由 `bg(new Job(){...})` 包着
-- `cpo CpolarApi.allTests`：由 `new Thread` 包着
-- `cpo CpolarService` 轮询：读 4040 后写 `panelCache` + `panelRawCache`
 - `UpdateChecker.fetch` / `ApkDownloader.start`：各自线程
 - `QqHelper.resolveNetwork()`：仅由用户主动触发的 QQ 直达流程调用
 
 ## 隔离
 
-- 日志：`runtime_chm.log` / `runtime_cpo.log` / `crash.log`，互不覆盖；旧 `runtime.log` 归档
-- 通知 ID：ChmlFrp 1/2/3，Cpolar 11/12
-- Provider authority：`net.lyu323.unified.chm.apkprovider` / `.cpo.apkprovider`
-- action 前缀：`net.lyu323.unified.chm.*` / `.cpo.*`
-- SharedPreferences：`chmlfrp` / `cpolar` / `unified`
 
 ## 如实边界
 
 1. 未做真机联网起隧道验证。
-2. `libcpolar.so` 是 ELF32 ARM，纯 64 位 ROM / x86 设备可能无法执行。
 3. 权限 7 项、无新增；crash.log 只存本机、已脱敏、可清空。
 4. v4.0.0 → v4.0.1 同包名可覆盖升级；与两个旧 App 包名不同，不冲突。
 
@@ -62,8 +49,6 @@
 | 项 | 期望 |
 | --- | --- |
 | `Traffic.latest()` / `peaks()` | 两个包都有，返回长度恒为 2 的数组，空序列不抛异常 |
-| `CpolarService` 里 `history()[...][...]` | **0 处**（已全部替换为 `latest()` / `peaks()`） |
-| `CpolarService.composeBig()` | public static，通知与 `SelfTest` 共用同一份逻辑 |
 | `netType` | `static(Context)`，纯函数可调用 |
 | `CrashLog.record` | 60 秒同签名去重，`repeats()` 可读，红条显示合并次数 |
 | `SelfTest` | 穷举 ≥ 720 组合，含 v4.0.1 的「速度+峰值+空序列」崩溃组合 |
@@ -94,10 +79,7 @@
 | 通知零网络 | `composeBig()` / chm `buildNotification()` 只调 `NetProbe.cached()`，无 `Socket` / `HttpURLConnection` |
 | 后台测速 | `LatencyWorker` daemon 线程、20s 间隔、stop() 可停，两个服务启动/停止都接上 |
 | 弹窗 UI | `Sheet.addButton` 11sp/两行/48dp；`versionHistory` 打开子项先 `dismiss()`；列表只列最近 6 条 |
-| 头部 UI | 两个 `header()` 顶部 padding = status_bar_height + 14dp；cpo 标题 19sp + singleLine + ellipsize |
 | 令牌 | `TokenCare.explain()` 完整；toast 只在状态变化时提示一次 |
-| Cpolar 登录 | `BrowserLogin` 提供官网/验证页入口 + 剪贴板识别；onResume 自动导入；不伪造 OAuth 端点 |
-| 内核 | `KernelInspector` 读 ELF class+machine；cpo 配置页与统一壳都能看结论与官方下载页 |
 | SelfTest | 全开掩码改为 16 位，新增「峰值+延迟」与单「延迟」组合 |
 | 归档 | archive Release 追加 v4.0.3 APK / source / notes，`releases/latest` 仍返回 v4.0.3 |
 
@@ -108,7 +90,6 @@
 | --- | --- |
 | 版本号 | `BuildInfo.VERSION=4.0.4` / manifest versionCode 5 / versionName 4.0.4 |
 | APK 体积 | 约 31 MB（v4.0.3 为 94.76 MB），lib 由 stored 改 deflate |
-| lib 清单 | 5 个 so：frpc×3 + cpolar×2（x86_64/libcpolar.so 已排除） |
 | extractNativeLibs | `true`（压缩 so 由系统解压，运行时路径不变） |
 | 线程安全 | `chm.log()` 非主线程 post 到主线程；三个 `toast()` 同样保护；CrashLog 版本读 BuildInfo |
 | 3D 统一 | `SplashStage` 三模式；`UnionSplash` / 两个 `SplashView` 均为薄包装；两份 Fx3d 已删 |
@@ -116,7 +97,6 @@
 | 图标 | 1536px 超采样、极光渐变光弧、60 格刻度、26 层玻璃菱形；仍 22 个资源 |
 | 弹窗 | 两套 GlassDialog：卡片 alpha E2/F4/FC、内容区 F6 不透明底、dim 0.76/0.66 |
 | 创意功能 | `NetProbe.KEY_HISTORY` 12 点 sparkline、`HealthScore`、`ConfigSnapshot` 三个入口 |
-| 自动快照 | `Config.write` / `CpolarConfig.write` 写入前各存一份 |
 | 文档 | CHANGELOG / HISTORY / README / FAQ / TASKS / ICON_COMPATIBILITY / RELEASE_NOTES 全更新 |
 | GitHub | main 推送 + `v4.0.4` tag + 正式 Release + 归档 Release 追加（每轮必做） |
 
@@ -131,9 +111,7 @@
 | 薄包装 | `UnionSplash` / 两个 `SplashView` 均无黑底、均有超时兜底 |
 | 统一壳首次 | `disclaimerAgreed=false` → 只 `showDisclaimer()`，**不加载 3D**；同意回调 `maybePlaySplash()` |
 | 统一壳已同意 | 直接 `maybePlaySplash()`；用 `contentFrame` 字段，延迟 140ms 挂层 |
-| chm/cpo 首次 | `pendingFirstSplash=true` + `showDisclaimer(true)`，**不 attachSplash**；同意回调 `playSplashOnce()` |
 | 幂等 | `splashPlayed` + `pendingFirstSplash` 双标志，设置页重看声明不补播 |
-| 看门狗 | chm/cpo `ov.postDelayed(removeView, 2600)`；`Transition.enter` 700ms 复位 |
 | 流程漏洞 | `hosts()` 的「知道了」延迟 140ms 重新弹声明 |
 | 文案 | 声明标题 / 仓库列表无写死 `v4.0.1` |
 | GitHub | `releases/latest = v4.0.5`；归档 Release 追加 3 资产 |
@@ -148,7 +126,6 @@
 | 兼容包 | `-allabi.apk` 存在，5 个 so，与 v4.0.5 体积相近 |
 | 构建开关 | `UNIFIED_LIBS_ABI=all` / `OUT_SUFFIX=-allabi` / `UNIFIED_LIBS_STORE=1` |
 | 启动顺序 | `onCreate` → `maybePlaySplash(after)`；同意回调**不再**二次播 3D |
-| 声明回调 | `UnionSplash.onGone` → `showDisclaimer()`；chm/cpo `showPendingDisclaimer()` 幂等 |
 | 关特效兜底 | `attachSplash` 早退 / catch 分支都调 `showPendingDisclaimer()` |
 | 存储页 | `storageInfo()` 读 `sourceDir` / `nativeLibraryDir` / `filesDir` / `cacheDir`；含机制解释 |
 | 动画设置 | `MODE_MIN`、8 参数构造、`splashStyle()` / `splashMs()`、跳过 NN% 按钮 |
@@ -179,11 +156,9 @@
 
 | 项 | 期望 |
 | --- | --- |
-| 版本 | 统一 `BuildInfo.VERSION=4.0.8` / code 9 / Manifest / build.sh 一致；chm 3.3.2/19；cpo 1.4.2/7 |
 | MiniWebServer | 默认 127.0.0.1；`/api/run` 默认关 + token + 8s 超时 + 32KB 上限 + 局域网强制拒绝；canonical 防穿越；`/api/health`、`/api/info` |
 | SnippetRunner | `/system/bin/sh -c`，10s 超时，4 个只读模板，输出回主线程 |
 | DeployStore | SP 配置 + 示例站点（index.html/style.css/api.sh）+ `tunnelSnippets(port)` |
-| ReleaseLinks | 5 个 `Item`（统一 2 / chm 2 / cpo 1）+ 4 条仓库/归档入口 + `report()` |
 | 统一壳 6 页 | 依次能在「创意功能」分组进到；`deployHub` 启停/预览/设置/编辑/复制/日志/重置 |
 | UI | 统一壳 `gradientCard` / `section` 色条 / Sheet 副标题徽章 / 主按钮 bold / 引擎卡高光；独立仓库 `Ui.heroCard/chip/sectionBar` |
 | 独立仓库 | 各自 `RelatedLinks.java` + `relatedVersions()` + 设置页按钮 + hero 卡 |
@@ -196,7 +171,6 @@
 
 | 项 | 期望 |
 | --- | --- |
-| 版本 | 统一 4.0.9 / 10；chm 3.3.3 / 20；cpo 1.4.3 / 8；各自四处一致 |
 | 下载 | `Callback.stats()/state()` 存在；5 个弹窗显示网速与阶段；`ApkInstaller` 3 份 |
 | 权限 | 三个 Manifest 均有 `REQUEST_INSTALL_PACKAGES`（权限 8 项） |
 | 安装 | `ACTION_INSTALL_PACKAGE` 优先 + `canRequestPackageInstalls()` + 授权跳转 + 兜底复制路径 |
@@ -262,7 +236,6 @@
 
 | 项 | 期望 |
 | --- | --- |
-| 5 份类 | `unified/GlassDock.java`、`unified/chm/`、`unified/cpo/`、`chmlfrp/`、`cpolar/` |
 | 五件事 | `GLASS_BG` 半透明 / `LensView` 水滴 Path / RGB 三次描边 / `OvershootInterpolator` / `quickPlus` |
 | 参数面板 | `Prefs` 含 capsule/lens/optics/spring/plus + lensScale/zoom/rainbow/stiffness；`isLowEnd` |
 | 统一壳 | `NavBar.build` 调 `GlassDock.wrap`；`UiFrame.build` 带 onPlus、clipChildren、92dp |
@@ -279,8 +252,6 @@
 | 无 MATCH_PARENT 透镜子项 | 不含 `dock.addView(lens` |
 | 外层留白 | `outer.addView(built, slp)` 且 `slp.setMargins(dp(c, 14)` |
 | AppBar | `status_bar_height` 出现在 `UiFrame.java` |
-| 副标题 | 独立 chm/cpo 不含写死的 `v3.3.0` / `v1.3.0` 于副标题 |
-| 版本 | 统一 4.3.1/15；chm 3.6.1/25；cpo 1.7.1/13 |
 
 
 ## v4.3.2 核对
@@ -349,5 +320,4 @@
 | 切页不重建 | `Frame.select(` 只 `setVisibility`；`pages = cf.scrolls` |
 | 玻璃统一 | `Ui.section` 含 `▍ ` + `0xFF5EE6C4`；`Ui.card` 含 `0xE62A3C52` |
 | 去双层 | `bottomBar` 不再 `setBackground(Ui.roundStroke` / `setBackground(line)` |
-| 删冗余 | cpo 无 `v1.3.0 新增`；chm 无 `v3.3.0` 硬编码 |
 | 版本 | 4.3.6/20；3.6.6/30；1.7.6/18 |

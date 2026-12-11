@@ -206,7 +206,6 @@ public final class Traffic {
      *
      * 契约提醒：{@link #history()} 返回的是 {上行序列, 下行序列}（外层恒为 2，
      * 内层长度 = 采样点数），**不是**「按时间排列的 [up,down] 数组」。
-     * v4.0.1 的 CpolarService 把两者搞混，写成了
      * hist[hist.length - 1][0]，在空序列时抛 ArrayIndexOutOfBoundsException。
      * 需要单点速度一律用本方法，不要自己下标 history()。
      */

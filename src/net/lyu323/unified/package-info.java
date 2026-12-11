@@ -6,18 +6,14 @@
  * <pre>
  *   UnifiedActivity        ← 你打开 App 第一眼看到的「大厅」
  *     ├── engineCard(true)  → ChmlFrp 引擎卡片
- *     ├── engineCard(false) → Cpolar  引擎卡片
  *     └── 一堆 Sheet 弹窗   → 日志中心 / 健康分 / 版本自检 / ...
  *
  *   chm/MainActivity  ← 点卡片进去的「ChmlFrp 控制台」（四页 UI）
- *   cpo/MainActivity  ← 点卡片进去的「Cpolar  控制台」（四页 UI）
  *
  *   chm/FrpService    ← 真正跑 libfrpc.so 的后台服务
- *   cpo/CpolarService ← 真正跑 libcpolar.so 的后台服务
  *
  *   BuildInfo         ← 全 App 唯一版本号来源
  *   chm/EngineInfo    ← ChmlFrp 模块自己的版本 / 能力清单
- *   cpo/EngineInfo    ← Cpolar  模块自己的版本 / 能力清单
  *   VersionScan       ← 运行时「自动识别」装了什么包、有哪些 ABI
  * </pre>
  *

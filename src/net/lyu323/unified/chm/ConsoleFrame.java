@@ -7,7 +7,6 @@ package net.lyu323.unified.chm;
  * 设计 —— 顶部标题栏 + 4 个页面（切页只切显示/隐藏，不重建 View）+ 底部
  * 悬浮玻璃 Dock。以前每个控制台各自在 Activity 里手搓 LinearLayout /
  * ScrollView / header / bottomBar，四份代码长得不一样、状态栏处理也各写各的；
- * 现在全部收拢到这里，四个控制台（内嵌 chm/cpo + 独立 chm/cpo）共用同一份。
  *
  * 视觉与统一壳完全对齐（Aurora 2 色板）：
  *   · 深色背景、深蓝玻璃卡、薄荷强调色、渐变竖条分组标题

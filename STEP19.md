@@ -38,7 +38,6 @@
 但从来没被调用过**。短期 access_token 一过期，接口返回未授权，隧道/用户数据拉不到，
 界面就空了，看起来像「掉登录」；覆盖安装后重启又立刻撞上过期令牌。
 
-- **凭据保险箱 `CredVault`**：token / refresh_token / Cpolar authtoken 同时写三处——
   常规 CE SharedPreferences、**DE 设备保护存储**（锁屏 Direct Boot 可读）、私有文件；
   启动时任意一处有值就恢复，版本升级 / 锁屏后不再丢；用户主动退出才清保险箱。
 - **自动续期**：记录 `expires_in`，临近过期（提前 5 分钟）或接口报 401/未授权时，

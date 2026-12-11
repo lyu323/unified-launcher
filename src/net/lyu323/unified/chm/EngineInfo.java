@@ -9,7 +9,6 @@ package net.lyu323.unified.chm;
  * 统一壳想显示时直接读 {@link #VERSION}，永远不会对不上。
  *
  * 为什么要放在 chm 包里？因为合体 APK 里两套控制台是各自独立的包
- * （net.lyu323.unified.chm / .cpo），把身份证放在各自的包里，
  * 以后单独拆出去做成独立 App 时也能原样带走。
  *
  * 这个类里只有常量和静态方法，没有任何 Android 对象，

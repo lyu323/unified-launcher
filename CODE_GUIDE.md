@@ -32,7 +32,6 @@
 | `src/net/lyu323/unified/UnifiedActivity.java` | 打开 App 的「大厅」 | 加大厅按钮、弹窗、卡片、启动流程 |
 | `src/net/lyu323/unified/BuildInfo.java` | **全 App 唯一版本号** | 每次发新版 |
 | `src/net/lyu323/unified/chm/` | ChmlFrp 控制台 + 后台服务 | 改 ChmlFrp 功能 |
-| `src/net/lyu323/unified/cpo/` | Cpolar 控制台 + 后台服务 | 改 Cpolar 功能 |
 | `src/net/lyu323/unified/*Info.java` | 版本号 / 能力清单字典 | 改引擎介绍、版本 |
 | `src/net/lyu323/unified/MiniWebServer.java` | v4.0.8 内置本地 HTTP 网站服务器 | 改建站 / 后端 API |
 | `src/net/lyu323/unified/DeployStore.java` | 部署配置 + 示例站点 + 隧道配置片段 | 改端口 / 目录 / 模板 |
@@ -54,7 +53,6 @@
 | `src/net/lyu323/unified/GlassDock.java` | **v4.3.0 液态玻璃 Dock**（5 份同款） | 改底栏效果 / 参数 |
 | `AndroidManifest.xml` | 包名、权限、版本、入口 Activity | 加权限 / 改版本 |
 
-另外三个 `package-info.java`（根包 / chm / cpo）是**包级说明书**，
 用 IDE 打开对应包时会自动显示，比翻 README 快。
 
 ---
@@ -81,7 +79,6 @@ UnifiedActivity.onCreate()                    ← 【入口，从这行开始读
 所以现在 `UnionSplash` 带**两个保险**：结束回调移除自己 + 超时看门狗强制移除。
 **任何时候都不要删掉那两个兜底。**
 
-两个控制台（chm/cpo 的 `MainActivity`）用的是同一套顺序，
 对应方法叫 `attachSplash()` / `showPendingDisclaimer()`。
 
 ---
@@ -93,10 +90,8 @@ UnifiedActivity.onCreate()                    ← 【入口，从这行开始读
 | 发新版本 | `BuildInfo.VERSION` + `VERSION_CODE` + `AndroidManifest.xml` + `build.sh` 四处保持 4.0.7 / 8 |
 | 改大厅某个按钮文字 | `UnifiedActivity.buildUi()` 里搜按钮字符串 |
 | 加一个新弹窗页 | 在 `buildUi()` 加 `q.addView(btn(...))`，再照第 0 节写一个 `xxx()` 方法 |
-| 改引擎版本号显示 | `chm/EngineInfo.VERSION` 或 `cpo/EngineInfo.VERSION`（**不要**在界面里写死） |
 | 给引擎加一条能力说明 | 对应 `EngineInfo.FEATURES` 加一行，对比页自动出现 |
 | 改 3D 动画 | `SplashStage.java`（画）、`UnionSplash.java`（容器）、`splashSettings()`（开关） |
-| 改主题色 | `UnifiedActivity.ACCENTS` 数组 / `chm/Ui.java` / `cpo/Ui.java` 的色板 |
 | 改构建出的包 | `build.sh` 的 `UNIFIED_LIBS_ABI` / `OUT_SUFFIX` 两个环境变量 |
 | 改本地网站端口 / 目录 | `DeployStore`（默认 8080 + App 私有 `www` 目录） |
 | 加一个代码速跑模板 | `SnippetRunner.templates()` / `templateNames()` 各加一行 |
@@ -136,13 +131,11 @@ App 内「📦 存储占用 / 内核」页会把四段数值实时读出来给�
 | 类 | 一句话 | 新手友好度 |
 | --- | --- | --- |
 | `BuildInfo` | 版本号单一来源，30 行 | ⭐ 先读这个 |
-| `chm/EngineInfo` / `cpo/EngineInfo` | 两个引擎的身份证 | ⭐ 先读这个 |
 | `VersionScan` | 运行时自动识别版本 / 包型 / ABI / ELF | ⭐⭐ 有逐行注释 |
 | `UnifiedActivity` | 大厅；内部类 `Sheet` 是万能弹窗容器 | ⭐⭐⭐ 大但套路统一 |
 | `SplashStage` | 纯 Canvas 画 3D，看 `onDraw()` 就行 | ⭐⭐⭐ 数学多，可跳过 |
 | `UnionSplash` | 3D 的容器，负责「播完把自己摘掉」 | ⭐⭐ |
 | `Transition` | 页面切换的淡入动画 | ⭐ |
-| `chm/FrpService` / `cpo/CpolarService` | 真正跑内核的前台服务 | ⭐⭐⭐ 涉及进程，最后读 |
 | `KernelInspector` / `KernelCompat` | 读 ELF 头判断架构、生成兼容报告 | ⭐⭐ |
 | `VersionHistory` | 版本时间线，纯字符串数组 | ⭐ |
 | `MiniWebServer` | 纯 Java ServerSocket 写的 HTTP 服务，看 `Handler.run()` | ⭐⭐ |
@@ -213,7 +206,6 @@ $BT/aapt dump badging ../UnifiedLauncher-v4.0.7.apk | head -6
 ## 9. v4.0.8 创意功能速读（本地建站 / 一键部署）
 
 **一句话**：`MiniWebServer` 是一个只用 `java.net.ServerSocket` 写出来的 HTTP 服务，
-把手机上一个文件夹变成网站；公网访问靠已有的 frpc / cpolar 隧道，本 App 不提供服务器。
 
 ```
 「🚀 一键部署」
@@ -224,7 +216,6 @@ $BT/aapt dump badging ../UnifiedLauncher-v4.0.7.apk | head -6
    │           ├─ /api/run?token=…&cmd=…    sh 脚本 → JSON（默认关 + token + 超时）
    │           └─ 静态文件（canonical 防穿越 + MIME + 目录索引）
    ├─ 本机 / 局域网预览
-   └─ DeployStore.tunnelSnippets(port)  → 复制 frpc.ini / cpolar.yml 片段 → 进控制台发公网
 ```
 
 **改端口 / 目录**去 `DeployStore`；**改网站内容**在 App 里点「✏️ 编辑站点文件」，
@@ -360,7 +351,6 @@ Sheet.MaxScroll 父容器 WRAP → 收到 heightSpec=UNSPECIFIED
 
 **③ 公网地址只能从 `PublicUrl` 取**
 
-Cpolar 走本机 4040 API，ChmlFrp 走当前配置 + 面板缓存。
 不要在 UI 里自己拼域名，也不要把 `127.0.0.1` / 内网段当公网地址。
 ChmlFrp 配置里的域名**只是候选**，必须在文案里注明「以控制台
 login / proxy 成功为准」。刷新入口统一 `refreshPublicUrls()`。
@@ -389,9 +379,7 @@ App 内置只有 MiniWeb 和 `/system/bin/sh`，**不内置任何语言运行时
 ```
 unified_repo/src/net/lyu323/unified/GlassDock.java       统一壳
 unified_repo/src/net/lyu323/unified/chm/GlassDock.java   内嵌 ChmlFrp
-unified_repo/src/net/lyu323/unified/cpo/GlassDock.java   内嵌 Cpolar
 github_repo/src/net/lyu323/chmlfrp/GlassDock.java       独立 ChmlFrp
-cpolar_gh/src/net/lyu323/cpolar/GlassDock.java          独立 Cpolar
 ```
 
 五份**只差 package 行**，逻辑完全一致。改效果时**五份都要改**
@@ -544,8 +532,6 @@ DOWN/MOVE/UP 全部交给 tab 子 View。一旦在这里加拦截或计时器，
 
 ## 19. v4.3.6 · ConsoleFrame（改控制台 UI 前必读）
 
-**四个控制台共用一份骨架。** 内嵌 chm/cpo 在 `unified_repo`，独立 chm/cpo 在
-`github_repo` / `cpolar_gh`，四份 `ConsoleFrame.java` 只有 package 不同，
 改逻辑记得同步 4 份。
 
 `ConsoleFrame.build(c)` 返回 `Frame`，暴露 6 个槽位：

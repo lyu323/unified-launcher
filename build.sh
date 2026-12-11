@@ -36,19 +36,16 @@ echo "== aapt2 link =="
 $BT/aapt2 link -o base.apk -I "$AJ" \
     --manifest AndroidManifest.xml \
     --min-sdk-version 23 --target-sdk-version 35 \
-    --version-code 43 --version-name 4.3.29 \
+    --version-code 44 --version-name 4.4.0 \
     --java gen res.zip
 
 WORK_ABS="$PWD/work.apk"
 cp base.apk "$WORK_ABS"
 zip -q -j "$WORK_ABS" dexout/classes.dex
 
-echo "== 加入内核（v4.3.29：deflate -9 · 主包仅 arm64-v8a / 兼容包全 ABI）=="
-# 两套内核都是第三方闭源二进制，不随本仓库分发：
-# 请自备 libfrpc.so（3 个 ABI）与 libcpolar.so，放到 $UNIFIED_LIBS_DIR/lib/<abi>/ 下。
-# 注意：系统只解压 primary ABI 那一个目录，所以 libcpolar.so 必须在
-# arm64-v8a / armeabi-v7a 各留一份；x86_64 那份是 32 位 ARM，永远跑不起来，
-# v4.3.29 起打包时排除，由「内核体检」提示用户导入对应架构客户端。
+echo "== 加入内核（v4.4.0：纯 CHM 单引擎 · deflate -9）=="
+# frpc 内核是第三方闭源二进制，不随本仓库分发：
+# 请自备 libfrpc.so（3 个 ABI），放到 $UNIFIED_LIBS_DIR/lib/<abi>/ 下。
 UNIFIED_LIBS_ABI="${UNIFIED_LIBS_ABI:-all}"
 STAGE="${UNIFIED_LIBS_DIR:-../unified-libs}"
 if [ ! -d "$STAGE/lib" ]; then
@@ -57,7 +54,7 @@ fi
 if [ "${UNIFIED_LIBS_STORE:-0}" = "1" ]; then
     (cd "$STAGE" && zip -q -0 -r "$WORK_ABS" lib)
 elif [ "$UNIFIED_LIBS_ABI" = "all" ]; then
-    (cd "$STAGE" && zip -q -9 -r "$WORK_ABS" lib -x "lib/x86_64/libcpolar.so")
+    (cd "$STAGE" && zip -q -9 -r "$WORK_ABS" lib)
 else
     (cd "$STAGE" && zip -q -9 -r "$WORK_ABS" "lib/$UNIFIED_LIBS_ABI")
 fi

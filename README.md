@@ -18,13 +18,10 @@
 不是系统级 backdrop 折射**；不需要 Root / LSPosed / 系统 API。
 5 个 APK 各带一份同款 `GlassDock.java`。
 
-**一个 APK，同时装下 ChmlFrp v3.6.6（arm64 + 全架构两个版本）与 Cpolar v1.7.6。**
 
 第三方本地启动器：两套引擎、两套控制台 UI、两套配置与令牌**全部原样保留**，
 由统一壳切换，可同时运行。本仓库不提供任何服务器、节点或穿透服务；
-账号、令牌、节点、套餐规则均由 ChmlFrp / Cpolar 官方决定。
 
-> 非官方项目，与 ChmlFrp、Cpolar 官方无隶属关系。采用 [MIT](LICENSE) 许可。
 > 仓库只收录本 App 自己写的 Java 代码与资源；**第三方内核二进制与签名密钥不随源码分发**。
 
 **当前版本 v4.3.6** · 包名 `net.lyu323.unified` · public / MIT
@@ -43,14 +40,11 @@
 
 ## v4.0.1 · 历史（修复启动闪退）
 
-**这一版修掉了「一点启动隧道就闪退」**：根因是 Cpolar 通知构建在主线程同步请求
 `127.0.0.1:4040` 触发 `NetworkOnMainThreadException`。现在面板摘要走轮询缓存，
 两个 Service 的通知与前台启动全部有兜底，并新增：
 
-- **CrashLog**：异常写 `crash.log`（脱敏），下次启动显示红色提示条；另修掉 Cpolar 控制台
   一键自检 / 面板状态 / 预检里的主线程网络请求（同类闪退点）
 - **EnginePrecheck**：启动前读真实 ELF 头、检查内核 / 令牌 / 权限，给原因而不是黑屏
-- **日志隔离**：`runtime_chm.log` / `runtime_cpo.log` / `crash.log` 互不覆盖，旧日志自动归档
 - **日志中心 / 安全模式 / 全新玻璃 UI / 3D 启动页可点击跳过**
 
 详见 [CHANGELOG.md](CHANGELOG.md)。v4.0.0 用户装上新包后，App 内检查更新会提示本版。
@@ -83,12 +77,10 @@ App 内「📦 存储占用 / 内核」页会实时显示四段数值与完整�
 | 反馈 | 这轮 |
 | --- | --- |
 | UI 重新设计、要导航栏 | 新增 `UiFrame` + `NavBar`：顶部 AppBar、底部 4 Tab（首页 / 站点 / 工具 / 关于），切页只切 visibility |
-| 当前状态加公网网址 | `PublicUrl` 三路聚合（Cpolar 4040 API / ChmlFrp 配置 / 面板缓存），首页大卡 + 状态行，可复制 / 打开 / 分享 |
 | 太拥挤、东西太多 | 首页 5 个行动卡减到 3 个，27 项高级功能拆成 3 个独立折叠分组，状态卡 5 行并成 4 行 |
 | 加创意功能 | 后端语言识别、逐语言运行方案、外部服务接入、本机端口速扫、分享公网地址、站点实时统计 |
 | 为什么是 HTML？别的语言怎么办？ | **如实答**：隧道转发端口不转发文件，任意语言后端监听本机端口即可；App 内置只有 MiniWeb 和 sh，不内置任何语言运行时 |
 
-⚠️ 本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定。
 HTML 只是零依赖示例，不是能力边界。
 
 ## v4.3.6 · 真机六连修 + UI 推倒重来
@@ -102,7 +94,6 @@ HTML 只是零依赖示例，不是能力边界。
 | 站点全部优化 | 端口占用预检、状态/日志实时刷新、文件浏览器、模板与预览 |
 | 关弹窗要重新下载 / 速度慢 | 下载任务单例（关窗继续、重开接着看）+ 4 连接分段并发 |
 
-⚠️ 本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定。
 
 ## v4.0.10 · UI 可配置 + 五项随身功能
 
@@ -121,7 +112,6 @@ HTML 只是零依赖示例，不是能力边界。
 
 新手引导扩到 5 步；主界面加「🎁 v4.0.10 新增」直达卡。
 
-⚠️ 本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定。
 
 ## v4.0.9 · 真机反馈三连修
 
@@ -145,12 +135,10 @@ HTML 只是零依赖示例，不是能力边界。
 `🚀 一键启动` 把「预检 → 起站点 → 探测端口 → 复制隧道配置 → 用 http 访问」串成一条线；
 生成的隧道片段里也写明了协议坑。
 
-⚠️ 本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定。
 
 ## 怎么进两个控制台
 
 打开 App 是**统一壳**：显示两个引擎的运行状态、版本、内置内核 ABI，
-点「进入 ChmlFrp 控制台」或「进入 Cpolar 控制台」即可分别进入原来的四页 UI。
 两个引擎的服务、通知渠道、通知 ID、SharedPreferences、配置与令牌互相隔离，
 **可以同时运行**，按返回键随时回壳。
 
@@ -166,13 +154,9 @@ QQ 加好友直达等全部照常可用。
 | `arm64-v8a` | `libfrpc.so` | ChmlFrp 官方魔改 0.51.2（只认 INI） |
 | `armeabi-v7a` | `libfrpc.so` | fatedier frp 0.61.1（支持 TOML） |
 | `x86_64` | `libfrpc.so` | fatedier frp 0.61.1（支持 TOML） |
-| 每个 ABI 目录 | `libcpolar.so` | Cpolar 官方 2022 年 32 位 ARM 客户端 |
 
-`libcpolar.so` 在**每个 ABI 目录各放一份**：Android 只解压设备对应的那一个 ABI 目录，
-若只放在 `armeabi-v7a`，64 位设备就找不到 cpolar 内核。`Kernel` 类仍按真实 ABI
 自动判定配置格式并拦截 TOML / INI 不兼容的情况。
 
-> Cpolar 客户端是 32 位 ARM ELF。在纯 64 位 ROM 或 x86 设备上可能跑不起来，
 > 两套控制台的「导入自定义内核」都可替换成匹配的内核。
 
 
@@ -183,17 +167,13 @@ QQ 加好友直达等全部照常可用。
 | `lib/arm64-v8a/libfrpc.so` | ELF64 | ChmlFrp 魔改 0.51.2，只认 INI |
 | `lib/armeabi-v7a/libfrpc.so` | ELF32 | fatedier frp 0.61.1，支持 TOML |
 | `lib/x86_64/libfrpc.so` | ELF64 | fatedier frp 0.61.1，支持 TOML |
-| **每个 ABI 目录的 `libcpolar.so`** | **ELF32 (ARM)** | Cpolar 官方 2022 年 32 位 ARM 客户端 |
 
-`libcpolar.so` 是 **32 位 ARM ELF**。Android 安装多 ABI 的 APK 时只解压设备对应的那一个
 ABI 目录，所以在每个目录都放一份，保证 64 位设备也能读到实体文件；但它是 32 位程序，
 **在纯 64 位 ROM 或 x86 / x86_64 设备上可能无法执行**（x86 设备还需 ARM 翻译层）。
 两套控制台都有「导入自定义内核」，遇到这种情况请换成与设备匹配的版本。
-这不是合体引入的缺陷，原来 Cpolar 单 APK 也只有这一个 32 位 ARM 内核。
 
 ## 检查更新 · 本地下载
 
-三个入口（壳 / ChmlFrp 控制台 / Cpolar 控制台）统一查
 `https://api.github.com/repos/lyu323/unified-launcher/releases/latest`：
 
 - 启动后自动检查一次，**有新版本才弹窗**，没有完全静默；非强制，同一版本只提醒一次，6 小时节流
@@ -208,14 +188,11 @@ ABI 目录，所以在每个目录都放一份，保证 64 位设备也能读到
 | --- | --- | --- |
 | 统一隧道（本仓库） | https://github.com/lyu323/unified-launcher | v4.0.8 |
 | ChmlFrp 启动器 | https://github.com/lyu323/chmlfrp-launcher | v3.6.6 |
-| Cpolar 启动器 | https://github.com/lyu323/cpolar-launcher | v1.7.6 |
 
 ## 必须如实说的边界
 
 1. **新包名 `net.lyu323.unified`，不能覆盖安装旧版**：旧 App 的令牌 / authtoken /
    配置 / 隧道缓存不会自动迁移，请重新登录；可与两个旧 App 同时安装（包名不同）。
-2. Cpolar 官方**没有公开 OAuth / refresh_token / 签到 / 积分接口**，合体版不伪造；
-   `-u/-p`、`--strict-config` 是 frp 系内核特有参数，没有硬塞给 cpolar。
 3. 内置内核全是第三方闭源二进制，**不随源码分发**。
 4. 两套 `TrafficStats` 统计的是**同一个 UID**（同一个 App），显示的流量是合体包总量，
    可能与各自面板数字不同；面板状态读本机 `127.0.0.1:4040/api/tunnels`，不是服务端统计。
@@ -228,7 +205,6 @@ ABI 目录，所以在每个目录都放一份，保证 64 位设备也能读到
 export JH=/path/to/jdk17
 export BT=/path/to/android-build-tools
 export AJ=/path/to/android-35/android.jar
-export UNIFIED_LIBS_DIR=/path/to/libs   # 含 lib/<abi>/libfrpc.so 与 libcpolar.so
 export KS_PASS=... KEY_PASS=... KS_FILE=/path/to/unified.jks
 bash build.sh
 ```
@@ -244,11 +220,9 @@ bash build.sh
 | 统一 2 版 | `UnifiedLauncher-v4.3.6-allabi.apk` | 30 MB | https://github.com/lyu323/unified-launcher/releases/download/v4.3.6/UnifiedLauncher-v4.3.6-allabi.apk |
 | chm 2 版 | `ChmlFrpLauncher-v3.6.6-arm64.apk` | 13 MB | https://github.com/lyu323/chmlfrp-launcher/releases/download/v3.6.6/ChmlFrpLauncher-v3.6.6-arm64.apk |
 | chm 2 版 | `ChmlFrpLauncher-v3.6.6-allarch.apk` | 41 MB | https://github.com/lyu323/chmlfrp-launcher/releases/download/v3.6.6/ChmlFrpLauncher-v3.6.6-allarch.apk |
-| cpo 1 版 | `CpolarLauncher-v1.7.6.apk` | 34 MB | https://github.com/lyu323/cpolar-launcher/releases/download/v1.7.6/CpolarLauncher-v1.7.6.apk |
 
 - 🏠 [统一隧道启动器 · v4.3.6（2 个 APK）](https://github.com/lyu323/unified-launcher)
 - 📦 [ChmlFrp 启动器 · v3.6.6（2 个 APK）](https://github.com/lyu323/chmlfrp-launcher)
-- 🌐 [Cpolar 启动器 · v1.7.6（1 个仓库）](https://github.com/lyu323/cpolar-launcher)
 - 🗄 [归档 Release（历史 APK + 全部源码）](https://github.com/lyu323/unified-launcher/releases/tag/archive)
 
 三个仓库同一轮同步发版，App 内也有「📦 全版本下载中心 / 相关版本」页可直接打开直链。
@@ -283,7 +257,6 @@ AppBar 按 `status_bar_height` 避开挖孔。5 个 APK 同步。
 - 终端修「黑字糊深底」；三种运行方式：探查本地（默认，含 QPython / Termux
   路径探测与可执行装库命令）、连接 Termux（可选）、自己下载 / 指定路径
 - 检查更新列出本 App 全部 APK：版本 tag / 架构 / 大小 / ✅推荐 / 当前包型，
-  统一与 chm 两版、cpo 单包
 - 如实：纯 Java APK 不能内置 CPython 等工具链，不代下载、不提权，识别 ≠ 执行
 - 5 个 APK：v4.3.6 / v3.6.6 / v1.7.6
 
@@ -309,17 +282,13 @@ AppBar 按 `status_bar_height` 避开挖孔。5 个 APK 同步。
 - **删水滴**：按住底栏不再冒出带彩边的大圈；连带删除抓屏放大、长按计时器、拖拽吸附、弹簧动画、参数面板、偏好读写
 - **底栏保留**：悬浮玻璃胶囊（留白 / 圆角 / 半透明 / 描边 / 高光 / 选中浅灰小胶囊）＋ 中间＋仅点击
 - **UI 简洁**：首页文案压短、工具页 10 项→6 项、＋菜单 5 项→3 项，去掉重复入口
-- 版本：统一 **v4.3.6/19**、chm **v3.6.6/29**、cpo **v1.7.6/17**
 - 如实：纯 Java APK 不能内置 CPython / JVM / Go / Clang（W^X + noexec），不伪造运行时
 
 
 ## v4.3.6 · 版本信息归位 + 四控制台架构统一
 
 - **统一壳**：「工具 → 版本与关于」整组移到「关于」Tab，与原有项去重合并；工具页诊断 15→9 项
-- **新架构**：四个控制台（内嵌 chm/cpo + 独立 chm/cpo）新增 `ConsoleFrame.java`，
   与统一 `UiFrame` 同构：AppBar 槽 + 4 页切 visibility 不重建 + 玻璃操作条 + 悬浮玻璃 Dock
 - **玻璃主题统一**：Aurora 2 色板、`Ui.section()` 薄荷竖条、`Ui.card()` 深色玻璃、
   底栏同一份 `GlassDock`；去掉 bottomBar 双层背景
-- **删臃肿**：cpo 三处 `v1.3.0 新增` 合并为一个「更新记录」、删「实现要点」分组；
   chm 联系作者写死版本改成读常量
-- 业务功能 100% 保留；版本：统一 **v4.3.6/20**、chm **v3.6.6/30**、cpo **v1.7.6/18**

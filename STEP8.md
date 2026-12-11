@@ -5,8 +5,6 @@
 - **状态层**：`syncLocalStates()` 原来按引擎级进程状态给该引擎**全部**卡片统一标 `running`。
   frpc 一次只加载一份 `current.conf`，不可能所有隧道都在本机跑。
   现在读 `Config.readCurrent()` 里 `[段名]`，只有段名命中的隧道标「本机运行中」，
-  其余标「本机未加载」且按钮保持「启动」。cpolar 语义不同 —— 一次启动会加载
-  yml 里全部 tunnels，所以 CPO 卡全部标运行中是真实的，保持原样。
 - **启动层**：`startChm()` 原来把**所有**隧道名拼进 `tunnel_names` 去拉配置，
   等于把所有隧道塞进同一份 config。现在点哪条就只拉哪条
   （`tunnel_names=<该条名称>`，node 取该条的所属节点），配置与卡片状态一致。

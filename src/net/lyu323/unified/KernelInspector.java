@@ -7,7 +7,6 @@ import java.io.File;
 import java.io.FileInputStream;
 
 /**
- * v4.0.3：读真实 ELF 头判定 Cpolar 内核架构，解决「导入错架构还以为成功」。
  *
  * 背景：内置的是 2022 年官方 Linux ARM 客户端（ELF32 / ARM / 静态 Go），
  * 被复制进 3 个 ABI 目录只是为了让系统解压时能找到文件，

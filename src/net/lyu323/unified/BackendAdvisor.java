@@ -17,7 +17,6 @@ import java.util.Map;
  *  └── 隧道转发的是「本机端口」，不是「文件」。
  *      后端用任何语言写、跑在手机 / Termux / 局域网电脑 / 服务器上都行，
  *      只要它监听 127.0.0.1:端口（或局域网 IP:端口），
- *      把同一个端口填进 ChmlFrp / Cpolar 隧道就能发到公网。
  *      **本 App 不需要、也没有能力内置 Python / JVM / Go / C 编译器。**
  *
  * 内置 MiniWeb 只做三件事：静态文件、/api/health、/api/run（sh 胶水）。

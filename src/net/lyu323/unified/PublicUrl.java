@@ -14,7 +14,6 @@ import java.util.List;
  * 之前状态卡只有本地站点 / 隧道进程 / 本地端口 / 访问协议，用户看不到
  * 自己到底该把哪个网址发给别人。这里三路汇总，全部只读本机、不联网上传：
  *
- *  ① Cpolar：本机 127.0.0.1:4040/api/tunnels → public_url（最准，隧道起来就有）
  *  ② ChmlFrp：当前 frpc 配置里的 custom_domains / subdomain / remote_port
  *             → {@link net.lyu323.unified.chm.Config#endpoints}
  *  ③ ChmlFrp：面板拉取后缓存的隧道列表 domain 字段（配置没写域名时兜底）
@@ -71,17 +70,7 @@ public final class PublicUrl {
     public static List<Entry> resolve(Context c) {
         List<Entry> out = new ArrayList<Entry>();
         HashSet<String> seen = new HashSet<String>();
-
-        // ① Cpolar 4040
-        try {
-            String json = net.lyu323.unified.cpo.CpolarApi.fetchLocal(c);
-            for (net.lyu323.unified.cpo.CpolarUrls.U u
-                    : net.lyu323.unified.cpo.CpolarUrls.parseApi(json)) {
-                add(out, seen, u.url, "Cpolar", u.name, u.proto, u.local);
-            }
-        } catch (Throwable ignored) {}
-
-        // ② ChmlFrp 当前配置
+        // ① ChmlFrp 当前配置
         try {
             String cfg = net.lyu323.unified.chm.Config.readCurrent(c);
             for (String e : net.lyu323.unified.chm.Config.endpoints(cfg)) {
@@ -155,14 +144,13 @@ public final class PublicUrl {
         if (l.isEmpty()) return "";
         StringBuilder b = new StringBuilder("统一隧道 · 当前公网地址\n\n");
         for (Entry e : l) b.append("· ").append(e.oneLine()).append('\n');
-        b.append("\n本地服务由 ChmlFrp / Cpolar 隧道转发，本 App 不提供服务器。");
+        b.append("\n本地服务由 ChmlFrp 隧道转发，本 App 不提供服务器。");
         return b.toString();
     }
 
     /** 来源说明，避免把「配置里写的域名」说成「已经连上了」。 */
     public static String note() {
-        return "Cpolar 地址来自本机 4040 接口（隧道在线才有）；\n"
-             + "ChmlFrp 地址来自当前配置与面板缓存，配置里写了域名不等于已连接，\n"
+        return "ChmlFrp 地址来自当前配置与面板缓存，配置里写了域名不等于已连接，\n"
              + "请以控制台日志的 login / proxy 成功为准。";
     }
 }

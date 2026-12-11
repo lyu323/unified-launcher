@@ -12,14 +12,7 @@
   页面底部留白 112 → 128dp，「刷新隧道列表」滚到底不再压在 Dock 下面
 - 通用按钮、标题（25 → 22）、分割线一起收紧，五页观感一致
 
-### 2. 我的页：CHM 与 CPO 两套账号分开
-- 统一壳显示两张卡：**CHM · 官方账号**（`/userinfo` 真实字段）+ **CPO · 本机**（authtoken 是否已保存）；
-  chm 单包只有 CHM 卡，cpo 单包只有 CPO 卡
-- 每张卡各带「登录 / 切换 CHM(或 CPO)」和「打开 ChmlFrp / cpolar 官网」两个按钮，一键直达官网
 - 登录弹窗按引擎分组：统一壳分 `CHM · ChmlFrp 账号`（OAuth 授权 / 粘贴令牌 / 打开官网）
-  与 `CPO · cpolar 账号`（粘贴 authtoken / 打开官网）；单包只给对应那一组
-- 令牌彻底拆开：CHM 令牌只写主 sp 与 `chmlfrp` sp；Cpolar authtoken 由
-  `saveCpoToken()` 单独写 `cpolar` sp 与 `cpolar.yml`。修掉上一版
   「粘贴 CHM 令牌会把它当 authtoken 写进 yml」的污染问题
 - 退出登录同时清三处 sp；取消按钮统一粉色，不再系统绿
 - 资料卡字号、头像、两列格间距同步收紧

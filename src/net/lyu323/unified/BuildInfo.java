@@ -16,11 +16,8 @@ package net.lyu323.unified;
  *   <li>VersionHistory.java 里追加一条时间线</li>
  * </ol>
  *
- * 而「两个引擎各自是什么版本」不归这里管，分别在
- * {@link net.lyu323.unified.chm.EngineInfo} 和
- * {@link net.lyu323.unified.cpo.EngineInfo} 里；
- * 统一壳通过 {@link #engineLine()} 自动把它们读出来拼成一行，
- * 所以升级某个控制台时不用改这个文件。
+ * 引擎版本在 {@link net.lyu323.unified.chm.EngineInfo}；
+ * 统一壳通过 {@link #engineLine()} 自动读出来拼成一行。
  */
 public final class BuildInfo {
 
@@ -36,24 +33,18 @@ public final class BuildInfo {
         return "统一 v" + VERSION + " · " + engine;
     }
 
-    /**
-     * v4.0.7：自动识别两个控制台的当前版本，返回主界面副标题那一整行。
-     * 以前这里写死 "ChmlFrp v3.3.0 × Cpolar v1.4.0"，升级模块就过期了。
-     */
+    /** 引擎副标题：只保留 ChmlFrp 一侧。 */
     public static String engineLine() {
         return "ChmlFrp v" + net.lyu323.unified.chm.EngineInfo.VERSION
-                + "  ×  Cpolar v" + net.lyu323.unified.cpo.EngineInfo.VERSION
-                + "  ·  两套完整控制台，一个 APK";
+                + "  ·  单引擎，一个 APK";
     }
 
-    /** 给「三个开源仓库」用：版本也是自动读的。 */
+    /** 仓库标签：只保留统一壳与 ChmlFrp。 */
     public static String[] repoLabels() {
         return new String[]{
                 "统一隧道（本仓库 · v" + VERSION + "）",
                 net.lyu323.unified.chm.EngineInfo.NAME + "（v"
                         + net.lyu323.unified.chm.EngineInfo.VERSION + "）",
-                net.lyu323.unified.cpo.EngineInfo.NAME + "（v"
-                        + net.lyu323.unified.cpo.EngineInfo.VERSION + "）",
         };
     }
 }

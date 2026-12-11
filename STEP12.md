@@ -6,12 +6,10 @@
   去掉上一版 `setHeight/setMinHeight/includeFontPadding/topMargin` 那套会把背景裁平的写法；
   补了按压缩放反馈。
 - ⋮ 改成 **PopupWindow 悬浮菜单**（白底圆角 + 阴影 + 锚点向左展开），
-  顶部一行显示真实 `#ID 名称 · CHM/CPO`，下面 9 项与图2 一致：
   查看详情 / DNS 检测、生成启动配置 (TOML)、访问授权 / 一次性链接、
   升级建站双隧道 (308)、设为自启、编辑配置、禁用隧道、强制下线、删除隧道（红）。
 - 每一项都是真动作、真数据，**没有空壳**：
   - 详情/DNS → 官方 `/tunnel` 单条原始字段 + 真 `InetAddress.getByName()`
-  - 生成配置 → CHM 真调官方 `/tunnel_config`（node + tunnel_names），CPO 读本机 `cpolar.yml`，
     弹窗展示可复制；拉不到写清原因，不造假文本
   - 访问授权 → 用官方 `dorp` 真域名生成链接，复制/打开都可用；明确注明官方无
     「一次性授权链接」公开接口，不编服务端链接

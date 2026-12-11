@@ -8,12 +8,9 @@
 
 | # | 任务 | 状态 | 验收标准 / 产物 |
 | --- | --- | --- | --- |
-| 1 | 加上其他功能 | ✅ | v4.0.2：通知体检 / 冲突自检 / 设备兼容报告 / 版本历史 / 脱敏配置摘要；v4.0.3：连接测试与延迟评级、令牌机制说明、Cpolar 浏览器登录辅助、内核体检 |
-| 2 | 仓库加历史 APK + 全版本源码，适配所有手机 | ⚠️ | 归档 Release 16 个历史 APK + 15 个源码 zip（脱敏，0 密钥命中）；**「适配所有手机」不能承诺**：`libcpolar.so` 只有 32 位 ARM，x86 与纯 64 位 ROM 无法执行，正解是导入对应架构内核，见 `FAQ.md` |
 | 3 | 优化其他功能和细节 | ✅ | 按钮 300ms 防连点、低端机跳过 3D、崩溃红条显示合并次数、弹窗按钮防断行、去双层遮罩、状态栏安全区、版本号单一来源 |
 | 4 | 排查 bug / 冲突代码 / 屎山代码 | ✅ | 定位并修复 `ArrayIndexOutOfBoundsException: length=0; index=0/1`（`history()` 契约被误用）；逐项核对 sp / 通知 ID / 渠道 / authority / action / 日志无串台；清理重复调用与错误峰值口径 |
 | 5 | 日志里的崩溃 | ✅ | `Traffic.latest()` / `peaks()` 永不越界；`composeBig()` 纯函数供通知与自检共用；`CrashLog` 60 秒同签名去重 |
-| 6 | 日志中心 / 崩溃红条 | ✅ | 三份日志隔离（`runtime_chm` / `runtime_cpo` / `crash`），红条显示同类合并次数 |
 | 7 | 同步 GitHub 仓库 | ✅ | `main` 推送、tag `v4.0.3`、正式 Release、归档 Release 追加资产，`releases/latest` 返回 v4.0.3 |
 
 ## B. 本轮 4 条要求
@@ -22,7 +19,6 @@
 | --- | --- | --- | --- |
 | B1 | 整理所有要求成可执行任务清单 | ✅ | 本文件 `TASKS.md` |
 | B2 | 换图标 + 确保兼容性 | ✅ | 全新图标 5 密度 ×4 张 PNG + 2 个 adaptive XML；`android:roundIcon`；`aapt2` 编译链接通过；见 `ICON_COMPATIBILITY.md` |
-| B3 | Cpolar 内核问题具体表现与优化 | ✅ | `KernelInspector` 读真实 ELF 头给结论；配置页/统一壳可看报告 + 官方下载页；见 `FAQ.md`「Cpolar 内核」 |
 | B4 | 弄好发给我 + 更新 GitHub | ✅ | APK / 源码 zip / 文档交付；GitHub `main` + `v4.0.3` Release + 归档 Release 更新 |
 
 ## C. 逐项可执行子任务（含做法）
@@ -60,26 +56,19 @@
 
 | 子任务 | 做法 | 验收 |
 | --- | --- | --- |
-| 标题不换行 | cpo 标题 19sp + `setSingleLine(true)` + `ellipsize(END)`，对齐 chm | 不再出现「Cpolar 启动 / 器」 |
 | 状态栏安全区 | 两个 `header()` 顶部 padding = `status_bar_height + 14/16dp` | Android 15+ edge-to-edge 下文字不被挖孔压住 |
 | 版本号统一 | `BuildInfo.VERSION` 单一来源，两个 `UpdateChecker` 与两个控制台都读它 | 合体包里不再同时出现 v3.3.0 / v1.3.0 / v4.0.x |
 
-### C5 Cpolar 登录与控制台差异
 
 | 子任务 | 做法 | 验收 |
 | --- | --- | --- |
 | 不伪造 OAuth | 文档说明官方无第三方授权端点/回调 scheme | `BrowserLogin.guide()` |
-| 浏览器登录辅助 | 「🌐 打开官网登录 / 验证页」+ `onResume` 识别剪贴板 authtoken 一键导入 | 兼容整行 `cpolar authtoken xxxx` |
-| 补齐快捷操作 | 连接测试 / 内核体检 / 看运行日志 / 打开官网登录 | cpo 控制台页 |
 | 差异对照 | 已补齐清单 vs 事实差异清单 | `FAQ.md`「控制台差异」 |
 
-### C6 Cpolar 内核
 
 | 子任务 | 做法 | 验收 |
 | --- | --- | --- |
-| 真实架构判定 | `KernelInspector` 读 ELF class + machine，结合 `SUPPORTED_32_BIT_ABIS` | 统一壳 / cpo 配置页显示结论 |
 | 导入校验 | 导入后本页自动显示新文件架构与是否匹配 | 不再「导入了却不知道能不能跑」 |
-| 官方入口 | 「⬇ 官方下载页」直达 cpolar 下载页 | App 不代下载、不代登录 |
 | 文案纠正 | 免责声明说明 3 个 ABI 目录都是同一份 32 位 ARM | 不再误导 |
 
 ### C7 连接测试 / 延迟 / 通知栏
@@ -108,7 +97,6 @@
 | --- | --- | --- |
 | E1 | 📌 真机验证 | 本轮完成本地全量编译、签名、静态断言，**未做真机联网起隧道**。装上先点「🧪 通知体检」应显示「✓ 全部通过」 |
 | E2 | 📌 撤销 GitHub 令牌 | 推送用过的令牌明文出现过多次且权限较大，请去 https://github.com/settings/tokens 撤销重生成 |
-| E3 | ⚠️ x86 / 纯 64 位 ROM | Cpolar 引擎需要自行导入对应架构官方内核，App 无法绕过 |
 | E4 | ⚠️ ICMP PING | 普通 App 无 root，延迟测的是 TCP 握手往返，不是 ICMP PING |
 | E5 | ⚠️ 未备案提示 | vivo 安装页「该应用存在未备案问题」是系统对侧载 APK 的通用提示，不影响签名与功能 |
 
@@ -118,9 +106,7 @@
 
 | # | 任务 | 状态 | 验收 |
 | --- | --- | --- | --- |
-| F1 | 安装包太大，优化体积 | ✅ | 94.76 MB → 约 31 MB；`zip -9` + 排除 x86_64/libcpolar.so；提供 stored 回退开关 |
 | F2 | chm ping 延迟测试闪退 | ✅ | `log()` 线程亲和 + 三个 `toast()` 保护；CrashLog 版本不再写死 |
-| F3 | 3D 启动界面（统一 / 切换 chm·cpo） | ✅ | `SplashStage` 三模式收拢 3 份代码；`Transition` 切换动画 + 卡片按压反馈 |
 | F4 | 优化其他功能细节 | ✅ | 自动快照、x86_64 提示、删 2 份 Fx3d、统一壳底部版本号、检查更新延迟 |
 | F5 | 优化 UI | ✅ | 两套 GlassDialog 卡片/内容区/dim 上调，修图 54 文字重影 |
 | F6 | 图标不够美观细腻，重新设计 | ✅ | 1536px 极光光弧 + 刻度环 + 玻璃菱形；兼容四层不变 |
@@ -148,7 +134,6 @@
 | --- | --- | --- | --- |
 | H1 | 修「免责声明 + 3D 互相覆盖」 | ✅ | 首次启动只弹声明；同意后 Dialog 消失再延迟 140ms 补播 3D |
 | H2 | 修「点同意后全屏黑屏，无闪退」 | ✅ | `UnionSplash` 去黑底 + 结束回调整体移除；根因是黑色 FrameLayout 残留 |
-| H3 | 启动层任何异常都不残留 | ✅ | `SplashStage` 超时收尾 / UnionSplash 2400ms / chm·cpo ov 2600ms 三处看门狗 |
 | H4 | 过渡动画不把界面停在 alpha=0 | ✅ | `Transition.enter()` 700ms 强制复位 |
 | H5 | 声明流程漏洞 | ✅ | 看完域名清单自动回到声明；标题 / 仓库列表版本号读 `BuildInfo.VERSION` |
 | H6 | 同步 GitHub | ✅ | 每轮必做：main + tag + 正式 Release + 归档 Release |
@@ -172,7 +157,6 @@
 | --- | --- | --- | --- |
 | J1 | 下载 30 MB / 安装后 62 MB 优化 | ✅ | 主包仅 arm64-v8a，去掉 17.12 MB 无用 ABI；下载 ~12 MB / 安装后 ~43 MB；同时发 `-allabi` 兼容包 |
 | J2 | 说清「为什么变大」 | ✅ | App 内「📦 存储占用」四段实时数值 + 完整机制解释；CHANGELOG / FAQ 专章 |
-| J3 | 打开先 3D、再免责声明 | ✅ | 统一壳 `maybePlaySplash(after)`；chm/cpo `showPendingDisclaimer()` 幂等；关特效也弹声明 |
 | J4 | 创意功能 | ✅ | 启动动画 4 样式/3 时长/跳过按钮、4 色强调色、运行时长、存储占用页 |
 | J5 | UI 细节 | ✅ | 跳过 NN% 按钮、进度条/描边/按钮/chip 跟随强调色、底部轻量包标注 |
 | J6 | 同步 GitHub | ✅ | 每轮必做：main + tag + 正式 Release（4 资产）+ 归档 Release |
@@ -182,11 +166,8 @@
 | 项 | 期望 |
 | --- | --- |
 | 版本 | 4.0.6 / versionCode 7；`BuildInfo` 单一来源 |
-| 主包 lib | 仅 `lib/arm64-v8a/{libfrpc.so,libcpolar.so}`，2 个 DEFLATE ELF |
-| 兼容包 lib | 5 个 DEFLATE ELF，排除 `x86_64/libcpolar.so` |
 | 构建 | `UNIFIED_LIBS_ABI` / `OUT_SUFFIX` / `UNIFIED_LIBS_STORE` 三开关 |
 | 启动顺序 | 首次：3D → 移除 → 声明 → 同意 → 主界面；已同意：3D → 主界面 |
-| 无残留 | `UnionSplash` 超时 + `onGone`；chm/cpo `ov` 2600ms 看门狗 |
 | 声明不丢 | `fx3d=false` / 初始化异常 / 看门狗 均会调 `showPendingDisclaimer()` |
 | 创意 | `MODE_MIN`、可配 `durationMs`、`storageInfo()`、`splashSettings()`、`accentSheet()`、`uptimeOf()` |
 | GitHub | `releases/latest = v4.0.6`，4 个资产；归档 Release 追加 4 资产 |
@@ -197,11 +178,8 @@
 | # | 任务 | 状态 | 验收 |
 | --- | --- | --- | --- |
 | L1 | 优化 UI | ✅ | Sheet 去外层 ScrollView 修顶部裁切、按钮按屏宽自动换行修断句、动态限高、标题色点、引擎卡片状态胶囊 + 3 个快捷按钮 |
-| L2 | 统一壳里 chm/cpo 优化 + 加功能 | ✅ | 引擎能力对比 / 实时详情 / 版本自检三页；两个控制台设置页同步加入口 |
 | L3 | 源码加注释让新手看懂 | ✅ | `CODE_GUIDE.md` + `package-info.java`×3 + 8 个核心文件「【新手导读】」注释；三个仓库都有 |
 | L4 | 讲清 allabi 与普通版区别 | ✅ | FAQ 第十二问 + App 内「🔍 版本与包型自检」运行时数 ABI 目录自动判断 |
-| L5 | cpo / chm 两个独立启动器同步 | ✅ | `chmlfrp-launcher` v3.3.1 / `cpolar-launcher` v1.4.1，各加 `AppInfo` + 自检 + 注释；修 Cpolar 版本号不一致 |
-| L6 | 自动识别 chm/cpo 当前版本 | ✅ | `EngineInfo`×2 + `BuildInfo.engineLine()/repoLabels()` + `VersionScan` + `EnginePanel`；兼容报告 ABI 数量动态化 |
 | L7 | 同步 GitHub | ✅ | 每轮必做：main + tag + 正式 Release + 归档 Release + 两个独立仓库 |
 
 ## M. 第五轮验收清单
@@ -215,7 +193,6 @@
 | 弹窗不裁切 | `Sheet` 无外层 ScrollView；`MaxScroll` 限高；内容从顶部开始 |
 | 按钮不断句 | `reflow()` 贪心分组；单行 + ellipsize |
 | 三个新页面 | `versionScanSheet()` / `engineCompare()` / `engineDetail()` |
-| 四个自检入口 | 统一壳 + chm/cpo 控制台 + 两个独立仓库 |
 | 新手注释 | `CODE_GUIDE.md`、`package-info.java`×3、8 处「【新手导读】」 |
 | 独立仓库 | javac 通过；版本号 Manifest / build.sh / AppInfo / UpdateChecker 四处一致 |
 | GitHub | `releases/latest = v4.0.7`；归档 Release 追加；两个独立仓库 pushed |
@@ -226,22 +203,17 @@
 | # | 任务 | 状态 | 验收 |
 | --- | --- | --- | --- |
 | N1 | 加其他功能和创意（后端代码运行 / 一键部署网站） | ✅ | `MiniWebServer` 零依赖本地 HTTP 站 + `/api/run` 轻量后端；`SnippetRunner` 代码速跑；`DeployStore` 示例站点 + 隧道配置片段；站点编辑器；状态/访问日志；「ℹ️ 能做什么」如实说明跑不了 Node/Python/Docker |
-| N2 | 优化 UI 三个仓库 | ✅ | 统一壳：色条分区 + 渐变 hero 卡 + 创意分组 / Sheet 徽章 + 主按钮分级 / 引擎卡渐变高光；chm + cpo：`Ui.heroCard()` / `Ui.chip()` / `Ui.sectionBar()` + 设置页 hero 布局 |
-| N3 | 三个仓库同时更新 | ✅ | `unified-launcher` v4.0.8 / `chmlfrp-launcher` v3.3.2 / `cpolar-launcher` v1.4.2，代码 + 文档 + tag + Release 同一轮 |
-| N4 | 链接 chm 2 版 + cpo 1 版 + 统一 2 版 | ✅ | `ReleaseLinks` 5 个 APK 直链 + 3 仓库互链；统一壳「📦 全版本下载中心」；两个独立仓库 `RelatedLinks` 页；三仓库 README 交叉链接表 |
 | N5 | 同步 GitHub | ✅ | 每轮必做：三个仓库 main + tag + 正式 Release + 归档 Release |
 
 ## O. 第六轮验收清单
 
 | 项 | 期望 |
 | --- | --- |
-| 版本 | 统一 4.0.8 / code 9；chm 3.3.2 / 19；cpo 1.4.2 / 7；各自四处一致 |
 | 创意功能 6 页 | `deployHub` / `deploySettings` / `siteEditor` / `snippetRunner` / `siteStatus` / `downloadHub` |
 | 核心类 | `MiniWebServer`（安全：默认本机 / token / 超时 / 防穿越）、`SnippetRunner`、`DeployStore`、`ReleaseLinks` |
 | 能力边界 | App 内与文档都写明跑不了 Node/Python/PHP/Docker/MySQL；不提供服务器；不承诺保活 |
 | UI 三组件 | `Ui.heroCard` / `Ui.chip` / `Ui.sectionBar` 在两个独立仓库；统一壳 `gradientCard` / 徽章 / 高光条 |
 | 互链 | 5 个 APK 直链 + 3 个仓库 + 归档，单一来源常量类 |
-| javac | 统一壳 764 / chm 312 / cpo 227 classes |
 | APK | 5 个，均 v1/v2/v3 签名；统一两包 dex 一致；权限 7 项无新增 |
 | GitHub | 三个仓库 releases/latest 分别为 v4.0.8 / v3.3.2 / v1.4.2；归档追加 |
 
@@ -255,7 +227,6 @@
 | P3 | 修白底白字输入框 | ✅ | `input()` 自绘深色背景，不再用系统 `edit_text` |
 | P4 | 修弹窗内容裁切 | ✅ | `MaxScroll.onMeasure` 改 `AT_MOST max` |
 | P5 | 主界面新手友好 | ✅ | 常用四宫格 + 高级功能默认折叠 + 首次 4 步引导 + 三档按钮 + 渐变 Sheet |
-| P6 | 三个仓库 UI 同步 | ✅ | chm / cpo 加新手引导、访问排障、`AccessTips` |
 | P7 | 启动功能串联 | ✅ | `quickStart()` 一键启动四步流程 + `PortProbe` 本地端口探测 |
 | P8 | 无法访问排障 | ✅ | `AccessDoctor` 5 症状（含「页面不存在」与「-159 证书名不匹配」）+ `forceHttp()` + 隧道片段 http 警告 |
 | P9 | 三仓库同时更新 | ✅ | v4.0.9 / v3.3.3 / v1.4.3，互链常量同步到新 tag |
@@ -298,7 +269,6 @@
 
 | 项 | 期望 |
 | --- | --- |
-| 版本 | 统一 4.0.10 / 11；chm 3.3.4 / 21；cpo 1.4.4 / 9；各自四处一致 |
 | 观感 | 4 个新类齐全；javac 841 / 322 / 237 |
 | 续传 | 4 份下载器含 `Range`、`206`、`part.delete()` |
 | 文档 | CHANGELOG/HISTORY/README/FAQ/TASKS/CHECKLIST/CODE_GUIDE/RELEASE_NOTES 全含 v4.0.10 |
@@ -323,7 +293,6 @@
 
 | 项 | 期望 |
 | --- | --- |
-| 版本 | 统一 4.1.0 / 12；chm 3.4.0 / 22；cpo 1.5.0 / 10 |
 | 编译 | javac 864 / 323 / 238 |
 | 状态 | `LiveState.java` 存在；refresher 含 `refreshOverview()` |
 | UI | 4 份 Ui.java 含 `0xFF5EE6C4`；4 份 Theme.java base 为 Aurora |
@@ -347,7 +316,6 @@
 
 | 项 | 期望 |
 | --- | --- |
-| 版本 | 统一 4.2.0 / 13；chm 3.5.0 / 23；cpo 1.6.0 / 11 |
 | 编译 | javac 909 / 323 / 238 |
 | 架构 | `UiFrame.TAB_HOME/SITE/TOOLS/ABOUT`；`NavBar.build/select/setBadge` |
 | 公网 | `PublicUrl` 含 4040 / endpoints / TunnelStore；`isPublic()` 过滤内网 |
@@ -372,7 +340,6 @@
 
 | 项 | 期望 |
 | --- | --- |
-| 版本 | 统一 4.3.0/14；chm 3.6.0/24；cpo 1.7.0/12 |
 | 编译 | javac 993 / 352 / 267 |
 | 新类 | 5 份 `GlassDock.java`，均含 `LensView` / `DockFrame` / `showSettings` |
 | 接线 | `NavBar` 调 `GlassDock.wrap`；4 个 MainActivity 调 `wrap` + `quickPlus` |
@@ -459,6 +426,5 @@
 | AE3 | 四控制台 UI 推倒重来 | ✅ | 4 份 `ConsoleFrame.java` + 4 个 `buildUi` 接入 |
 | AE4 | 保持原功能 | ✅ | 业务方法零删除，`pages = cf.scrolls` |
 | AE5 | 玻璃主题与统一一致 | ✅ | Aurora 色板 / `Ui.section` / `Ui.card` / 同一 GlassDock |
-| AE6 | 独立启动器精简 | ✅ | cpo 冗余分组合并、chm 硬编码版本修 |
 | AE7 | 三仓库 5 APK 同步 | ✅ | v4.3.6 / v3.6.6 / v1.7.6 |
 | AE8 | 文档 | ✅ | FAQ 58~60 / CODE_GUIDE 19 |

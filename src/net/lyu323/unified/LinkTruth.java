@@ -106,4 +106,10 @@ public final class LinkTruth {
         String s = readAny(c, a, b)[0];
         return VHOST.equals(s) || NOREPLY.equals(s) || LOCAL.equals(s);
     }
+
+    public static String[] readAny(Context c, String a) { return read(c, a); }
+    public static String badge(Context c, String a) { return badge(c, a, a); }
+    public static String full(Context c, String a) { return full(c, a, a); }
+    public static String diag(Context c, String a) { return diag(c, a, a); }
+    public static boolean isWarning(Context c, String a) { return isWarning(c, a, a); }
 }

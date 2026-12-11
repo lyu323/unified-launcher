@@ -27,11 +27,11 @@ public final class CredVault {
     private static String get(android.content.SharedPreferences p, String k) {
         try { return p.getString(k, ""); } catch (Throwable t) { return ""; }
     }
-    private static JSONObject pack(String token, String refresh, String cpo, String src,
+    private static JSONObject pack(String token, String refresh, String reserved, String src,
                                    long expiresAt) {
         JSONObject o = new JSONObject();
         try {
-            o.put("token", token).put("refresh", refresh).put("cpo", cpo)
+            o.put("token", token).put("refresh", refresh).put("reserved", reserved)
              .put("src", src).put("savedAt", System.currentTimeMillis())
              .put("expiresAt", expiresAt);
         } catch (Throwable ignored) {}
@@ -77,44 +77,44 @@ public final class CredVault {
             JSONObject o = all[i];
             if (o == null) continue;
             String t = o.optString("token", "");
-            String cp = o.optString("cpo", "");
+            String cp = o.optString("reserved", "");
             long ts = o.optLong("savedAt", 0);
             if ((t.length() > 0 || cp.length() > 0) && ts > at) { best = o; at = ts; }
         }
         return best;
     }
 
-    public static void save(Context c, String token, String refresh, String cpo,
+    public static void save(Context c, String token, String refresh, String reserved,
                             String src, long expiresAt) {
-        JSONObject o = pack(token, refresh, cpo, src, expiresAt);
+        JSONObject o = pack(token, refresh, reserved, src, expiresAt);
         writeSp(c, o); writeSp(de(c), o); writeFile(c, o);
         try { c.getSharedPreferences(SP, Context.MODE_PRIVATE).edit()
                 .putLong("lastSaveAt", System.currentTimeMillis()).commit(); } catch (Throwable ignored) {}
     }
     /** 合并保存：未传的字段沿用旧值，避免分别保存时互相清空。 */
-    public static void merge(Context c, String token, String refresh, String cpo,
+    public static void merge(Context c, String token, String refresh, String reserved,
                              String src, long expiresAt) {
         JSONObject old = pick(c);
-        String t = token, r = refresh, p = cpo, s = src;
+        String t = token, r = refresh, p = reserved, s = src;
         long e = expiresAt;
         if (old != null) {
             if (t == null || t.length() == 0) t = old.optString("token", "");
             if (r == null || r.length() == 0) r = old.optString("refresh", "");
-            if (p == null || p.length() == 0) p = old.optString("cpo", "");
+            if (p == null || p.length() == 0) p = old.optString("reserved", "");
             if (s == null || s.length() == 0) s = old.optString("src", "");
             if (e <= 0) e = old.optLong("expiresAt", 0);
         }
         save(c, t == null ? "" : t, r == null ? "" : r, p == null ? "" : p,
                 s == null ? "" : s, e);
     }
-    /** 返回 {token, refresh, cpo, src, savedAt, expiresAt}；没有则全空。 */
+    /** 返回 {token, refresh, reserved, src, savedAt, expiresAt}；没有则全空。 */
     public static String[] restore(Context c) {
         JSONObject o = pick(c);
         String[] out = {"", "", "", "", "0", "0"};
         if (o == null) return out;
         out[0] = o.optString("token", "");
         out[1] = o.optString("refresh", "");
-        out[2] = o.optString("cpo", "");
+        out[2] = o.optString("reserved", "");
         out[3] = o.optString("src", "");
         out[4] = String.valueOf(o.optLong("savedAt", 0));
         out[5] = String.valueOf(o.optLong("expiresAt", 0));

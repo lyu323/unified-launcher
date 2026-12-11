@@ -49,7 +49,6 @@ FrameLayout root
 
 ### ④ 删臃肿 / 修硬编码
 
-- cpo（内嵌 + 独立）：删掉「实现要点」分组标题、把三处 `v1.3.0 新增` 合并成
   一个「更新记录」，分组从 6 个压到 3 个
 - chm：联系作者页写死的 `v3.3.0` 改成读 `AppInfo.VERSION` / `EngineInfo.VERSION`
 - 统一壳：工具页不再重复放版本/仓库/免责/引导入口
@@ -60,7 +59,6 @@ FrameLayout root
 | --- | --- |
 | 统一主包 + 全 ABI 包 | **v4.3.6 / 20** |
 | ChmlFrp arm64 + allarch | **v3.6.6 / 30** |
-| Cpolar 单包 | **v1.7.6 / 18** |
 
 javac **968 / 349 / 265 classes**，5 个 APK v1/v2/v3 签名，静态断言全过。
 **仍无真机验证**：装上先点「关于」看版本信息是否都在，再切四个控制台 Tab 看
@@ -103,7 +101,6 @@ JS 引擎」这些层层包装的功能。
 | --- | --- |
 | 统一主包 + 全 ABI 包 | **v4.3.5 / 19** |
 | ChmlFrp arm64 + allarch | **v3.6.5 / 29** |
-| Cpolar 单包 | **v1.7.5 / 17** |
 
 javac **975 / 347 / 262 classes**（上一版 1123 / 395 / 310，明显变薄），
 5 个 APK v1/v2/v3 签名。**仍无真机验证**：装上点几个 tab、
@@ -156,7 +153,6 @@ javac **975 / 347 / 262 classes**（上一版 1123 / 395 / 310，明显变薄）
 
 - 统一启动器：**主包 arm64（12 MB）** / **全 ABI 兼容包（30 MB）**
 - ChmlFrp 独立启动器：**arm64（13 MB）** / **allarch（41 MB）**
-- Cpolar：**单包（34 MB）**，注明「本项目只有一个包」
 - 每张卡显示 **版本 tag · 架构 · 下载大小 · 适用说明**
 - 两个徽章：**✅ 推荐**（按 `Build.SUPPORTED_ABIS` 判定，arm64 → 主包）
   / **当前就是这个包**（运行时打开自身 APK 数 `lib/` 下 ABI 目录）
@@ -170,7 +166,6 @@ javac **975 / 347 / 262 classes**（上一版 1123 / 395 / 310，明显变薄）
 | --- | --- |
 | 统一主包 + 全 ABI 包 | **v4.3.3 / 17** |
 | ChmlFrp arm64 + allarch | **v3.6.3 / 27** |
-| Cpolar 单包 | **v1.7.3 / 15** |
 
 `GlassDock.java` / `LangTerminal.java` / `UpdateVariants.java` 各 5 份同模板
 生成。三仓库 javac **1087 / 383 / 298 classes**，5 个 APK v1/v2/v3 签名。
@@ -206,7 +201,6 @@ javac **975 / 347 / 262 classes**（上一版 1123 / 395 / 310，明显变薄）
 | --- | --- |
 | 统一主包 + 全 ABI 包 | **v4.3.2 / 16** |
 | ChmlFrp arm64 + allarch | **v3.6.2 / 26** |
-| Cpolar 单包 | **v1.7.2 / 14** |
 
 `GlassDock.java` 与新增 `LangTerminal.java` 各 5 份从同一模板重生成（只换 package）；三仓库 javac **1060 / 374 / 289 classes**，5 个 APK v1/v2/v3 签名。**仍无真机验证**，装上先点一下底栏确认不再弹面板，再拖一下看透镜，最后进终端跑 `echo hello`。
 
@@ -245,7 +239,6 @@ v4.3.0 把 `LensView` 当作 `MATCH_PARENT × MATCH_PARENT` 的子 View 放进�
 ### 覆盖 5 个 APK
 
 统一主包 + 全 ABI 包（**v4.3.1 / 15**）、ChmlFrp arm64 + allarch
-（**v3.6.1 / 25**）、Cpolar 单包（**v1.7.1 / 13**）。
 `GlassDock.java` 五份同步重生成，`UiFrame` 与互链同步。
 
 ### 校验与边界
@@ -289,7 +282,6 @@ v4.3.0 把 `LensView` 当作 `MATCH_PARENT × MATCH_PARENT` 的子 View 放进�
 | --- | --- | --- |
 | 统一主包 / 全 ABI 包 | unified-launcher | **v4.3.0 / 14** |
 | ChmlFrp arm64 / allarch | chmlfrp-launcher | **v3.6.0 / 24** |
-| Cpolar 单包 | cpolar-launcher | **v1.7.0 / 12** |
 
 统一壳 `NavBar` 委托 `GlassDock.wrap`；两个内嵌控制台与两个独立控制台
 各放一份同款 `GlassDock.java`（5 份，纯 package 替换，逻辑完全一致）。
@@ -297,7 +289,6 @@ v4.3.0 把 `LensView` 当作 `MATCH_PARENT × MATCH_PARENT` 的子 View 放进�
 
 ### 校验与边界
 
-- 三仓库全量 javac：统一壳 **993 classes** / chm **352** / cpo **267**
 - 5 个 APK 均 v1/v2/v3 签名；统一两包 dex 完全一致；权限 8 项不变
 - **没有真机验证**：完成本地编译、5 包签名与静态断言；透镜冒出上缘是否
   被 ROM 父容器裁剪、触摸拦截与过冲手感、4040 取地址仍建议装一次确认
@@ -341,7 +332,6 @@ FrameLayout（外层，启动动画仍可叠）
 
 | 来源 | 怎么取 | 可信度 |
 | --- | --- | --- |
-| Cpolar | 本机 `127.0.0.1:4040/api/tunnels` → `public_url` | 隧道在线才有，最准 |
 | ChmlFrp 配置 | 当前 `frpc.ini/toml` 的 `custom_domains` / `subdomain` / `remote_port` | 配置写了不等于已连接 |
 | ChmlFrp 面板缓存 | `TunnelStore` 里缓存的隧道 `domain` | 配置没写域名时兜底 |
 
@@ -377,7 +367,6 @@ FrameLayout（外层，启动动画仍可叠）
 
 **先给结论**：HTML 只是「零依赖、一定跑得起来」的默认示例，**不是能力边界**。
 隧道转发的是**本机端口**，不是文件。后端用任何语言写、跑在哪里都行，
-只要它监听 `127.0.0.1:某个端口`，把同一个端口填进 ChmlFrp / Cpolar 隧道即可。
 
 **本 App 内置只有两样**：
 
@@ -415,12 +404,8 @@ FrameLayout（外层，启动动画仍可叠）
 
 ### ⑥ 校验与边界
 
-- 三仓库全量 javac：统一壳 **909 classes** / chm 323 / cpo 238
 - 5 个 APK 均 v1/v2/v3 签名；统一两包 dex 完全一致；权限 8 项不变
 - **没有真机验证**：完成本地编译、5 包签名与静态断言；4 Tab 切换、
-  Cpolar 4040 取地址、端口速扫仍建议装一次确认
-- 版本：统一 **v4.2.0 / 13**，chm **v3.5.0 / 23**，cpo **v1.6.0 / 11**
-- 本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定
 - 每轮同步 GitHub（三仓库 main + tag + 正式 Release + 归档），不用提醒
 
 ## v4.1.0 · 真机截图六连修 + UI 全部推倒重来
@@ -437,7 +422,6 @@ FrameLayout（外层，启动动画仍可叠）
 | 引擎总览卡 | 只读本进程 `FrpService.isRunning()` | 改读 `LiveState`，综合本进程 / 独立控制台广播 / 端口探测 |
 | 「一键部署」弹窗 | 一次性 `DeployStore.summary()`，启动后 dismiss 再重开（闪一下） | 原地每 1.5 秒刷新状态文本与运行行，不重开 |
 
-**跨进程**：你在独立 `chmlfrp-launcher` / `cpolar-launcher` 里启动隧道时，
 统一壳是另一个进程，静态变量读不到。现在 4 个 Service 启停都发
 `net.lyu323.unified.STATE` 广播，统一壳用 `RECEIVER_EXPORTED` 动态接收；
 再兜底每 3 秒异步探测本机 `9200` / `4040`，即使广播没到也能显示
@@ -465,10 +449,8 @@ FrameLayout（外层，启动动画仍可叠）
 | 仓库 | 线上文件 | 核对时 L39 |
 | --- | --- | --- |
 | chmlfrp-launcher | [AppInfo.java](https://github.com/lyu323/chmlfrp-launcher/blob/main/src/net/lyu323/chmlfrp/AppInfo.java) | `VERSION = "3.3.4"` |
-| cpolar-launcher | [AppInfo.java](https://github.com/lyu323/cpolar-launcher/blob/main/src/net/lyu323/cpolar/AppInfo.java) | `VERSION = "1.4.4"` |
 
 而统一壳内嵌的 `chm/EngineInfo.java` 还停在 **3.3.0**、
-`cpo/EngineInfo.java` 停在 **1.4.0**（图 3 那行 `ChmlFrp v3.3.0 × Cpolar v1.4.0`
 就是这么来的）；header 副标题只拼了 `BuildInfo.label()`，它返回
 「统一 v4.0.10」——所以你看不到控制台自己的版本。
 
@@ -516,11 +498,9 @@ FrameLayout（外层，启动动画仍可叠）
 
 ### ⑦ 校验与边界
 
-- 三仓库全量 javac：统一壳 **864 classes** / chm 323 / cpo 238
 - 5 个 APK 均 v1/v2/v3 签名；统一两包 dex 完全一致；权限 8 项不变
 - **没有真机验证**：完成本地编译、5 包签名与静态断言；
   `recreate()` 重绘、跨进程广播、4 段并发在你机型上仍建议确认一次
-- 本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定
 - 每轮同步 GitHub（三仓库 main + tag + 正式 Release + 归档），不用提醒
 
 ## v4.0.10 · UI 设计系统化 + 五项实用功能
@@ -592,16 +572,13 @@ FrameLayout（外层，启动动画仍可叠）
 
 - 新手引导从 4 步扩到 **5 步**，新增「⑤ 进阶功能在哪」讲清主界面从上到下的排布
 - 两个独立控制台同步：断点续传（下载器已重写）+「🆕 v4.0.10 同步了什么」说明入口
-- 版本：统一 **v4.0.10 / code 11** · chm **v3.3.4 / 21** · cpo **v1.4.4 / 9**
 - 5 个 APK 与 3 仓库互链常量同步到新 tag
 
 ### ⑧ 校验与边界
 
-- 三仓库全量 javac：统一壳 **841 classes** / chm 322 / cpo 237
 - 5 个 APK 均 v1/v2/v3 签名；统一两包 dex 完全一致；权限 8 项不变
 - **没有真机验证**：完成本地编译、5 包签名与静态断言，`recreate()` 重绘与安装拉起
   仍需在你机型上确认一次
-- 本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定
 - 每轮同步 GitHub（三个仓库 main + tag + 正式 Release + 归档），不用提醒
 
 ## v4.0.9 · 真机反馈三连修：下载 / UI / 启动与访问
@@ -683,19 +660,15 @@ FrameLayout（外层，启动动画仍可叠）
 | --- | --- | --- |
 | `unified-launcher` | v4.0.7 → **v4.0.9** / code 10 | 上述全部 |
 | `chmlfrp-launcher` | v3.3.2 → **v3.3.3** / code 20 | 下载修复 + 安装拉起 + 引导/排障 + 互链 |
-| `cpolar-launcher` | v1.4.2 → **v1.4.3** / code 8 | 同 chm |
 
-5 个 APK（统一 2 + chm 2 + cpo 1）与 3 个仓库互链常量同步更新到新 tag，
 `📦 全版本下载中心` / `📦 相关版本` 不会再指向旧版。
 
 ### ⑤ 校验与边界
 
-- 三仓库全量 javac：统一壳 **815 classes** / chm 321 / cpo 236
 - 5 个 APK 均 v1/v2/v3 签名；统一两包 dex 完全一致；权限 8 项（新增 `REQUEST_INSTALL_PACKAGES`）
 - 版本 4.0.9 / code 10；包名、签名、`extractNativeLibs="true"` 不变
 - **没有真机验证**：完成本地编译、5 包签名、静态断言；安装拉起逻辑按 Android 官方
   `ACTION_INSTALL_PACKAGE` + `canRequestPackageInstalls()` 实现，仍需你在自己机型上确认一次
-- 本 App 不提供任何服务器、节点、域名或证书；公网可用性由 ChmlFrp / Cpolar 官方决定
 - 每轮都会同步 GitHub（三个仓库 main + tag + 正式 Release + 归档），不用提醒
 
 ## v4.0.8 · 创意功能（本地建站 / 一键部署 / 代码速跑）+ 三处 UI 优化 + 三仓库互链
@@ -711,12 +684,10 @@ FrameLayout（外层，启动动画仍可叠）
 | **🧩 轻量后端 `/api/run`** | 把一段 sh 脚本当接口跑，stdout 包成 JSON 返回。默认关闭、需一次性 token、8 秒超时、32 KB 输出上限、局域网模式强制拒绝 | 部署设置 → 开启脚本 API |
 | **💻 代码速跑** | App 内粘贴脚本 → 子线程 `ProcessBuilder("/system/bin/sh","-c",...)` → 回主线程看输出。4 个只读模板，不提权、不 su | 「💻 代码速跑」 |
 | **✏️ 站点编辑器** | 直接编辑 `index.html` / `style.css` / `api.sh`，保存即生效（服务器每次请求都读文件，无需重启） | 「✏️ 编辑站点文件」 |
-| **🚀 一键部署网站** | ① 起本地端口 → ② 本机 / 局域网预览 → ③ 生成 `frpc.ini` / `cpolar.yml` 片段 → ④ 复制进对应控制台启动隧道 → ⑤ 拿公网地址。内置一套可直接看的示例站点 | 「🚀 一键部署网站」 |
 | **🌐 状态与访问日志** | 运行时长、请求数、流量、错误数、最近 120 条访问日志 | 「🌐 本地站点状态」 |
 
 **明确跑不了**（App 内「ℹ️ 能做什么 / 不能做什么」页也写了，不画饼）：
 Node.js / Python / PHP / Docker / MySQL / Redis —— 都需要额外可执行二进制或运行时，
-本 App 不内置、不下载、不提权。**公网访问靠你自己的 ChmlFrp / Cpolar 隧道，
 本 App 不提供任何服务器、节点或域名**；MiniWeb 是进程内普通线程、不是前台服务，
 不承诺 7×24 保活。
 
@@ -729,13 +700,11 @@ Node.js / Python / PHP / Docker / MySQL / Redis —— 都需要额外可执行�
 | --- | --- |
 | **统一壳** | ① 分区标题加左侧色条 + 渐变 `gradientCard` + 首屏 hero 卡，创意功能独立分组不再埋在 30 个按钮里；② `Sheet` 副标题改圆角徽章、主按钮加粗分级；③ 引擎卡片顶部加渐变高光条 |
 | **chmlfrp-launcher** | ① `Ui.heroCard()` 渐变卡；② `Ui.chip()` 版本徽章；③ `Ui.sectionBar()` 带色条分区标题 + 设置页 hero 布局 |
-| **cpolar-launcher** | 同上三个组件同步落地，设置页一致 |
 
 （上一轮 v4.0.7 修的弹窗裁切 / 按钮断句 / 动态限高继续保留。）
 
 ### ③ 三个仓库同时更新 + 链接 5 个版本
 
-三个仓库同一轮发版，App 内与 README 里都把 **统一 2 版 + chm 2 版 + cpo 1 版** 互链：
 
 | 分组 | 产物 | 大小 | 直链 |
 | --- | --- | --- | --- |
@@ -743,7 +712,6 @@ Node.js / Python / PHP / Docker / MySQL / Redis —— 都需要额外可执行�
 | 统一 2 版 | `UnifiedLauncher-v4.0.8-allabi.apk` | 30 MB | 同 tag |
 | chm 2 版 | `ChmlFrpLauncher-v3.3.2-arm64.apk` | 13 MB | `chmlfrp-launcher/releases/download/v3.3.2/` |
 | chm 2 版 | `ChmlFrpLauncher-v3.3.2-allarch.apk` | 41 MB | 同 tag |
-| cpo 1 版 | `CpolarLauncher-v1.4.2.apk` | 34 MB | `cpolar-launcher/releases/download/v1.4.2/` |
 
 - 统一壳新增「📦 全版本下载中心」：5 个条目点开显示详情 / 打开直链 / 复制链接，
   外加 3 个仓库主页 + 归档 Release 入口，可一次复制全部链接
@@ -755,11 +723,9 @@ Node.js / Python / PHP / Docker / MySQL / Redis —— 都需要额外可执行�
 | --- | --- | --- |
 | `unified-launcher` | v4.0.7 → **v4.0.8** / code 9 | 上述全部 |
 | `chmlfrp-launcher` | v3.3.1 → **v3.3.2** / code 19 | UI 三组件 + 互链页 + 文档 |
-| `cpolar-launcher` | v1.4.1 → **v1.4.2** / code 7 | UI 三组件 + 互链页 + 文档 |
 
 ### ④ 校验与边界
 
-- 三仓库全量 javac 通过：统一壳 **764 classes** / chm 312 / cpo 227
 - 5 个 APK 均 v1/v2/v3 签名；统一两个 APK 的 dex 完全一致；权限 7 项无新增
 - 版本 4.0.8 / code 9；包名、签名、`extractNativeLibs="true"` 不变
 - 未做真机验证，完成本地编译 / 签名 / 静态断言
@@ -777,7 +743,6 @@ Node.js / Python / PHP / Docker / MySQL / Redis —— 都需要额外可执行�
 | 弹窗视觉偏素 | 纯色标题行 | 标题前加强调色小圆点、圆角 20dp、描边跟随强调色 |
 | 引擎卡片状态不醒目 | 裸文字 | 改成圆角**状态胶囊**（运行中 / 未运行），并加「⚡ 预检启动 / 📄 日志 / ℹ️ 详情」三个高频快捷按钮，不用再点「⋯」翻菜单 |
 
-### ② 统一壳里的 chm / cpo 引擎优化 + 新功能
 
 - **🧩 引擎能力对比**：两个引擎的功能清单全部读自各自的 `EngineInfo.FEATURES`，
   以后加功能只要在数组里加一行，对比页自动多一条，不用改布局
@@ -793,10 +758,8 @@ Node.js / Python / PHP / Docker / MySQL / Redis —— 都需要额外可执行�
 | 层 | 内容 |
 | --- | --- |
 | `CODE_GUIDE.md` | 20 分钟读码指南：目录地图、启动时序、最常改的 8 件事、两个包怎么来的、关键类速查、6 条「别踩」规矩、构建与排错 |
-| `package-info.java` × 3 | 根包 / chm / cpo 的包级说明书，IDE 打开包就自动显示 |
 | 源码「【新手导读 ①~⑦】」 | 给 8 个核心文件补类级教程式注释：`BuildInfo`、`VersionScan`、`EnginePanel`、`EngineInfo`×2、`KernelCompat`、`UnifiedActivity.Sheet`——解释「为什么这么写」而不只是「做了什么」 |
 
-三个独立仓库（`chmlfrp-launcher` / `cpolar-launcher`）也各自加了 `CODE_GUIDE.md`、
 `package-info.java` 和 `AppInfo` 注释。
 
 ### ④ allabi 和普通版有什么区别（App 内也能看到答案）
@@ -814,19 +777,14 @@ Node.js / Python / PHP / Docker / MySQL / Redis —— 都需要额外可执行�
 App 内「🔍 版本与包型自检」会**运行时打开 APK 数 ABI 目录**，自动告诉你
 现在装的是哪一种，并列出实测的 ELF 架构，不用自己猜。
 
-### ⑤ cpo 和 chm 两个独立启动器同步更新
 
 | 仓库 | 版本 | 同步内容 |
 | --- | --- | --- |
 | `chmlfrp-launcher` | v3.3.0 → **v3.3.1** | `AppInfo`（版本单一来源 + 能力清单 + 自检）、设置页「🔍 版本自检」、`CODE_GUIDE.md`、`package-info.java`、源码注释 |
-| `cpolar-launcher` | v1.4.0 → **v1.4.1** | 同上，并**修了一个真 bug**：Manifest 是 1.4.0 但 `UpdateChecker.APP_VERSION` 还写着 1.3.0，界面上会显示两个不同版本号。现在 `APP_VERSION = AppInfo.VERSION` |
 
-统一壳内嵌的两个控制台（`chm/MainActivity`、`cpo/MainActivity`）也同步加了自检入口，
 共用根包的 `EnginePanel.report()`，逻辑一套、四处可用。
 
-### ⑥ 自动识别 chm / cpo 当前版本
 
-以前界面里写死 `ChmlFrp v3.3.0 × Cpolar v1.4.0`，升级模块就过期。现在：
 
 - 两个模块各有一个 `EngineInfo`（版本 / 名称 / 内核 / 配置说明 / `FEATURES` 能力清单）
 - `BuildInfo.engineLine()` / `repoLabels()` 运行时读它们，主界面副标题和「三个开源仓库」
@@ -854,7 +812,6 @@ App 内「🔍 版本与包型自检」会**运行时打开 APK 数 ABI 目录**
 | 段 | v4.0.5 实测 | 说明 |
 | --- | --- | --- |
 | 下载包（APK） | 30.45 MB | 5 个内核 so 用 deflate -9 压缩 |
-| 系统解压的可执行内核 | 29.21 MB | `arm64-v8a/libfrpc.so` 12.75 + `libcpolar.so` 16.46 |
 | odex / art 产物等 | ~2.3 MB | 系统编译 dex |
 | **合计** | **62.35 MB** | 截图里的「应用 61.93 MB」 |
 
@@ -898,7 +855,6 @@ v4.0.5 是「先弹免责声明 → 同意 → 补播 3D」，你截图里一打
 | 关闭特效 / 低端机 | 直接免责声明 → 主界面 |
 
 统一壳用 `maybePlaySplash(Runnable afterSplash)`，`UnionSplash` 移除自己后
-回调 `showDisclaimer()`；chm / cpo 两个控制台同步，
 `showPendingDisclaimer()` 带幂等标志，正常结束与 2600ms 看门狗都只会弹一次，
 关掉 3D 或初始化失败也不会把声明吞掉。全程零重叠，且不会残留黑层。
 
@@ -911,7 +867,6 @@ v4.0.5 是「先弹免责声明 → 同意 → 补播 3D」，你截图里一打
 - **🎨 强调色**：4 色（深海蓝 / 极光青 / 星云紫 / 隧道绿），
   影响主按钮、卡片描边、版本 chip、启动舞台光弧与进度条，`recreate()` 立即生效
 - **⏱ 运行时长**：两个引擎卡片实时显示「已运行 01:23」，
-  复用 `FrpService.uptime()` / `CpolarService.startAt()`，零额外线程
 
 ### ④ UI 细节
 
@@ -956,7 +911,6 @@ v4.0.4 统一 3D 启动层时把 `UnionSplash` 从 `extends View` 改成了
 
 同类隐患还有两处：
 - `SplashStage.finish()` 自己先淡出 300ms 再 GONE，父容器黑底会先露出来，
-  chm/cpo 虽然会 `removeView(ov)`，中间仍有一瞬黑闪；
 - `Transition.enter()` 把 `decorView` 设成 `alpha=0` 再动画回 1，若动画被
   免责声明 Dialog / 权限弹窗 / 生命周期打断停在 0，整个界面全透明 → 也是黑屏。
 
@@ -977,12 +931,10 @@ v4.0.4 统一 3D 启动层时把 `UnionSplash` 从 `extends View` 改成了
 首次启动改为：**先只弹免责声明，不加载 3D**；点同意、Dialog 完全消失后
 （延迟 140ms）再补播 3D。已同意过的启动则直接播 3D。
 两条路径都走同一个 `maybePlaySplash()`，3D 仍然保留，但不会再被弹窗盖住。
-chm / cpo 两个控制台同步处理，用 `pendingFirstSplash` + `playSplashOnce()`
 保证只补播一次，设置页手动重看声明不会莫名放动画。
 
 **④ 三处看门狗，任何异常都不残留覆盖层**
 - 统一壳：`UnionSplash` 2400ms 兜底
-- chm / cpo：`ov` 2600ms 无条件 `removeView`（`ov` 是 clickable 全屏层，
   残留会挡住点击）
 - `Transition.enter()`：700ms 后无条件把 `alpha / scale / translation` 复位成 1/1/0
 
@@ -1010,7 +962,6 @@ chm / cpo 两个控制台同步处理，用 `pendingFirstSplash` + `playSplashOn
 
 | 文件 | 原始 | deflate -9 |
 | --- | --- | --- |
-| `libcpolar.so` ×3（同一份 32 位 ARM） | 16.46 MB ×3 | 6.57 MB ×3 |
 | `libfrpc.so` ×3（三个不同架构） | 12.75 / 13.06 / 14.54 MB | 4.74 / 5.01 / 5.50 MB |
 | **合计** | **89.75 MB** | **34.97 MB** |
 
@@ -1020,7 +971,6 @@ v4.0.4 做两件事：
    `android:extractNativeLibs="true"`，系统安装时会把压缩的 so 正常解压到
    `nativeLibraryDir`，运行时路径与可执行文件**完全没变**，不涉及 W^X、
    不涉及把二进制写进 `filesDir` 这种会被 targetSdk 29+ 禁止的做法。
-2. 排除 `lib/x86_64/libcpolar.so`。它是 32 位 ARM ELF，x86_64 设备永远执行不了，
    放进去纯占 6.57 MB。`arm64-v8a` / `armeabi-v7a` 两份必须保留——系统只解压
    **primary ABI 那一个目录**，缺一份对应设备就找不到文件。x86_64 上现在由
    「🔬 内核体检」明确提示「请导入对应架构客户端，或只用 ChmlFrp 引擎」。
@@ -1050,7 +1000,6 @@ hierarchy can touch its views. Expected: main Calling: chm-conn-test
 
 ### ③ 3D 启动界面统一 + 切换过渡
 
-原来**三份** 3D 启动代码（统一壳 `UnionSplash` + chm/cpo 各一份 `SplashView`）
 外加**两份**一模一样的 `Fx3d` 数学副本，时长还不一样（1800 / 2300 ms）。
 
 v4.0.4 收拢成 `net.lyu323.unified.SplashStage` 一个渲染核心，三种模式：
@@ -1059,7 +1008,6 @@ v4.0.4 收拢成 `net.lyu323.unified.SplashStage` 一个渲染核心，三种模
 | --- | --- |
 | `MODE_UNION` | 双引擎交叠菱形 + 双层极光光环 |
 | `MODE_CHM` | 旋转二十面体线框（三层描边辉光） |
-| `MODE_CPO` | 三层同心菱形「隧道门」 |
 
 改进：逐段插值的极光渐变光弧（不再是纯色线框）、入场淡入 + 缩放、
 时长统一 **1500ms**（旧 2.3s 太拖）、点一下立即跳过、进度条、统一文字版式；
@@ -1093,7 +1041,6 @@ MainActivity 零改动接入，两份 `Fx3d` 删除。
 
 修复：三档玻璃 alpha 上调到 `0xE2 / 0xF4 / 0xFC`，内容区统一给 `0xF6`
 不透明底，dim 提到 `0.76 / 0.66`。玻璃质感改由**光斑层 + 边缘描边 + 顶部高光**
-承担，不靠「透出背景」——可读性优先。`chm` / `cpo` 两套 `GlassDialog` 同步处理。
 
 ### ⑥ 创意功能
 
@@ -1101,7 +1048,6 @@ MainActivity 零改动接入，两份 `Fx3d` 删除。
   `延迟 23 ms · 优 · ▂▃▅▃▂▇ · 抖动 18 ms`；统一壳可看两个引擎的迷你波形。
   波形用 Unicode `▁▂▃▄▅▆▇█` 按相对区间归一化，零依赖、通知栏也能显示。
 - **🩺 运行健康分**：把延迟(40) / 抖动(20) / 内核(15) / ChmlFrp 登录(15) /
-  Cpolar authtoken(10) 汇总成 0~100 分 + 一句人话建议，一键复制成诊断卡。
   纯读本机缓存，不联网、不上传。
 - **📸 配置快照 / 一键回滚**：每次在控制台保存配置或 YAML 自动留一份，
   最多 5 份，改坏了能回到上一个能跑的状态。只存本机 SP，展示/复制时脱敏，
@@ -1112,7 +1058,6 @@ MainActivity 零改动接入，两份 `Fx3d` 删除。
 
 - 版本号统一 `BuildInfo.VERSION = "4.0.4"` / versionCode 5；
   统一壳底部写死的 `v4.0.1` 修掉
-- `Config.write` / `CpolarConfig.write` 接入自动快照
 - x86_64 缺内置内核时提示改为「导入对应架构 / 或只用 ChmlFrp 引擎」
 - 删除两份无引用的 `Fx3d.java`，源码更干净
 - 权限仍 7 项无新增；`extractNativeLibs="true"` 保持不变
@@ -1123,11 +1068,9 @@ MainActivity 零改动接入，两份 `Fx3d` 删除。
 
 - 压缩的 `lib/*.so` 依赖系统按 `extractNativeLibs="true"` 解压，这是标准行为；
   仍提供 `UNIFIED_LIBS_STORE=1` 回退
-- x86_64 设备不再内置 Cpolar 内核，需自行导入对应架构客户端
 - 延迟是 TCP 握手往返，**不是 ICMP PING**（普通 App 无 raw socket 权限）
 - 未做真机验证，完成本地全量编译 / 签名 / 静态断言
 
-## v4.0.3 · 全新图标 + 令牌机制讲清 + Cpolar 登录/内核优化 + 连接测试
 
 ### ① 换了图标（含兼容性处理）
 
@@ -1165,36 +1108,23 @@ refresh_token 自身到期都会让续期失败并回 `invalid_grant`。
   同时 `Sheet.addButton` 统一 11sp + 最多两行 + 48dp 高度、垂直居中
 - 19 个版本全做成按钮、列表滚不到底：改为「最近 6 条 + 查看全部 20 条时间线 + 归档 + HISTORY.md」
 
-**图 4 cpo 头部**（`cpo/MainActivity`）
-- `Cpolar 启动器` 22sp 且没 `setSingleLine`，右侧还有「联系作者」胶囊和状态 chip，
-  宽度不够就断成「Cpolar 启动 / 器」→ 对齐 chm：19sp + `setSingleLine(true)` + `ellipsize(END)`
 - 标题顶到状态栏/挖孔：两个控制台的 `header()` 顶部 padding 改为
   `status_bar_height + 14dp`，渐变仍延伸到状态栏，文字落在安全区
 - 写死的 `v3.3.0` / `v1.3.0` 统一为 `BuildInfo.label(...)`，合体包里不再出现三个版本号
 
-### ④ Cpolar 为什么没有浏览器授权登录 / 控制台差异
 
-新增 `cpo/BrowserLogin`，如实说明：Cpolar 官方没有开放第三方移动端 OAuth 授权页与回调
-scheme，它的认证是「官网登录 → 后台验证页复制 authtoken → 粘贴到 cpolar.yml」。
 App 不能凭空造授权端点，也不该代管账号密码。能补的官方流程是：
 
 - 「🌐 打开官网登录 / 验证页」一键拉起浏览器
-- 从浏览器回来时 `onResume` 自动识别剪贴板（兼容整行 `cpolar authtoken xxxx`），弹一键导入
 - 「❓ 为什么没有 OAuth 登录」把差异讲清楚，不假装对齐
 
 控制台差异分成两类，写进 [FAQ.md](FAQ.md)：
 **已补齐** 连接测试 / 内核体检 / 看运行日志 / 打开公网地址 / 一键自检 / 启动预检 /
 所有隧道多选 / 账号档案 / 每日提醒 / 通知字段 / 守护重连 / 主题 / 玻璃弹窗 / 隐藏后台。
-**事实差异，不伪造** OAuth 授权登录、签到积分（ChmlFrp 面板有 `/sign`，Cpolar 没有公开端点）、
-多节点自选（Cpolar 节点由服务端分配）、`-u/-p` 官方参数启动（是 ChmlFrp 魔改 frpc 特有）、
-`v2 API 拉取配置`（Cpolar 用本机 YAML + 4040/9200）。
 
-### ⑤ Cpolar 内核问题（图 6）
 
 新增 `KernelInspector`：读真实 ELF 头的 class / machine，结合 `SUPPORTED_ABIS` 与
-`SUPPORTED_32_BIT_ABIS` 给出「可执行 / 需导入」结论，在统一壳、cpo 配置页、兼容报告里都能看。
 
-具体表现与优化见 [FAQ.md](FAQ.md)「Cpolar 内核」一节：内置是 2022 年官方 Linux ARM 客户端
 （ELF32 / 静态 Go），被复制进 3 个 ABI 目录只保证能解压到文件，不等于能执行；
 x86 与纯 64 位 ROM 无法运行；旧版可能与当前服务端 TLS/协议不兼容。
 优化 = 导入官方 ARMv8 64bit 客户端 + 导入后自动校验架构 + 打开官方下载页入口
@@ -1225,25 +1155,20 @@ daemon 线程、只写 sp 缓存）。通知字段从 15 项扩到 **16 项「�
 
 ```
 java.lang.ArrayIndexOutOfBoundsException: length=0; index=1
-  at CpolarService.buildNotificationInner(CpolarService.java:644)
 java.lang.ArrayIndexOutOfBoundsException: length=0; index=0
-  at CpolarService.buildNotificationInner(CpolarService.java:599)
 ```
 
 **根因**：`Traffic.history()` 的契约是 `{上行序列, 下行序列}`（外层恒为 2，
-内层长度 = 已采样点数，`begin()`/`reset()` 后为 0）。v4.0.1 的 `CpolarService`
 把它当成时间序列 `[[up,down], ...]` 使用，写了 `hist[hist.length - 1][0/1]`，
 即 `hist[1][0/1]`；空序列时 `hist[1]` 是 `double[0]`，下标必然越界。
 而 `Traffic.history().length > 0` 恒为 true（外层恒 2），原来的三元判断完全没有保护。
 `chm/MainActivity.java:2338` 用的是正确姿势 `sparkline.set(hist[0], hist[1])`，
-所以只有 Cpolar 侧触发。异常被 v4.0.1 的通知兜底捕获（`CAUGHT`），没闪退，
 但通知降级成极简样式，且守护循环每轮刷新都会写一条栈，几分钟刷满 `crash.log`。
 
 **修复**
 
 - 新增 `Traffic.latest()` / `peaks()`：语义明确、数组长度恒为 2、永不越界；
   `history()` 补上契约注释，禁止调用方自己下标
-- 通知正文抽成纯静态 `CpolarService.composeBig()`，`buildNotificationInner()`
   与 App 内自检共用**同一份逻辑**，杜绝「通知一套、自检一套」的契约漂移
 - 折叠行速度 / 紧凑速度 / 标准速度 / 峰值全部改用 `latest()` / `peaks()`；
   顺手修正「峰值」原来取的是最后一个采样而非真实峰值
@@ -1258,7 +1183,6 @@ java.lang.ArrayIndexOutOfBoundsException: length=0; index=0
 | --- | --- |
 | 🧪 通知体检 | 穷举 10 种字段掩码 × 4 种折叠行 × 3 档密度 × 2 种运行状态 × 3 种地址数量，再加 8 组 chm 数据源契约校验；复用真实 `composeBig()`，任何组合抛异常都出报告。不发通知、不联网 |
 | 🧩 冲突自检 | 核对两套引擎的 SharedPreferences、通知 ID / 渠道 ID、Provider authority、广播 action 前缀、日志文件；运行时实测 sp 键串台、日志实体大小、双服务并存状态 |
-| 📱 设备兼容报告 | 读真实 ELF 头判定 `libfrpc.so` / `libcpolar.so` 架构是否匹配当前 ABI，检查 `SUPPORTED_32_BIT_ABIS`，逐引擎给「可执行 / 需导入自定义内核」，并列出 SDK 26/31/33/34 各档系统限制 |
 | 🕘 版本历史 | 19 个版本时间线，点条目看要点，一键进归档 Release 或仓库 `HISTORY.md` |
 | 💾 脱敏配置摘要 | 只读导出登录态 / 隧道数 / 主题 / 守护开关，不含令牌明文、域名、日志 |
 | 防连点 | 全局按钮 300ms 节流，避免重复拉起服务 / 重复下载 |
@@ -1268,8 +1192,6 @@ java.lang.ArrayIndexOutOfBoundsException: length=0; index=0
 
 ### 冲突 / 屎山代码排查结论
 
-逐项核对，**未发现实质冲突**：`chmlfrp` / `cpolar` / `unified` 三份 sp 物理隔离；
-通知 ID `1/2/3` 与 `11/12` 无交集；渠道 `frp*` / `cpolar*` 无交集；
 两个 Provider authority 不同；广播 action 前缀不同；日志已拆成三个文件。
 两套同名类（Traffic / Units / Theme / Ui / NotifyFields / ApkDownloader 等）
 位于不同包，各自持有独立静态状态，合法且不共享单例。
@@ -1278,7 +1200,6 @@ java.lang.ArrayIndexOutOfBoundsException: length=0; index=0
 `grandTotal()` 重复 2 次、错误的「峰值」口径、通知与自检逻辑分裂。
 
 补上的防御性检查：`ApkDownloader` ZIP 头必须读满 2 字节、
-`CpolarUrls.deserialize` 空数组、`CpolarConfig.deserialize` null 字段、
 chm `MainActivity` ZIP 头判断。
 
 ### 历史归档（仓库 + Release）
@@ -1287,13 +1208,11 @@ chm `MainActivity` ZIP 头判断。
 - 补打 `v4.0.0` tag（指向首个提交）
 - 新建 **prerelease 归档 Release `archive`**：16 个历史 APK + 15 个历史源码 zip
   + 当前版资产。设 prerelease 是为了让 `releases/latest` 仍返回正式版 v4.0.2
-- 早期源码包归档前脱敏：签名密码改 `${KS_PASS}`、剔除混入的 `libcpolar.so`；
   逐包扫描令牌 / 密码 / 私钥 / 二进制 **0 命中**
 - KernelSU fork 与内核移植包属另一 GPL 项目，不混入本归档
 
 ### 「适配所有手机」的如实边界
 
-不能靠一个 APK 承诺：`libcpolar.so` 只有 **ELF32 / ARM** 官方客户端，
 被复制进 3 个 ABI 目录，因此 x86_64 设备与不再提供 32 位兼容层的纯 64 位 ROM
 无法执行。这是第三方闭源二进制的限制，正解是「导入自定义内核」。
 `libfrpc.so` 三个 ABI 目录架构都正确，ChmlFrp 引擎可覆盖 arm64 / armv7 / x86_64。
@@ -1309,7 +1228,6 @@ v4.0.2 用「设备兼容报告」把这件事摆到明面，不做假承诺。
 
 ### 闪退根因（已定位并修复）
 
-`CpolarService.buildNotification()` 里调用了 `CpolarApi.panelSummary(this)`，
 后者**同步** `HttpURLConnection GET 127.0.0.1:4040`；而 `buildNotification()`
 在 `Service.onCreate() → startForeground()` 的**主线程**被调用，且通知字段默认全开
 （含「面板」字段）→ `NetworkOnMainThreadException` → 进程被杀，
@@ -1332,7 +1250,6 @@ v4.0.2 用「设备兼容报告」把这件事摆到明面，不做假承诺。
   下次打开壳显示红色「上次出现异常」条，可查看 / 复制 / 清空；真正会触发异常的同步网络已修掉
 - 两个 Service 的 `onCreate` 都会安装捕获器，从广播 / 开机路径拉起也生效
 
-另修掉 **Cpolar 控制台里另一类闪退点**：`CpolarApi.fetchLocal()` / `test()`
 原先在「一键自检 / 面板状态 / 启动预检 / 登录校验」里被主线程直接调用，
 同样会触发 `NetworkOnMainThreadException`。现在主线程一律只读缓存，
 真实请求由轮询线程与「节点连通测试」的子线程完成。
@@ -1347,7 +1264,6 @@ v4.0.2 用「设备兼容报告」把这件事摆到明面，不做假承诺。
 ### 日志隔离（合体遗留问题）
 
 v4.0.0 两个引擎都写同一个 `filesDir/runtime.log`，日志会互相混在一起、互相清空。
-现在拆成 **`runtime_chm.log` / `runtime_cpo.log` / `crash.log`**，
 并在首次启动把旧 `runtime.log` 归档复制成两份，历史不丢。
 
 ### UI 重做
@@ -1371,29 +1287,21 @@ v4.0.0 两个引擎都写同一个 `filesDir/runtime.log`，日志会互相混�
 
 ## v4.0.0 · 双引擎合体（重大更新）
 
-把 **ChmlFrp v3.3.0（arm64 + 全架构两个版本）** 与 **Cpolar v1.4.0** 合并进
 **一个 APK、一套源码、一个新仓库**。这是全新应用，不是旧版覆盖升级。
 
 ### 一个包里有什么
 
 - **两套完整控制台 UI，一行未删**：`net.lyu323.unified.chm.*`（37 个类）与
-  `net.lyu323.unified.cpo.*`（40 个类）原样保留，由统一壳 `UnifiedActivity`
   作为唯一 LAUNCHER 切换。进哪个控制台，就是原来那个 App 的全部功能与界面。
 - **ChmlFrp 的两个架构版本合进同一个包**：`lib/arm64-v8a/libfrpc.so`（ChmlFrp 魔改
   0.51.2，只认 INI）、`lib/armeabi-v7a/libfrpc.so`、`lib/x86_64/libfrpc.so`
   （fatedier frp 0.61.1，支持 TOML）。`Kernel` 类仍按真实 ABI 自动判定格式并拦截不兼容配置。
-- **Cpolar 内核**：`libcpolar.so`（官方 2022 年 32 位 ARM 客户端）在**每个 ABI 目录各放一份**，
-  否则 64 位设备只解压 `arm64-v8a` 时会找不到 cpolar 内核。
-- **两个引擎可同时运行**：服务、通知渠道、通知 ID（ChmlFrp 1/2/3、Cpolar 11/12）、
-  SharedPreferences（`chmlfrp` / `cpolar`）、配置与令牌全部隔离，互不覆盖。
 - **统一壳新增**：双引擎状态总览、可关闭的 3D 双线框启动特效、统一检查更新与
   App 内本地下载、一次同意覆盖两个引擎的免责声明、三个仓库入口、脱敏运行诊断。
 
 ### 功能清单（两套相加，不是二选一）
 
-| 能力 | ChmlFrp 引擎 | Cpolar 引擎 |
 | --- | --- | --- |
-| 内核 / 配置 | frpc + INI（arm64 魔改）/ TOML（其它 ABI） | cpolar + cpolar.yml |
 | 认证 | OAuth2+PKCE、refresh_token 续期、Token 直登、多账号 | authtoken、多账号本机档案、剪贴板导入 |
 | 守护 | 单循环 + 代次 + 8 秒去抖 + 不可重连错误判定 | 同左（v1.4.0 对齐） |
 | 通知栏 | 15 字段多选 / 三档密度 / 5 组动作 / 3 秒速度刷新 | 同左 |
@@ -1411,17 +1319,13 @@ v4.0.0 两个引擎都写同一个 `filesDir/runtime.log`，日志会互相混�
 | `lib/arm64-v8a/libfrpc.so` | ELF64 | ChmlFrp 魔改 0.51.2，只认 INI |
 | `lib/armeabi-v7a/libfrpc.so` | ELF32 | fatedier frp 0.61.1，支持 TOML |
 | `lib/x86_64/libfrpc.so` | ELF64 | fatedier frp 0.61.1，支持 TOML |
-| **每个 ABI 目录的 `libcpolar.so`** | **ELF32 (ARM)** | Cpolar 官方 2022 年 32 位 ARM 客户端 |
 
-`libcpolar.so` 是 **32 位 ARM ELF**。Android 安装多 ABI 的 APK 时只解压设备对应的那一个
 ABI 目录，所以在每个目录都放一份，保证 64 位设备也能读到实体文件；但它是 32 位程序，
 **在纯 64 位 ROM 或 x86 / x86_64 设备上可能无法执行**（x86 设备还需 ARM 翻译层）。
 两套控制台都有「导入自定义内核」，遇到这种情况请换成与设备匹配的版本。
-这不是合体引入的缺陷，原来 Cpolar 单 APK 也只有这一个 32 位 ARM 内核。
 
 ### 统一更新源
 
-三个入口（壳 / ChmlFrp 控制台 / Cpolar 控制台）现在都查
 `https://api.github.com/repos/lyu323/unified-launcher/releases/latest`，
 不再各查各的旧仓库；三个旧仓库链接在壳里都保留为只读展示入口。
 
@@ -1430,9 +1334,6 @@ ABI 目录，所以在每个目录都放一份，保证 64 位设备也能读到
 1. **新包名 `net.lyu323.unified`**：与旧版不是同一个应用，**不能覆盖安装**，
    旧 App 的令牌 / authtoken / 配置 / 隧道缓存不会自动迁移，请重新登录；
    可与两个旧 App 同时安装（包名不同、互不冲突）。
-2. **Cpolar 官方没有公开 OAuth / refresh_token / 签到 / 积分接口**，合体版仍然不伪造；
-   `-u/-p`、`--strict-config` 是 frp 系内核特有参数，没有硬塞给 cpolar。
-3. 内置内核全是**第三方闭源二进制**，不随源码分发；Cpolar 是 32 位 ARM，
    在纯 64 位 ROM 或 x86 设备上可能需要导入自定义内核。
 4. 两个 `TrafficStats` 统计的是**同一个 UID**（同一个 App），
    两套控制台显示的流量数值都反映整个合体包的流量，可能与各自面板数字不同。

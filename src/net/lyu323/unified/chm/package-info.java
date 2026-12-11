@@ -12,7 +12,6 @@
  *   <li>{@link net.lyu323.unified.chm.Ui} —— 纯代码画的组件与 21 套主题色板</li>
  * </ul>
  *
- * 注意：这里所有 SharedPreferences、日志文件、通知渠道都和 cpo 包互相隔离，
  * 两个引擎可以同时运行，互不干扰。
  */
 package net.lyu323.unified.chm;

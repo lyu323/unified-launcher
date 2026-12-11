@@ -62,7 +62,7 @@ public class UnifiedActivity extends Activity {
     private static final int PINKBG = 0xFFFCEBF0;
     private static final int DARK   = 0xFF3A3035;
     private static final String[] TABS = {"\u96a7\u9053", "\u8282\u70b9", "\u65e5\u5fd7", "\u529f\u80fd", "\u6211\u7684", "\u8bbe\u7f6e"};
-    private static final String[] ENGINE_TAG = {"CHM", "CPO"};
+    private static final String[] ENGINE_TAG = {"CHM"};
 
     private SharedPreferences sp;
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -121,7 +121,7 @@ public class UnifiedActivity extends Activity {
     private long lastPull = 0;
 
     public static final class Card {
-        public String src = "CHM";       // CHM / CPO
+        public String src = "CHM";       // CHM
         public String id = "", name = "", type = "", official = "", local = "";
         public String node = "", domain = "", conn = "", extra = "";
         public boolean running = false;
@@ -196,7 +196,7 @@ public class UnifiedActivity extends Activity {
                 try { ensureLogin(); } catch (Throwable ignored) {}
                 // 第十七步：服务明确判失败后自动复位，卡片回到「启动」，不再一直挂「重连中」
                 try {
-                    boolean failed = net.lyu323.unified.chm.FrpService.isFailed() || net.lyu323.unified.cpo.CpolarService.isFailed();
+                    boolean failed = net.lyu323.unified.chm.FrpService.isFailed();
                     if (failed && !chmWarned) {
                         chmWarned = true;
                         saveActiveNames(new java.util.LinkedHashSet<String>());
@@ -576,7 +576,6 @@ public class UnifiedActivity extends Activity {
         if (c.node.length() > 0)
             card.addView(title("\u8282\u70b9\uff1a" + c.node, 14, false), lp(0, 10));
 
-        // 连接行：HTTP 给可点域名；端口型给「远程端口：x（本地 y）」；CPO 只给本地
         String local = c.extra.length() > 0 ? c.extra.split("  \u00b7")[0].trim() : "";
         String dom = c.domain;
         boolean portLike = dom.length() > 0;
@@ -786,8 +785,7 @@ public class UnifiedActivity extends Activity {
         TextView t = title(head, 21, true);
         t.setSingleLine(false);
         detailBoxV.addView(t, lp(0, 4));
-        detailBoxV.addView(sub(c.src.equals("CPO") ? "CPO  \u00b7  cpolar \u672c\u673a\u914d\u7f6e"
-                : "CHM  \u00b7  ChmlFrp \u5b98\u65b9\u6570\u636e", 12), lp(0, 5));
+        detailBoxV.addView(sub("CHM  \u00b7  ChmlFrp \u5b98\u65b9\u6570\u636e", 12), lp(0, 5));
         detailBoxV.addView(hair(12));
 
         if (raw != null) {
@@ -821,12 +819,6 @@ public class UnifiedActivity extends Activity {
             String in = humanBytes(pick(raw, "today_traffic_in")), out = humanBytes(pick(raw, "today_traffic_out"));
             if (in.length() > 0 || out.length() > 0)
                 detailBoxV.addView(detailRow("\u4eca\u65e5\u6d41\u91cf", "\u5165 " + in + "  /  \u51fa " + out, false), lp(0, 0));
-        } else if ("CPO".equals(c.src)) {
-            if (c.node.length() > 0) detailBoxV.addView(detailRow("\u5730\u533a", c.node, false), lp(0, 0));
-            if (c.extra.length() > 0) detailBoxV.addView(detailRow("\u672c\u5730\u670d\u52a1", c.extra, false), lp(0, 0));
-            if (c.type.length() > 0) detailBoxV.addView(detailRow("\u534f\u8bae", c.type, false), lp(0, 0));
-            if (c.domain.length() > 0) detailBoxV.addView(detailRow("\u8fde\u63a5", c.domain, true), lp(0, 0));
-            detailBoxV.addView(sub("cpolar \u5b98\u65b9\u65e0\u516c\u5f00\u96a7\u9053\u8be6\u60c5\u63a5\u53e3\uff0c\u4ee5\u4e0a\u4e3a\u672c\u673a cpolar.yml \u771f\u5b9e\u914d\u7f6e", 11), lp(0, 14));
         } else {
             detailBoxV.addView(sub("\u6b63\u5728\u4ece\u5b98\u65b9\u83b7\u53d6\u8be5\u96a7\u9053\u8be6\u60c5\u2026\uff0c\u8bf7\u7a0d\u5019\u6216\u70b9\u53f3\u4e0a\u89d2\u5237\u65b0", 12), lp(0, 16));
         }
@@ -969,7 +961,6 @@ public class UnifiedActivity extends Activity {
 
     private void menuDetail(Card c) { tunnelDetail(c); }
 
-    /** 真配置：CHM 调官方 /tunnel_config，CPO 读本机 cpolar.yml；拉不到就说明原因。 */
     private void menuConfig(final Card c) {
         final AlertDialog d = new AlertDialog.Builder(this)
             .setTitle("\u542f\u52a8\u914d\u7f6e \u00b7 " + c.title())
@@ -1004,7 +995,7 @@ public class UnifiedActivity extends Activity {
                 : (dom.length() > 0 ? (c.node.length() > 0 ? c.node + ":" + dom : dom) : "");
         String msg = link.length() > 0
                 ? "\u94fe\u63a5\uff1a" + link
-                  + "\n\n\u6765\u6e90\uff1a" + ("CHM".equals(c.src) ? "\u5b98\u65b9 /tunnel \u7684 dorp \u5b57\u6bb5" : "\u672c\u673a cpolar.yml")
+                  + "\n\n\u6765\u6e90\uff1a\u5b98\u65b9 /tunnel \u7684 dorp \u5b57\u6bb5"
                   + "\n\u8bf4\u660e\uff1a\u5b98\u65b9\u65e0\u300c\u4e00\u6b21\u6027\u6388\u6743\u94fe\u63a5\u300d\u516c\u5f00\u63a5\u53e3\uff0c\u6b64\u5904\u53ea\u5206\u4eab\u771f\u5b9e\u8fde\u63a5\u5730\u5740"
                 : "\u8be5\u96a7\u9053\u5b98\u65b9\u672a\u8fd4\u56de\u8fde\u63a5\u5730\u5740\uff0c\u65e0\u6cd5\u751f\u6210\u94fe\u63a5\uff08\u4e0d\u7f16\u5047\u5730\u5740\uff09";
         AlertDialog.Builder b = new AlertDialog.Builder(this)
@@ -1025,7 +1016,7 @@ public class UnifiedActivity extends Activity {
     /** 不假装升级成功：展示该隧道全部真实字段 + 前往官方面板。 */
     private void menuUpgrade(final Card c) {
         StringBuilder m = new StringBuilder();
-        m.append("\u6765\u6e90\uff1a").append("CHM".equals(c.src) ? "ChmlFrp \u5b98\u65b9 /tunnel" : "\u672c\u673a cpolar.yml").append('\n');
+        m.append("\u6765\u6e90\uff1a").append("ChmlFrp \u5b98\u65b9 /tunnel").append('\n');
         if (c.id.length() > 0) m.append("\u96a7\u9053 ID\uff1a").append(c.id).append('\n');
         m.append("\u540d\u79f0\uff1a").append(c.name).append('\n');
         if (c.type.length() > 0) m.append("\u7c7b\u578b\uff1a").append(c.type.toUpperCase()).append('\n');
@@ -1052,7 +1043,7 @@ public class UnifiedActivity extends Activity {
                  : "\u5df2\u53d6\u6d88\u81ea\u542f\uff1a" + c.name);
     }
 
-    private void menuEdit(final Card c) { if ("CPO".equals(c.src)) openCpoSite(); else openPanel();; }
+    private void menuEdit(final Card c) { openPanel(); }
 
     private void menuDisable(final Card c) {
         String k = markKey(c, "disabled");
@@ -1108,12 +1099,6 @@ public class UnifiedActivity extends Activity {
 
 
     private String fetchMenuConfig(Card c) {
-        if ("CPO".equals(c.src)) {
-            try {
-                String y = net.lyu323.unified.cpo.CpolarConfig.read(this);
-                return y.trim().length() > 0 ? y : "\u672c\u673a cpolar.yml \u4e3a\u7a7a\uff0c\u8bf7\u5148\u4fdd\u5b58 authtoken";
-            } catch (Throwable e) { return "\u672c\u673a\u914d\u7f6e\u8bfb\u53d6\u5931\u8d25\uff1a" + e.getMessage(); }
-        }
         try {
             String t = token();
             if (t.length() == 0) return "\u672a\u767b\u5f55\uff0c\u65e0\u6cd5\u62c9\u53d6\u5b98\u65b9\u914d\u7f6e";
@@ -1126,10 +1111,7 @@ public class UnifiedActivity extends Activity {
     }
 
     private String forceOff(Card c) {
-        if ("CPO".equals(c.src)) {
-            try { stopCpo(); } catch (Throwable ignored) {}
-            return "\u5df2\u505c\u6b62 Cpolar \u672c\u673a\u670d\u52a1\uff08\u5b98\u65b9\u65e0\u516c\u5f00\u5f3a\u5236\u4e0b\u7ebf\u63a5\u53e5\uff09";
-        }
+
         try { stopChmAll(); } catch (Throwable ignored) {}
         boolean cleared = false;
         try {
@@ -2023,39 +2005,6 @@ public class UnifiedActivity extends Activity {
         card.addView(chmActions, new LinearLayout.LayoutParams(MATCH, WRAP));
 
         }
-        LinearLayout cpo = new LinearLayout(this);
-        cpo.setOrientation(LinearLayout.VERTICAL);
-        cpo.setPadding(dp(15), dp(13), dp(15), dp(13));
-        GradientDrawable cg = new GradientDrawable();
-        cg.setColor(CARD); cg.setCornerRadius(dp(16)); cg.setStroke(1, LINE);
-        cpo.setBackground(cg);
-        cpo.addView(title("CPO  \u00b7  cpolar \u672c\u673a", 14, true), lp(0, 0));
-        String ct = getSharedPreferences("cpolar", MODE_PRIVATE).getString("token", "");
-        cpo.addView(sub("authtoken  " + (ct.length() > 0
-                ? net.lyu323.unified.cpo.CpolarOfficial.mask(ct) + " \u00b7 \u5df2\u5199\u5165\u672c\u673a cpolar.yml"
-                : "\u672a\u4fdd\u5b58 \u00b7 \u53bb\u63a7\u5236\u53f0\u300c\u9a8c\u8bc1\u300d\u590d\u5236"), 11), lp(0, 6));
-        cpo.addView(sub(net.lyu323.unified.cpo.CpolarOfficial.ymlLine(this), 11), lp(0, 4));
-        cpo.addView(sub(net.lyu323.unified.cpo.CpolarOfficial.localLine(this), 11), lp(0, 4));
-        cpo.addView(sub("\u5728\u7ebf\u96a7\u9053\u4ee5\u5b98\u7f51\u540e\u53f0\u300c\u72b6\u6001 \u2192 \u5728\u7ebf\u96a7\u9053\u5217\u8868\u300d\u4e3a\u51c6 \u00b7 \u514d\u8d39\u968f\u673a\u57df\u540d 24 \u5c0f\u65f6\u53d8\u5316", 10), lp(0, 5));
-        LinearLayout cpoRow = new LinearLayout(this);
-        cpoRow.setOrientation(LinearLayout.HORIZONTAL);
-        cpoRow.setPadding(0, dp(10), 0, 0);
-        View b1 = btn("\u767b\u5f55 / \u5207\u6362 CPO", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { loginDialog(); }
-        });
-        LinearLayout.LayoutParams q1 = new LinearLayout.LayoutParams(0, WRAP, 1);
-        q1.rightMargin = dp(6); cpoRow.addView(b1, q1);
-        View b2 = btn("\u6253\u5f00 cpolar \u5b98\u7f51", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { openCpoSite(); }
-        });
-        LinearLayout.LayoutParams q2 = new LinearLayout.LayoutParams(0, WRAP, 1);
-        q2.leftMargin = dp(6); cpoRow.addView(b2, q2);
-        cpo.addView(cpoRow, new LinearLayout.LayoutParams(MATCH, WRAP));
-        cpo.addView(btn("CPO \u00b7 \u5b98\u65b9\u4fe1\u606f\u4e0e\u5de5\u5177", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { cpoOfficialDialog(); }
-        }), lp(0, 8));
-        userBoxV.addView(cpo, lp(0, 12));
-
         finishRefresh();
     }
 
@@ -2156,7 +2105,7 @@ public class UnifiedActivity extends Activity {
         return line;
     }
     private String linkShort() {
-        String s = LinkTruth.readAny(this, "chmlfrp", "cpolar")[0];
+        String s = LinkTruth.readAny(this, "chmlfrp")[0];
         if (LinkTruth.OK.equals(s)) return "✓ 可访问";
         if (LinkTruth.VHOST.equals(s)) return "⚠ 未命中";
         if (LinkTruth.NOREPLY.equals(s)) return "⚠ 无响应";
@@ -2309,7 +2258,7 @@ public class UnifiedActivity extends Activity {
         b.append("ROM ").append(RomCompat.rom()).append('\n');
         b.append("电池 ").append(RomCompat.batteryLine(this)).append('\n');
         b.append("内核 ").append(kernelDiag()).append('\n');
-        b.append("链路 ").append(LinkTruth.diag(this, "chmlfrp", "cpolar")).append('\n');
+        b.append("链路 ").append(LinkTruth.diag(this, "chmlfrp")).append('\n');
         b.append("登录 ").append(CredVault.diag(this)).append('\n');
         b.append("配置 ").append(configText()).append('\n');
         b.append("时间 ").append(nowHms());
@@ -2914,12 +2863,10 @@ public class UnifiedActivity extends Activity {
                 new View.OnClickListener() { @Override public void onClick(View v) { openUrl("https://panel.chmlfrp.net/"); } }),
             communityRow("\u25a4", green, "使用文档", "官网首页点「使用文档」，三步上手",
                 new View.OnClickListener() { @Override public void onClick(View v) { openUrl("https://www.chmlfrp.net/"); } }),
-            communityRow("\u25c9", purple, "Cpolar 控制台", "状态 \u2192 在线隧道列表 / 验证 authtoken / 实名认证",
-                new View.OnClickListener() { @Override public void onClick(View v) { openUrl(net.lyu323.unified.cpo.CpolarOfficial.DASH); } }),
             communityRow("\u2318", orange, "开源仓库", "源码与每次更新的完整说明",
                 new View.OnClickListener() { @Override public void onClick(View v) { openUrl("https://github.com/lyu323/unified-launcher"); } })
         };
-        communityGroup(box, "官方入口", "5 个", g1);
+        communityGroup(box, "官方入口", "4 个", g1);
 
         View[] g2 = {
             communityRow("\u2726", pink, "QQ 交流群", "原生唤起 QQ，未安装自动回退浏览器",
@@ -2978,12 +2925,12 @@ public class UnifiedActivity extends Activity {
         View[] g4 = {
             communityRow("\u2139", pink, "当前版本", "v" + appVersion() + "  ·  " + RomCompat.rom(), null),
             communityRow("\u2699", blue, "内核适配", kernelDiag(), null),
-            communityRow("\u25c9", green, "链路真相", LinkTruth.diag(this, "chmlfrp", "cpolar"), null),
+            communityRow("\u25c9", green, "链路真相", LinkTruth.diag(this, "chmlfrp"), null),
             communityRow("\u26a0", orange, "免责声明", "本工具仅做内网穿透展示，请合规使用",
                 new View.OnClickListener() { @Override public void onClick(View v) {
                     simpleDialog("免责声明",
                         "本客户端只负责同步官方隧道状态、本地探活与展示，不提供穿透服务端能力。\n\n"
-                      + "隧道「在线」与是否放行由 ChmlFrp / Cpolar 服务端判定；"
+                      + "隧道「在线」与是否放行由 ChmlFrp 服务端判定；"
                       + "官网亦说明会封禁违规黑名单 IP，客户端不能替服务端解封或改状态。\n\n"
                       + "请自行做好访问控制与数据备份，勿在公网暴露敏感服务。");
                 } })
@@ -3652,7 +3599,7 @@ public class UnifiedActivity extends Activity {
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(MATCH, 1);
         hp.topMargin = dp(9); hp.bottomMargin = dp(6);
         body.addView(hr, hp);
-        body.addView(sub("来源：官方 /tunnel 的 dorp / nport / localip（CPO 为本机 cpolar.yml）", 10), lp(0, 2));
+        body.addView(sub("来源：官方 /tunnel 的 dorp / nport / localip", 10), lp(0, 2));
 
         View cp = btn("复制公网", true, new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -3688,7 +3635,7 @@ public class UnifiedActivity extends Activity {
 
     private String readLogText() {
         StringBuilder b = new StringBuilder();
-        String[] files = {"runtime.log", "runtime_chm.log", "runtime_cpo.log"};
+        String[] files = {"runtime.log", "runtime_chm.log"};
         for (int k = 0; k < files.length; k++) {
             java.io.File f = new java.io.File(getFilesDir(), files[k]);
             if (!f.exists()) continue;
@@ -3703,7 +3650,7 @@ public class UnifiedActivity extends Activity {
     }
     private java.util.List<String> logLines() {
         java.util.ArrayList<String> raw = new java.util.ArrayList<String>();
-        String[] files = {"runtime.log", "runtime_chm.log", "runtime_cpo.log"};
+        String[] files = {"runtime.log", "runtime_chm.log"};
         for (int k = 0; k < files.length; k++) {
             java.io.File f = new java.io.File(getFilesDir(), files[k]);
             if (!f.exists()) continue;
@@ -3745,8 +3692,8 @@ public class UnifiedActivity extends Activity {
     private static boolean isKnownTag(String t) {
         String l = t.toLowerCase();
         return l.contains("service") || l.contains("daemon") || l.contains("frpc")
-                || l.contains("cpolar") || t.contains("\u5b88\u62a4") || t.equals("APP")
-                || l.contains("chm") || l.contains("cpo") || l.contains("oauth")
+                || t.contains("\u5b88\u62a4") || t.equals("APP")
+                || l.contains("chm") || l.contains("oauth")
                 || t.contains("\u96a7\u9053") || t.contains("\u8282\u70b9")
                 || t.contains("\u914d\u7f6e") || t.contains("\u5185\u6838")
                 || t.contains("\u7f51\u7ad9") || t.contains("\u7ed1\u5b9a")
@@ -3830,7 +3777,7 @@ public class UnifiedActivity extends Activity {
     }
 
     private void clearLog() {
-        String[] fs = {"runtime.log", "runtime_chm.log", "runtime_cpo.log"};
+        String[] fs = {"runtime.log", "runtime_chm.log"};
         for (int i = 0; i < fs.length; i++)
             try { new java.io.File(getFilesDir(), fs[i]).delete(); } catch (Throwable ignored) {}
         logEx("系统", "I", "日志已清空（含内核日志）"); renderLog();
@@ -3996,7 +3943,7 @@ public class UnifiedActivity extends Activity {
                     + "  ·  自动恢复 " + pp.getInt("autoRecover", 0) + " 次"), lp(0, 4));
             String[] lt = truth();
             setBoxV.addView(kv("链路真相", nz(lt[1], "隧道未运行")), lp(0, 4));
-            TextView ld = sub(LinkTruth.diag(this, "chmlfrp", "cpolar"), 10);
+            TextView ld = sub(LinkTruth.diag(this, "chmlfrp"), 10);
             ld.setSingleLine(false); setBoxV.addView(ld, lp(0, 3));
             setBoxV.addView(kv("本地探活", "本机 " + nz(probeLocal(), "—")
                     + "  ·  公网 " + nz(probePublic(), "—")), lp(0, 4));
@@ -4297,9 +4244,8 @@ public class UnifiedActivity extends Activity {
         sp.edit().putBoolean("setBoot", on).commit();
         try {
             getSharedPreferences("chmlfrp", MODE_PRIVATE).edit().putBoolean("autostart", on).commit();
-            getSharedPreferences("cpolar", MODE_PRIVATE).edit().putBoolean("autostart", on).commit();
 
-            String[] cs = new String[]{"net.lyu323.unified.chm.BootReceiver", "net.lyu323.unified.cpo.BootReceiver"};
+            String[] cs = new String[]{"net.lyu323.unified.chm.BootReceiver"};
             for (int i = 0; i < cs.length; i++) {
                 getPackageManager().setComponentEnabledSetting(
                     new ComponentName(this, cs[i]),
@@ -4318,7 +4264,7 @@ public class UnifiedActivity extends Activity {
             if (autoBootDone) return;
             autoBootDone = true;
             if (!sp.getBoolean("setAutoBoot", true)) return;
-            try { if (net.lyu323.unified.chm.Config.current(UnifiedActivity.this).exists() && net.lyu323.unified.chm.Config.current(UnifiedActivity.this).length() > 0) doStartChm(""); if (getSharedPreferences("cpolar", MODE_PRIVATE).getString("token", "").length() > 0) startCpo();; } catch (Throwable ignored) {}
+            try { if (net.lyu323.unified.chm.Config.current(UnifiedActivity.this).exists() && net.lyu323.unified.chm.Config.current(UnifiedActivity.this).length() > 0) doStartChm(""); } catch (Throwable ignored) {}
         }
     };
 
@@ -4475,13 +4421,13 @@ public class UnifiedActivity extends Activity {
         try { return getSharedPreferences("chmlfrp", MODE_PRIVATE).getString("probeMsg", ""); }
         catch (Throwable t) { return ""; }
     }
-    private String probeBadge() { return LinkTruth.badge(this, "chmlfrp", "cpolar"); }
+    private String probeBadge() { return LinkTruth.badge(this, "chmlfrp"); }
     private String webTruth() {
         if (!net.lyu323.unified.BuiltinWeb.isRunning()) return "○ 未运行";
         String[] t = truth();
         if (LinkTruth.OK.equals(t[0])) return "✓ 本地与公网均可访问";
         if (LinkTruth.IDLE.equals(t[0])) return "● 运行中（正在确认链路…）";
-        String full = LinkTruth.full(this, "chmlfrp", "cpolar");
+        String full = LinkTruth.full(this, "chmlfrp");
         return full.length() > 0 ? full : "● 运行中（正在探活…）";
     }
 
@@ -4554,10 +4500,6 @@ public class UnifiedActivity extends Activity {
 
     private long lastEnsureLogin = 0;
 
-    private String cpoToken() {
-        try { return getSharedPreferences("cpolar", MODE_PRIVATE).getString("token", ""); }
-        catch (Throwable t) { return ""; }
-    }
     private long vaultLong(String s) {
         try { return Long.parseLong(s); } catch (Throwable t) { return 0; }
     }
@@ -4567,20 +4509,12 @@ public class UnifiedActivity extends Activity {
             sp.edit().remove("oauthRefresh").remove("oauthExpiresAt")
                     .putBoolean("vaultClearedByUser", false)
                     .putString("loginSource", src).commit();
-            String cpo = src.indexOf("cpo") >= 0 ? t : cpoToken();
-            CredVault.save(this, t, "", cpo, src, 0);
+            CredVault.save(this, t, "", "", src, 0);
             CredVault.note(this, "凭据已写入保险箱 · " + src);
             logEx("登录", "I", "凭据写入保险箱 · 来源 " + src + " · 长度 " + t.length());
         } catch (Throwable ignored) {}
     }
-    private void rememberCpo(String t) {
-        try {
-            sp.edit().putBoolean("vaultClearedByUser", false).commit();
-            CredVault.save(this, token(), sp.getString("oauthRefresh", ""), t, "cpo-authtoken",
-                    sp.getLong("oauthExpiresAt", 0));
-            CredVault.note(this, "Cpolar authtoken 已写入保险箱");
-        } catch (Throwable ignored) {}
-    }
+
     private void onUserLogout() {
         try {
             sp.edit().putBoolean("vaultClearedByUser", true)
@@ -4610,11 +4544,6 @@ public class UnifiedActivity extends Activity {
                 sp.edit().putString("oauthRefresh", v[1])
                         .putLong("oauthExpiresAt", vaultLong(v[5])).commit();
                 logEx("登录", "I", "已补齐 refresh_token 与过期时间（保险箱）");
-            }
-            if (v[2].length() > 0) {
-                android.content.SharedPreferences cp = getSharedPreferences("cpolar", MODE_PRIVATE);
-                if (cp.getString("token", "").length() == 0)
-                    cp.edit().putString("token", v[2]).commit();
             }
         } catch (Throwable ignored) {}
     }
@@ -4659,7 +4588,7 @@ public class UnifiedActivity extends Activity {
                                 .putString("loginSource", "oauth").commit();
                         getSharedPreferences("chmlfrp", MODE_PRIVATE).edit()
                                 .putString("token", at).commit();
-                        CredVault.save(UnifiedActivity.this, at, rt2, cpoToken(), "oauth", exp);
+                        CredVault.save(UnifiedActivity.this, at, rt2, "", "oauth", exp);
                         CredVault.bump(UnifiedActivity.this, "renewOk");
                         CredVault.note(UnifiedActivity.this, "自动续期成功 · 新令牌已写入保险箱");
                         logEx("登录", "I", "OAuth 令牌静默续期成功 · 下次过期 "
@@ -4709,8 +4638,8 @@ public class UnifiedActivity extends Activity {
     }
 
     /** 第二十步：所有 UI 读同一份「链路真相」，不再各算各的。 */
-    private String[] truth() { return LinkTruth.readAny(this, "chmlfrp", "cpolar"); }
-    private boolean truthWarning() { return LinkTruth.isWarning(this, "chmlfrp", "cpolar"); }
+    private String[] truth() { return LinkTruth.readAny(this, "chmlfrp"); }
+    private boolean truthWarning() { return LinkTruth.isWarning(this, "chmlfrp"); }
     private void forceRefreshOfficial() {
         lastPull = 0;
         try { pullRemote(true); } catch (Throwable ignored) {}
@@ -4913,16 +4842,7 @@ public class UnifiedActivity extends Activity {
             }
         return b.length() > 0 ? b.toString() : "无";
     }
-    private String cpoDetailLine() {
-        StringBuilder b = new StringBuilder();
-        for (int i = 0; i < cards.size(); i++) {
-            Card c = cards.get(i);
-            if (!"CPO".equals(c.src)) continue;
-            if (b.length() > 0) b.append("  |  ");
-            b.append(cardDetail(c));
-        }
-        return b.length() > 0 ? b.toString() : "无";
-    }
+
 
     /** 把真实隧道信息写进前台服务读的 chmlfrp SharedPreferences，通知栏不再是一排 —。 */
     private void pushChmNotifyMeta(java.util.List<Card> list) {
@@ -4979,14 +4899,7 @@ public class UnifiedActivity extends Activity {
                 .commit();
         } catch (Throwable ignored) {}
     }
-    /** Cpolar 前台服务的通知字段掩码/密度也打开真全量。 */
-    private void pushCpoNotifyMeta() {
-        try {
-            getSharedPreferences("cpolar", MODE_PRIVATE).edit()
-                .putInt("notifyDensity", 2).putLong("notifyFields", -1L)
-                .putBoolean("notifySpeed", true).commit();
-        } catch (Throwable ignored) {}
-    }
+
 
     /** 静态刷新箭头。 */
     private static final class RefreshIcon extends View {
@@ -5134,9 +5047,7 @@ public class UnifiedActivity extends Activity {
         onUserLogout();
         sp.edit().remove("token").remove("oauthRefresh").remove("oauthState").remove("oauthVerifier").commit();
         getSharedPreferences("chmlfrp", MODE_PRIVATE).edit().remove("token").commit();
-        getSharedPreferences("cpolar", MODE_PRIVATE).edit().remove("token").commit();
         userTitle = ""; userMail = ""; userFields.clear(); cards.clear(); nodes.clear();
-        reloadCpo();
         refreshInfo(); renderUser(); renderSecurity(); renderTunnelCards(); renderNodeCards();
         toast("\u5df2\u9000\u51fa\u767b\u5f55");
     }
@@ -5155,25 +5066,6 @@ public class UnifiedActivity extends Activity {
         b.addView(btn("\u6253\u5f00 ChmlFrp \u5b98\u7f51", false, new View.OnClickListener() {
             @Override public void onClick(View v) { openPanel(); }
         }), lp(0, 5));
-        b.addView(hair(10));
-        b.addView(sub("CPO  \u00b7  cpolar \u8d26\u53f7", 11), lp(0, 9));
-        b.addView(btn("\u7c98\u8d34 authtoken", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { pasteCpoDialog(); }
-        }), lp(0, 7));
-        b.addView(btn("\u6253\u5f00 cpolar \u5b98\u7f51", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { openCpoSite(); }
-        }), lp(0, 5));
-
-        b.addView(sub("\u5b98\u65b9\u56db\u6b65\uff1a\u63a7\u5236\u53f0\u590d\u5236 authtoken \u2192 \u7c98\u8d34\u5199\u5165\u672c\u673a yml \u2192 \u53ef\u9009\u5b9e\u540d\u8ba4\u8bc1 \u2192 \u96a7\u9053\u9875\u70b9\u542f\u52a8\uff1bApp \u5df2\u5185\u7f6e\u5185\u6838\uff0c\u65e0\u9700\u6267\u884c ./cpolar \u547d\u4ee4\u3002", 10), lp(0, 6));
-        b.addView(btn("\u6253\u5f00\u63a7\u5236\u53f0\u590d\u5236 authtoken", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { openUrl(net.lyu323.unified.cpo.CpolarOfficial.GET_STARTED); }
-        }), lp(0, 5));
-        b.addView(btn("\u67e5\u770b\u672c\u673a cpolar.yml", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { showCpoYmlDialog(); }
-        }), lp(0, 5));
-        b.addView(btn("CPO \u00b7 \u5b98\u65b9\u4fe1\u606f\u4e0e\u5de5\u5177", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { cpoOfficialDialog(); }
-        }), lp(0, 5));
         AlertDialog dlg = new AlertDialog.Builder(this).setTitle("\u8d26\u53f7\u767b\u5f55").setView(b)
             .setNegativeButton("\u53d6\u6d88", null).show();
         try { dlg.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(ACCENT); }
@@ -5183,89 +5075,9 @@ public class UnifiedActivity extends Activity {
             @Override public void onDismiss(DialogInterface d) { loginDlg = null; }
         });
     }
-    /** 第二十四步：cpolar 官方信息与工具，全部真跳或真读，不造假接口。 */
-    private void cpoOfficialDialog() {
-        LinearLayout b = new LinearLayout(this);
-        b.setOrientation(LinearLayout.VERTICAL);
-        b.setPadding(dp(16), dp(8), dp(16), dp(6));
-        b.addView(sub("App \u5df2\u5185\u7f6e cpolar \u5185\u6838\uff0c\u65e0\u9700\u5728\u624b\u673a\u6267\u884c ./cpolar \u547d\u4ee4\uff1b\u4e0b\u9762\u6309\u5b98\u65b9\u300c\u8bbe\u7f6e\u4e0e\u5b89\u88c5\u300d\u9875\u6574\u7406\u3002", 10), lp(0, 0));
-        b.addView(hair(8));
-        b.addView(title("\u8bbe\u7f6e\u4e0e\u5b89\u88c5\uff08\u5b98\u65b9\u56db\u6b65 \u00b7 Android \u9002\u914d\uff09", 13, true), lp(0, 9));
-        for (String st : net.lyu323.unified.cpo.CpolarOfficial.STEPS) b.addView(sub(st, 11), lp(0, 3));
-        b.addView(btn("\u6253\u5f00\u5b98\u65b9\u5b89\u88c5\u4e0e\u9a8c\u8bc1\u9875", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { openUrl(net.lyu323.unified.cpo.CpolarOfficial.GET_STARTED); }
-        }), lp(0, 8));
-        b.addView(hair(10));
-        b.addView(title("\u5b98\u65b9\u5165\u53e3", 13, true), lp(0, 9));
-        String[][] links = {
-            {"cpolar \u5b98\u7f51", net.lyu323.unified.cpo.CpolarOfficial.SITE},
-            {"\u63a7\u5236\u53f0\uff08\u72b6\u6001 / \u5728\u7ebf\u96a7\u9053\u5217\u8868\uff09", net.lyu323.unified.cpo.CpolarOfficial.DASH},
-            {"\u4f7f\u7528\u6587\u6863", net.lyu323.unified.cpo.CpolarOfficial.DOCS},
-            {"\u5b9e\u540d\u8ba4\u8bc1 / \u5347\u7ea7\u5957\u9910", net.lyu323.unified.cpo.CpolarOfficial.DASH},
-            {"\u56e2\u961f\u9080\u8bf7\uff08\u4ed8\u8d39\u5957\u9910\uff09", net.lyu323.unified.cpo.CpolarOfficial.DASH},
-        };
-        for (int i = 0; i < links.length; i++) {
-            final String u = links[i][1];
-            b.addView(btn(links[i][0], false, new View.OnClickListener() {
-                @Override public void onClick(View v) { openUrl(u); }
-            }), lp(0, 5));
-        }
-        b.addView(hair(10));
-        b.addView(title("\u6211\u80fd\u505a\u4ec0\u4e48\u2026", 13, true), lp(0, 9));
-        b.addView(sub(net.lyu323.unified.cpo.CpolarOfficial.NOTE, 10), lp(0, 3));
-        for (int i = 0; i < net.lyu323.unified.cpo.CpolarOfficial.CAPS.length; i++) {
-            String[] c = net.lyu323.unified.cpo.CpolarOfficial.CAPS[i];
-            b.addView(sub("\u00b7 " + c[0] + " \u2014 " + c[1] + "\uff08" + c[2] + "\uff09", 10), lp(0, 3));
-        }
-        b.addView(hair(10));
-        b.addView(title("\u63a2\u7d22 cpolar", 13, true), lp(0, 9));
-        b.addView(sub("\u68c0\u67e5\u4e0e\u91cd\u64ad\u8bf7\u6c42\uff1a\u5b98\u65b9\u672c\u673a 4040\uff0c\u53ef\u770b\u8bf7\u6c42\u5305\u5e76\u91cd\u653e\u52a0\u5feb\u5f00\u53d1\uff1b\u96a7\u9053\u672a\u542f\u52a8\u65f6\u6253\u4e0d\u5f00\u662f\u6b63\u5e38\u3002", 10), lp(0, 3));
-        b.addView(btn("\u6253\u5f00 4040 \u68c0\u67e5\u4e0e\u91cd\u64ad", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { openUrl(net.lyu323.unified.cpo.CpolarOfficial.INSPECT_4040); }
-        }), lp(0, 5));
-        b.addView(btn("\u6253\u5f00 9200 \u672c\u5730 Web UI", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { openUrl(net.lyu323.unified.cpo.CpolarOfficial.WEB_9200); }
-        }), lp(0, 5));
-        b.addView(btn("\u67e5\u770b\u672c\u673a cpolar.yml", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { showCpoYmlDialog(); }
-        }), lp(0, 5));
-        b.addView(sub(net.lyu323.unified.cpo.CpolarOfficial.ymlLine(this), 10), lp(0, 6));
-        b.addView(sub(net.lyu323.unified.cpo.CpolarOfficial.localLine(this), 10), lp(0, 3));
-        android.widget.ScrollView sv = new android.widget.ScrollView(this);
-        sv.addView(b);
-        AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle("CPO \u00b7 cpolar \u5b98\u65b9\u4fe1\u606f\u4e0e\u5de5\u5177").setView(sv)
-                .setNegativeButton("\u5173\u95ed", null).show();
-        try {
-            dlg.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(ACCENT);
-            android.view.Window w = dlg.getWindow();
-            if (w != null) w.setLayout(
-                    (int) (getResources().getDisplayMetrics().widthPixels * 0.92),
-                    (int) (getResources().getDisplayMetrics().heightPixels * 0.78));
-        } catch (Throwable ignored) {}
-    }
 
-    /** 真读本机 cpolar.yml，可复制；不提供编辑入口以免写入破坏缩进。 */
-    private void showCpoYmlDialog() {
-        final String y = net.lyu323.unified.cpo.CpolarOfficial.ymlText(this);
-        TextView tv = sub(y.length() > 0 ? y : "\uff08\u672c\u673a cpolar.yml \u4e3a\u7a7a\uff0c\u5148\u4fdd\u5b58 authtoken\uff09", 11);
-        tv.setTextIsSelectable(true);
-        android.widget.ScrollView sv = new android.widget.ScrollView(this);
-        sv.setPadding(dp(16), dp(10), dp(16), dp(6));
-        sv.addView(tv);
-        new AlertDialog.Builder(this).setTitle("\u672c\u673a cpolar.yml")
-                .setView(sv)
-                .setPositiveButton("\u590d\u5236", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        try {
-                            android.content.ClipboardManager cm = (android.content.ClipboardManager)
-                                    getSystemService(Context.CLIPBOARD_SERVICE);
-                            cm.setPrimaryClip(android.content.ClipData.newPlainText("cpolar.yml", y));
-                            toast("\u5df2\u590d\u5236 cpolar.yml");
-                        } catch (Throwable ignored) {}
-                    }
-                }).setNegativeButton("\u5173\u95ed", null).show();
-    }
+
+
 
     /** 登录成功后（含 OAuth 浏览器回调）把「账号登录」自动关掉。 */
     private void dismissLogin() {
@@ -5286,26 +5098,6 @@ public class UnifiedActivity extends Activity {
             }).setNegativeButton("\u53d6\u6d88", null).show();
     }
 
-    private void openCpoSite() {
-        try { startActivity(new Intent(Intent.ACTION_VIEW,
-                Uri.parse(net.lyu323.unified.cpo.CpolarOfficial.SITE))); }
-        catch (Throwable t) { toast("\u65e0\u6cd5\u6253\u5f00\u6d4f\u89c8\u5668"); }
-    }
-    private void pasteCpoDialog() {
-        final EditText e = new EditText(this);
-        e.setHint("\u7c98\u8d34 authtoken"); e.setPadding(dp(14), dp(12), dp(14), dp(12));
-        AlertDialog dlg = new AlertDialog.Builder(this).setTitle("\u7c98\u8d34 authtoken").setView(e)
-            .setPositiveButton("\u4fdd\u5b58", new DialogInterface.OnClickListener() {
-                @Override public void onClick(DialogInterface d, int w) {
-                    String t = e.getText().toString().trim();
-                    if (t.length() < 8) { toast("authtoken \u592a\u77ed"); return; }
-                    saveCpoToken(t);
-                    dismissLogin(); refreshInfo(); afterLogin(); toast("\u5df2\u4fdd\u5b58 authtoken");
-                }
-            }).setNegativeButton("\u53d6\u6d88", null).show();
-        try { dlg.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(ACCENT); }
-        catch (Throwable ignored) {}
-    }
 
     private void openPanel() {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://panel.chmlfrp.net/"))); }
@@ -5682,7 +5474,7 @@ public class UnifiedActivity extends Activity {
     /** 本机进程状态只从 Service 的静态状态取，且只标到「当前配置真正加载」的隧道。 */
     private boolean syncLocalStates() {
         boolean changed = false;
-        String chm = "", cpo = "";
+        String chm = "";
         boolean chmBusy = false, chmFailed = false;
         String chmErr = "";
         try {
@@ -5691,16 +5483,7 @@ public class UnifiedActivity extends Activity {
             chmFailed = net.lyu323.unified.chm.FrpService.isFailed();
             chmErr = net.lyu323.unified.chm.FrpService.lastError();
         } catch (Throwable ignored) {}
-        boolean cpoBusy = false, cpoFailed = false;
-        String cpoErr = "";
-        try {
-            cpo = net.lyu323.unified.cpo.CpolarService.stateLabel();
-            cpoBusy = net.lyu323.unified.cpo.CpolarService.isBusy();
-            cpoFailed = net.lyu323.unified.cpo.CpolarService.isFailed();
-            cpoErr = net.lyu323.unified.cpo.CpolarService.lastError();
-        } catch (Throwable ignored) {}
         boolean chmRun = chm.contains("运行中") && !chm.contains("未运行");
-        boolean cpoRun = cpo.contains("运行中") && !cpo.contains("未运行");
         java.util.HashSet<String> loaded = chmLoadedNames();
         java.util.LinkedHashSet<String> wanted = activeNames();
         for (int i = 0; i < cards.size(); i++) {
@@ -5715,12 +5498,9 @@ public class UnifiedActivity extends Activity {
                 else if (chmFailed && want) label = "本机启动失败 · " + shortErr(chmErr);
                 else label = chmRun ? "本机未加载" : "";
             } else {
-                run = cpoRun || cpoBusy;
-                if (cpoFailed) label = "本机启动失败 · " + shortErr(cpoErr);
-                else if (cpoRun) label = "本机运行中";
-                else if (cpoBusy) { run = true; label = "本机连接中 · " + shortPhase(cpo); }
-                else label = "";
-            }            boolean nr = (run != c.running) || !label.equals(c.local);
+                run = false; label = "";
+            }
+            boolean nr = (run != c.running) || !label.equals(c.local);
             c.running = run; c.local = label;
             changed |= nr;
         }
@@ -5765,25 +5545,11 @@ public class UnifiedActivity extends Activity {
     }
     private void saveLogin(String t) {
         rememberLogin(t, "paste");
-        // 只保存 CHM 令牌；Cpolar 的 authtoken 由 saveCpoToken 单独写，互不混用
         sp.edit().putString("token", t).commit();
         getSharedPreferences("chmlfrp", MODE_PRIVATE).edit().putString("token", t).commit();
     }
-    private void saveCpoToken(String t) {
-        rememberCpo(t);
-        getSharedPreferences("cpolar", MODE_PRIVATE).edit().putString("token", t).commit();
-        try {
-            String yml = net.lyu323.unified.cpo.CpolarConfig.read(this);
-            yml = net.lyu323.unified.cpo.CpolarOfficial.applyAuthtoken(yml, t);
-            net.lyu323.unified.cpo.CpolarConfig.write(this, yml);
-            String back = net.lyu323.unified.cpo.CpolarConfig.tokenOf(net.lyu323.unified.cpo.CpolarConfig.read(this));
-            if (!t.equals(back)) toast("authtoken \u5df2\u4fdd\u5b58\uff0c\u4f46\u672c\u673a yml \u56de\u8bfb\u4e0d\u4e00\u81f4\uff0c\u8bf7\u68c0\u67e5\u914d\u7f6e");
-            reloadCpo();
-            renderUser();
-        } catch (Throwable ignored) {}
-    }
+
     private void afterLogin() {
-        reloadCpo();
         // 先用本机缓存立刻出数据，再联网刷新
         try {
             String cache = sp.getString("tunnel_raw", "");
@@ -5842,8 +5608,8 @@ public class UnifiedActivity extends Activity {
         }, "nodes").start();
     }
 
-    private void startFor(String src, Card c) { if ("CPO".equals(src)) startCpo(); else startChm(c); }
-    private void stopFor(String src, Card c) { if ("CPO".equals(src)) stopCpo(); else stopChm(c); }
+    private void startFor(String src, Card c) { startChm(c); }
+    private void stopFor(String src, Card c) { stopChm(c); }
 
     /** 第十四步：多隧道。本机维护「已启动集合」，按节点分组拉官方配置；
      *  同节点用 tunnel_names=A,B 合成一份，不同节点各一份配置由服务并行多进程加载。 */
@@ -6081,89 +5847,17 @@ public class UnifiedActivity extends Activity {
     }
 
     private String stateText() {
-        try { return "ChmlFrp\uff1a" + net.lyu323.unified.chm.FrpService.stateLabel()
-                + "  \u00b7  Cpolar\uff1a" + net.lyu323.unified.cpo.CpolarService.stateLabel(); }
+        try { return "ChmlFrp\uff1a" + net.lyu323.unified.chm.FrpService.stateLabel(); }
         catch (Throwable t) { return "\u72b6\u6001\u4ee5\u901a\u77e5\u680f\u4e3a\u51c6"; }
     }
     private String configText() {
         try {
             java.io.File f = net.lyu323.unified.chm.Config.current(this);
             return (f.exists() && f.length() > 0 ? "frp \u914d\u7f6e\u5df2\u5c31\u7eea" : "frp \u914d\u7f6e\u672a\u5c31\u7eea")
-                + " \u00b7 " + chmCards().size() + " \u6761 CHM \u00b7 "
-                + net.lyu323.unified.cpo.CpolarConfig.count(net.lyu323.unified.cpo.CpolarConfig.read(this)) + " \u6761 CPO";
+                + " \u00b7 " + chmCards().size() + " \u6761\u96a7\u9053";
         } catch (Throwable t) { return "\u914d\u7f6e\u8bfb\u53d6\u4e2d"; }
     }
 
-    // ---------------- Cpolar 段（统一壳）
-    private void reloadCpo() {
-        java.util.List<net.lyu323.unified.cpo.CpolarTunnel> list;
-        try { list = net.lyu323.unified.cpo.CpolarConfig.parse(net.lyu323.unified.cpo.CpolarConfig.read(this)); }
-        catch (Throwable t) { list = new java.util.ArrayList<net.lyu323.unified.cpo.CpolarTunnel>(); }
-        java.util.ArrayList<Card> fresh = new java.util.ArrayList<Card>();
-        java.util.ArrayList<NodeCard> nf = new java.util.ArrayList<NodeCard>();
-        java.util.HashSet<String> regions = new java.util.HashSet<String>();
-        for (int i = 0; i < list.size(); i++) {
-            net.lyu323.unified.cpo.CpolarTunnel t = list.get(i);
-            Card c = new Card();
-            c.src = "CPO"; c.name = t.name; c.type = t.proto;
-            c.node = t.region.length() > 0 ? "\u5730\u533a " + t.region : "";
-            c.extra = "127.0.0.1:" + t.addr;
-            c.domain = t.hostname.length() > 0 ? t.hostname
-                    : (t.subdomain.length() > 0 ? t.subdomain : (t.remoteAddr.length() > 0 ? t.remoteAddr : ""));
-            fresh.add(c);
-            if (t.region.length() > 0) regions.add(t.region);
-        }
-        java.util.ArrayList<Card> keep = new java.util.ArrayList<Card>();
-        for (int i = 0; i < cards.size(); i++) if (!"CPO".equals(cards.get(i).src)) keep.add(cards.get(i));
-        cards.clear(); cards.addAll(keep); cards.addAll(fresh);
-        if (!regions.isEmpty()) {
-            NodeCard n = new NodeCard();
-            n.src = "CPO"; n.name = "\u672c\u673a\u914d\u7f6e";
-            n.tunnel = String.valueOf(list.size()); n.proto = joinProtos(list);
-            nf.add(n);
-        }
-        java.util.ArrayList<NodeCard> nk = new java.util.ArrayList<NodeCard>();
-        for (int i = 0; i < nodes.size(); i++) if (!"CPO".equals(nodes.get(i).src)) nk.add(nodes.get(i));
-        nodes.clear(); nodes.addAll(nk); nodes.addAll(nf);
-        syncLocalStates();
-        runOnUiThread(new Runnable() { @Override public void run() {
-            renderTunnelCards(); renderNodeCards(); renderUser();
-        } });
-    }
-    private String joinProtos(java.util.List<net.lyu323.unified.cpo.CpolarTunnel> list) {
-        java.util.HashSet<String> s = new java.util.HashSet<String>();
-        for (int i = 0; i < list.size(); i++) if (list.get(i).proto.length() > 0) s.add(list.get(i).proto);
-        if (s.isEmpty()) return "";
-        StringBuilder b = new StringBuilder();
-        for (String p : s) { if (b.length() > 0) b.append(" / "); b.append(p); }
-        return b.toString();
-    }
-    private void renderCpoTunnels() { reloadCpo(); }
-
-    private void startCpo() {
-        try {
-            String yml = net.lyu323.unified.cpo.CpolarConfig.read(this);
-            if (yml.trim().length() == 0) {
-                String t = getSharedPreferences("cpolar", MODE_PRIVATE).getString("token", token());
-                if (t.length() < 8) { toast("\u8bf7\u5148\u5728\u767b\u5f55\u91cc\u4fdd\u5b58 authtoken"); showPage(4, true); return; }
-                net.lyu323.unified.cpo.CpolarConfig.write(this, net.lyu323.unified.cpo.CpolarConfig.demo(t));
-                reloadCpo();
-                log("\u5df2\u751f\u6210 Cpolar \u9ed8\u8ba4\u914d\u7f6e");
-            }
-            startService(new Intent(this, net.lyu323.unified.cpo.CpolarService.class).setAction(net.lyu323.unified.cpo.CpolarService.ACTION_START));
-            darkToast("Cpolar \u5df2\u5728\u540e\u53f0\u542f\u52a8");
-            logEx("隧道", "I", "启动 Cpolar · " + cpoDetailLine());
-            pushCpoNotifyMeta();
-            h.postDelayed(new Runnable() { @Override public void run() { syncLocalStates(); renderTunnelCards(); } }, 1500);
-        } catch (Throwable t) { toast("\u542f\u52a8\u5931\u8d25\uff1a" + t.getMessage()); }
-    }
-    private void stopCpo() {
-        try {
-            startService(new Intent(this, net.lyu323.unified.cpo.CpolarService.class).setAction(net.lyu323.unified.cpo.CpolarService.ACTION_STOP));
-            darkToast("Cpolar \u5df2\u505c\u6b62");
-            logEx("隧道", "I", "已请求停止 Cpolar · " + cpoDetailLine());
-        } catch (Throwable t) { toast("\u505c\u6b62\u5931\u8d25\uff1a" + t.getMessage()); }
-    }
 
 
     /** OAuth2 PKCE \u6388\u6743\u767b\u5f55\uff0c\u56de\u8c03\u7531 Manifest \u7684 chmlerp scheme \u63a5\u6536\u3002 */
@@ -6211,7 +5905,7 @@ public class UnifiedActivity extends Activity {
                                 .putLong("oauthExpiresAt", exp).putString("loginSource", "oauth")
                                 .putBoolean("vaultClearedByUser", false)
                                 .remove("oauthState").remove("oauthVerifier").commit();
-                            CredVault.save(UnifiedActivity.this, at, rt, cpoToken(), "oauth", exp);
+                            CredVault.save(UnifiedActivity.this, at, rt, "", "oauth", exp);
                             CredVault.note(UnifiedActivity.this, "OAuth 登录成功 · 已写入保险箱");
                             dismissLogin(); refreshInfo(); afterLogin();
                             toast("OAuth \u767b\u5f55\u6210\u529f\uff0c\u4e0b\u6b21\u6253\u5f00\u65e0\u9700\u518d\u6388\u6743");

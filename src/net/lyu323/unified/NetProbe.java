@@ -62,7 +62,6 @@ public final class NetProbe {
 
     public static Result measure(String host, int port, int times) { return new Result(); }
 
-    /** 把结果写进指定引擎的 sp（chmlfrp / cpolar）。 */
     public static void save(Context c, String spName, Result r) {}
 
     /** 通知栏读缓存：绝不做网络。 */

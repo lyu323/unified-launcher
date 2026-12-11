@@ -14,13 +14,11 @@ import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 
 /**
- * v4.0.4：三处启动特效的**统一渲染核心**（原来统一壳 / chmlfrp / cpolar
  * 各写了一份 3D 代码，样式不一致、时长不一致、还各有一份 Fx3d 数学副本）。
  *
  * 三种模式：
  *   MODE_UNION  双引擎交叠环（统一隧道启动器）
  *   MODE_CHM    单引擎 + 二十面体（ChmlFrp）
- *   MODE_CPO    单引擎 + 隧道光弧（Cpolar）
  *
  * 改进：
  *   · 时长统一 1500ms（旧 2300/1800），点一下立即跳过
@@ -32,7 +30,6 @@ import android.view.animation.DecelerateInterpolator;
 public final class SplashStage extends View {
     public static final int MODE_UNION = 0;
     public static final int MODE_CHM = 1;
-    public static final int MODE_CPO = 2;
     /** v4.0.6：极简样式 —— 只留光环 + 粒子 + 一个细菱形，最省电最快。 */
     public static final int MODE_MIN = 3;
 
@@ -78,7 +75,6 @@ public final class SplashStage extends View {
         return e;
     }
 
-    /** 兼容 chm / cpo 两个薄包装的旧调用（默认 1500ms）。 */
     public SplashStage(Context c, int mode, String title, String sub,
                        String version, int accent, boolean lite) {
         this(c, mode, title, sub, version, accent, lite, DEFAULT_DURATION);
@@ -222,15 +218,13 @@ public final class SplashStage extends View {
         // ④ 中心几何体
         if (mode == MODE_CHM) {
             drawIco(c, cx, cy, R * 0.78f, focal, camera, ease, alpha);
-        } else if (mode == MODE_CPO) {
             drawGate(c, cx, cy, R * 0.62f, alpha, ease);
         } else if (mode == MODE_MIN) {
             // v4.0.6 极简：一个细描边菱形 + 光环，粒子已由②绘制
             drawDiamond(c, cx, cy, R * 0.46f, accent, alpha, ease);
         } else {
-            // 双引擎：两个交叠菱形，代表 ChmlFrp × Cpolar
-            drawDiamond(c, cx - R * 0.20f, cy, R * 0.52f, CYAN, alpha, ease);
-            drawDiamond(c, cx + R * 0.20f, cy, R * 0.52f, VIOLET, alpha, ease);
+            // 单引擎菱形
+            drawDiamond(c, cx, cy, R * 0.52f, CYAN, alpha, ease);
         }
 
         // ⑤ 中心光晕

@@ -2,5 +2,4 @@
 <resources>
     <string name="app_name">统一隧道启动器</string>
     <string name="chm_app_name">ChmlFrp 控制台</string>
-    <string name="cpo_app_name">Cpolar 控制台</string>
 </resources>
