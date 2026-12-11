@@ -677,6 +677,7 @@ public class CpolarService extends Service {
         return buildNotification();
     }
     private void notifyTunnels() {
+        try { probeWeb(); } catch (Throwable ignored) {}
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             java.util.List<CpolarTunnel> ts = cpoTunnels();
@@ -691,7 +692,6 @@ public class CpolarService extends Service {
                 for (int j = ts.size(); j < ts.size() + 8; j++) nm.cancel(NOTIFY_TUNNEL_BASE + j);
             }
         } catch (Throwable ignored) {}
-        probeWeb();
     }
     private void cancelTunnelNotifications() {
         try {
@@ -705,15 +705,11 @@ public class CpolarService extends Service {
         String name = t.name.length() > 0 ? t.name : "隧道 " + (idx + 1);
         String dom = cpoDomain(t, idx);
         String local = "127.0.0.1:" + t.addr;
-        String pl = p.getString("probeLocal", "");
-        String pp = p.getString("probePublic", "");
-        String pm = p.getString("probeMsg", "");
+        String[] tv = net.lyu323.unified.LinkTruth.read(this, "cpolar");
         String ph = phase();
-        String badge = "", diag = "";
-        if ("404".equals(pp)) { badge = "⚠ 公网未连通"; diag = pm; }
-        else if ("fail".equals(pp) && dom.length() > 0) { badge = "⚠ 公网无响应"; diag = pm; }
-        else if ("fail".equals(pl)) { badge = "⚠ 本地服务无响应"; diag = "内置网站端口未响应 /__launcher_ping"; }
-        if (isFailed()) { badge = "✕ 启动失败"; diag = lastError(); }
+        String badge = tv[1].length() > 0 ? tv[1] : ph;
+        String diag = tv[2];
+        if (tv[3].length() > 0) diag = diag + (diag.length() > 0 ? "  ·  " : "") + tv[3];
 
         String ttl = name + "  ·  CPO";
         String line = (badge.length() > 0 ? badge : ph)
@@ -791,40 +787,116 @@ public class CpolarService extends Service {
                     if (d.contains(".")) { dom = d; break; }
                 }
             } catch (Throwable ignored) {}
-            String st = "skip", msg = "";
-            if (!isBusy()) { msg = "隧道未运行，跳过公网探活"; }
+            String rawSt = "skip", rawMsg = "";
+            if (!isBusy()) { rawMsg = "隧道未运行，跳过公网探活"; }
             else if (dom.length() == 0 || !dom.contains(".")) {
-                msg = "该隧道没有公网域名（端口型或未返回 dorp）";
+                rawMsg = "该隧道没有公网域名（端口型或未返回 dorp）";
             } else if (!net.lyu323.unified.BuiltinWeb.isRunning()) {
-                msg = "内置网站未启动，跳过公网探活";
+                rawMsg = "内置网站未启动，跳过公网探活";
             } else {
-                String[] hp = splitHostPort(dom, 80);
-                String host = hp[0];
-                int pt = 80;
-                try { pt = Integer.parseInt(hp[1]); } catch (Throwable ignored) {}
-                String v = rawPing(host, pt, false, "/__launcher_ping", 3500);
-                String v2 = "";
-                if (v.startsWith("ERR:") && !v.contains(net.lyu323.unified.BuiltinWeb.PING_BODY)) {
-                    // 节点可能强制 HTTPS：再试一次 443
-                    v2 = rawPing(host, 443, true, "/__launcher_ping", 3500);
+                // 候选 Host：连接地址 + 官方配置里所有 custom_domains / subdomain。
+                // 节点靠 Host 头选 HTTP vhost，只试连接地址容易误判成「页面不存在」。
+                java.util.ArrayList<String> hosts = new java.util.ArrayList<String>();
+                hosts.add(dom);
+                                try {
+                    java.util.List<CpolarUrls.U> us = CpolarUrls.deserialize(p.getString("urls", ""));
+                    for (int q = 0; q < us.size() && hosts.size() < 4; q++) {
+                        String h = cleanDom(shortUrl(us.get(q).url));
+                        if (h.contains(".") && !hosts.contains(h)) hosts.add(h);
+                    }
+                } catch (Throwable ignored) {}
+                String hit = "", anyReply = "", err = "";
+                for (int q = 0; q < hosts.size(); q++) {
+                    String h = hosts.get(q);
+                    String[] hp = splitHostPort(h, 80);
+                    String hh = hp[0];
+                    int pt = 80;
+                    try { pt = Integer.parseInt(hp[1]); } catch (Throwable ignored) {}
+                    String v = rawPing(hh, pt, false, "/__launcher_ping", 2500, h);
+                    if (v.contains(net.lyu323.unified.BuiltinWeb.PING_BODY)) { hit = h; break; }
+                    if (!v.startsWith("ERR:") && v.length() > 0 && anyReply.length() == 0) anyReply = v;
+                    if (v.startsWith("ERR:") && err.length() == 0) err = v;
+                    // 80 连不上才试 443，避免每轮多一次 TLS 握手
+                    if (v.startsWith("ERR:")) {
+                        String v2 = rawPing(hh, 443, true, "/__launcher_ping", 2500, h);
+                        if (v2.contains(net.lyu323.unified.BuiltinWeb.PING_BODY)) { hit = h; break; }
+                        if (!v2.startsWith("ERR:") && v2.length() > 0 && anyReply.length() == 0) anyReply = v2;
+                    }
                 }
-                String both = v + "\n" + v2;
-                if (both.contains(net.lyu323.unified.BuiltinWeb.PING_BODY)) {
-                    st = "ok"; msg = "公网可访问 · " + dom;
-                } else if (both.contains("页面不存在") || both.contains("Powered by ChmlFrp")) {
-                    st = "404"; msg = "节点返回「页面不存在」· 隧道未注册 / 域名与配置不一致";
-                } else if ((!v.startsWith("ERR:") && v.length() > 0)
-                        || (!v2.startsWith("ERR:") && v2.length() > 0 && v2.length() > 0)) {
-                    st = "404"; msg = "节点返回了其它页面 · 请求未转发到内置网站";
+                if (hit.length() > 0) {
+                    rawSt = "ok"; rawMsg = "公网可访问 · " + hit;
+                } else if (anyReply.contains("页面不存在") || anyReply.contains("Powered by ChmlFrp")) {
+                    rawSt = "404"; rawMsg = "节点返回「页面不存在」· HTTP Host 未匹配到隧道 vhost";
+                } else if (anyReply.length() > 0) {
+                    rawSt = "404"; rawMsg = "节点返回了其它页面 · 请求未转发到内置网站";
                 } else {
-                    st = "fail";
-                    msg = "探测超时或被拒 · " + shortPingErr(v.startsWith("ERR:") ? v : v2);
+                    rawSt = "fail"; rawMsg = "探测超时或被拒 · " + shortPingErr(err);
                 }
             }
-            p.edit().putString("probePublic", st).putString("probeMsg", msg)
-                    .putLong("probeAt", now).commit();
+            // 去抖：连续 2 次一致才切换，避免 404 / fail 来回横跳
+            String committed = p.getString("probePublic", "");
+            String pending = p.getString("probePending", "");
+            int pc = rawSt.equals(pending) ? p.getInt("probePendingCnt", 0) + 1 : 1;
+            p.edit().putString("probePending", rawSt).putInt("probePendingCnt", pc).commit();
+            String useSt = committed, useMsg = p.getString("probeMsg", "");
+            if (pc >= 2 || "ok".equals(rawSt) || committed.length() == 0 || "skip".equals(committed)) {
+                useSt = rawSt; useMsg = rawMsg;
+                p.edit().putString("probePublic", rawSt).putString("probeMsg", rawMsg).commit();
+            }
+            String pl = p.getString("probeLocal", "");
+            double flow = Traffic.rxSpeed + Traffic.txSpeed;
+            commitTruth(p, isBusy(), isFailed(), useSt, pl, dom, net.lyu323.unified.BuiltinWeb.port(), flow, p.getString("tunnelState", ""));
         }
     }
+
+    /** 把守护/官方/本地/公网/流量合成一句话，所有 UI 只认这一份。 */
+    private static void commitTruth(SharedPreferences p, boolean busy, boolean failed,
+                                    String st, String pl, String dom, int webPort,
+                                    double flow, String official) {
+        boolean hasTraffic = flow > 2048;
+        boolean officialUp = official.contains("在线") || official.contains("online")
+                || official.equalsIgnoreCase("true") || official.trim().equals("1");
+        String state, title, msg, hint, note;
+        if (failed) {
+            state = net.lyu323.unified.LinkTruth.NOREPLY; title = "✕ 启动失败";
+            msg = "frpc 启动失败"; hint = "查看日志页错误详情"; note = "";
+        } else if (!busy) {
+            state = net.lyu323.unified.LinkTruth.IDLE; title = "隧道未运行";
+            msg = ""; hint = ""; note = "";
+        } else if ("ok".equals(st)) {
+            state = net.lyu323.unified.LinkTruth.OK; title = "✓ 本地与公网均可访问";
+            msg = "公网 /__launcher_ping 已拿到内置网站响应 · " + dom;
+            hint = ""; note = "";
+        } else if ("stopped".equals(pl) || "fail".equals(pl)) {
+            state = net.lyu323.unified.LinkTruth.LOCAL; title = "⚠ 本机服务未响应";
+            msg = "内置网站端口 " + webPort + " 未响应 /__launcher_ping";
+            hint = "去功能页点「重新拉起网站」，或确认端口与隧道本地地址一致";
+            note = "";
+        } else if (hasTraffic || officialUp || "404".equals(st)) {
+            // 官网在线 / 有实时流量 → 隧道是通的，只是 HTTP 请求没转发到本机。
+            // 不再武断写「隧道未注册」「公网未连通」。
+            state = net.lyu323.unified.LinkTruth.VHOST;
+            title = "⚠ 隧道已连通 · HTTP 请求未命中本机";
+            msg = "节点返回「页面不存在」或探活未拿到内置网站响应；"
+                    + (hasTraffic ? "但链路有实时流量，隧道并非未注册。" : "官方显示在线，链路并非不通。");
+            hint = "检查隧道类型是否为 http、custom_domains / subdomain 是否与 "
+                    + dom + " 一致、本地端口是否 " + webPort + "；也可试 https 访问";
+            note = hasTraffic ? "实时 " + flowText(flow) + "/s，链路在传数据"
+                              : "官网状态可能延迟 1-2 分钟，以实时流量为准";
+        } else {
+            state = net.lyu323.unified.LinkTruth.NOREPLY; title = "⚠ 公网探测无响应";
+            msg = "公网 " + dom + " 连接超时或被拒，且当前无实时流量";
+            hint = "确认节点可用、域名 DNS 已生效，或点「重新校准」重拉官方配置";
+            note = "";
+        }
+        net.lyu323.unified.LinkTruth.commit(p, state, title, msg, hint, note);
+    }
+    private static String flowText(double b) {
+        if (b < 1024) return String.format(java.util.Locale.getDefault(), "%.0f B", b);
+        if (b < 1048576) return String.format(java.util.Locale.getDefault(), "%.1f KB", b / 1024);
+        return String.format(java.util.Locale.getDefault(), "%.1f MB", b / 1048576);
+    }
+
     /** 本地连续 2 次探不到、但落盘状态是「应运行」→ 自动把网站拉回来。 */
         private void maybeRestartWeb(SharedPreferences p, String pl) {
         if ("fail".equals(pl) && net.lyu323.unified.BuiltinWeb.shouldRun(this)) {
@@ -883,6 +955,11 @@ public class CpolarService extends Service {
      */
     private static String rawPing(String host, int port, boolean tls,
                                   String path, int timeout) {
+        return rawPing(host, port, tls, path, timeout, host);
+    }
+    /** hostHeader 与连的 host 可以不同：HTTP 隧道靠 Host 头选 vhost。 */
+    private static String rawPing(String host, int port, boolean tls,
+                                  String path, int timeout, String hostHeader) {
         java.net.Socket sk = null;
         try {
             if (tls) {
@@ -898,7 +975,7 @@ public class CpolarService extends Service {
                 sk.setSoTimeout(timeout);
             }
             String req = "GET " + path + " HTTP/1.1\r\n"
-                    + "Host: " + host + (port == 80 || port == 443 ? "" : ":" + port) + "\r\n"
+                    + "Host: " + hostHeader + "\r\n"
                     + "User-Agent: LauncherProbe/1.0\r\n"
                     + "Accept: */*\r\nConnection: close\r\n\r\n";
             sk.getOutputStream().write(req.getBytes("UTF-8"));
