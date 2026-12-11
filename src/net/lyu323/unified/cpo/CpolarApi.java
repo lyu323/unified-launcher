@@ -78,33 +78,8 @@ public final class CpolarApi {
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
             return cached(c, "panelRawCache");
         }
-        String result = "";
-        HttpURLConnection conn = null;
-        try {
-            URL u = new URL(CpolarUrls.API_4040);
-            conn = (HttpURLConnection) u.openConnection();
-            conn.setConnectTimeout(1200);
-            conn.setReadTimeout(1200);
-            conn.setRequestMethod("GET");
-            if (conn.getResponseCode() != 200) {
-                // v4.0.1：不要直接 return，否则「面板 Raw 缓存」不会刷新成空，
-                // 隧道已停时主线程还会拿上一次的旧 JSON 当在线。
-                result = "";
-            } else {
-            InputStream is = conn.getInputStream();
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            byte[] b = new byte[4096];
-            int n, total = 0;
-            while ((n = is.read(b)) > 0) {
-                bos.write(b, 0, n);
-                total += n;
-                if (total > 65536) break;
-            }
-            is.close();
-            result = new String(bos.toByteArray(), "UTF-8");
-            }
-        } catch (Exception e) { result = ""; }
-        finally { if (conn != null) conn.disconnect(); }
+        // 第二十四步：裸 Socket 取本机 4040，绕开 targetSdk 35 的明文 HTTP 拦截。
+        String result = CpolarOfficial.httpGet(CpolarUrls.API_4040);
         try {
             c.getSharedPreferences("cpolar", 0).edit()
                     .putString("panelRawCache", result).commit();

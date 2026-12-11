@@ -2031,10 +2031,15 @@ public class UnifiedActivity extends Activity {
         cpo.setBackground(cg);
         cpo.addView(title("CPO  \u00b7  cpolar \u672c\u673a", 14, true), lp(0, 0));
         String ct = getSharedPreferences("cpolar", MODE_PRIVATE).getString("token", "");
-        cpo.addView(sub(ct.length() > 0 ? "authtoken \u5df2\u4fdd\u5b58" : "authtoken \u672a\u4fdd\u5b58", 12), lp(0, 5));
+        cpo.addView(sub("authtoken  " + (ct.length() > 0
+                ? net.lyu323.unified.cpo.CpolarOfficial.mask(ct) + " \u00b7 \u5df2\u5199\u5165\u672c\u673a cpolar.yml"
+                : "\u672a\u4fdd\u5b58 \u00b7 \u53bb\u63a7\u5236\u53f0\u300c\u9a8c\u8bc1\u300d\u590d\u5236"), 11), lp(0, 6));
+        cpo.addView(sub(net.lyu323.unified.cpo.CpolarOfficial.ymlLine(this), 11), lp(0, 4));
+        cpo.addView(sub(net.lyu323.unified.cpo.CpolarOfficial.localLine(this), 11), lp(0, 4));
+        cpo.addView(sub("\u5728\u7ebf\u96a7\u9053\u4ee5\u5b98\u7f51\u540e\u53f0\u300c\u72b6\u6001 \u2192 \u5728\u7ebf\u96a7\u9053\u5217\u8868\u300d\u4e3a\u51c6 \u00b7 \u514d\u8d39\u968f\u673a\u57df\u540d 24 \u5c0f\u65f6\u53d8\u5316", 10), lp(0, 5));
         LinearLayout cpoRow = new LinearLayout(this);
         cpoRow.setOrientation(LinearLayout.HORIZONTAL);
-        cpoRow.setPadding(0, dp(11), 0, 0);
+        cpoRow.setPadding(0, dp(10), 0, 0);
         View b1 = btn("\u767b\u5f55 / \u5207\u6362 CPO", false, new View.OnClickListener() {
             @Override public void onClick(View v) { loginDialog(); }
         });
@@ -2046,6 +2051,9 @@ public class UnifiedActivity extends Activity {
         LinearLayout.LayoutParams q2 = new LinearLayout.LayoutParams(0, WRAP, 1);
         q2.leftMargin = dp(6); cpoRow.addView(b2, q2);
         cpo.addView(cpoRow, new LinearLayout.LayoutParams(MATCH, WRAP));
+        cpo.addView(btn("CPO \u00b7 \u5b98\u65b9\u4fe1\u606f\u4e0e\u5de5\u5177", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { cpoOfficialDialog(); }
+        }), lp(0, 8));
         userBoxV.addView(cpo, lp(0, 12));
 
         finishRefresh();
@@ -2906,8 +2914,8 @@ public class UnifiedActivity extends Activity {
                 new View.OnClickListener() { @Override public void onClick(View v) { openUrl("https://panel.chmlfrp.net/"); } }),
             communityRow("\u25a4", green, "使用文档", "官网首页点「使用文档」，三步上手",
                 new View.OnClickListener() { @Override public void onClick(View v) { openUrl("https://www.chmlfrp.net/"); } }),
-            communityRow("\u25c9", purple, "Cpolar 控制台", "获取 authtoken / 查看在线隧道",
-                new View.OnClickListener() { @Override public void onClick(View v) { openUrl("https://dashboard.cpolar.com/get-started"); } }),
+            communityRow("\u25c9", purple, "Cpolar 控制台", "状态 \u2192 在线隧道列表 / 验证 authtoken / 实名认证",
+                new View.OnClickListener() { @Override public void onClick(View v) { openUrl(net.lyu323.unified.cpo.CpolarOfficial.DASH); } }),
             communityRow("\u2318", orange, "开源仓库", "源码与每次更新的完整说明",
                 new View.OnClickListener() { @Override public void onClick(View v) { openUrl("https://github.com/lyu323/unified-launcher"); } })
         };
@@ -5156,6 +5164,16 @@ public class UnifiedActivity extends Activity {
             @Override public void onClick(View v) { openCpoSite(); }
         }), lp(0, 5));
 
+        b.addView(sub("\u5b98\u65b9\u56db\u6b65\uff1a\u63a7\u5236\u53f0\u590d\u5236 authtoken \u2192 \u7c98\u8d34\u5199\u5165\u672c\u673a yml \u2192 \u53ef\u9009\u5b9e\u540d\u8ba4\u8bc1 \u2192 \u96a7\u9053\u9875\u70b9\u542f\u52a8\uff1bApp \u5df2\u5185\u7f6e\u5185\u6838\uff0c\u65e0\u9700\u6267\u884c ./cpolar \u547d\u4ee4\u3002", 10), lp(0, 6));
+        b.addView(btn("\u6253\u5f00\u63a7\u5236\u53f0\u590d\u5236 authtoken", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { openUrl(net.lyu323.unified.cpo.CpolarOfficial.GET_STARTED); }
+        }), lp(0, 5));
+        b.addView(btn("\u67e5\u770b\u672c\u673a cpolar.yml", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { showCpoYmlDialog(); }
+        }), lp(0, 5));
+        b.addView(btn("CPO \u00b7 \u5b98\u65b9\u4fe1\u606f\u4e0e\u5de5\u5177", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { cpoOfficialDialog(); }
+        }), lp(0, 5));
         AlertDialog dlg = new AlertDialog.Builder(this).setTitle("\u8d26\u53f7\u767b\u5f55").setView(b)
             .setNegativeButton("\u53d6\u6d88", null).show();
         try { dlg.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(ACCENT); }
@@ -5165,6 +5183,90 @@ public class UnifiedActivity extends Activity {
             @Override public void onDismiss(DialogInterface d) { loginDlg = null; }
         });
     }
+    /** 第二十四步：cpolar 官方信息与工具，全部真跳或真读，不造假接口。 */
+    private void cpoOfficialDialog() {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(16), dp(8), dp(16), dp(6));
+        b.addView(sub("App \u5df2\u5185\u7f6e cpolar \u5185\u6838\uff0c\u65e0\u9700\u5728\u624b\u673a\u6267\u884c ./cpolar \u547d\u4ee4\uff1b\u4e0b\u9762\u6309\u5b98\u65b9\u300c\u8bbe\u7f6e\u4e0e\u5b89\u88c5\u300d\u9875\u6574\u7406\u3002", 10), lp(0, 0));
+        b.addView(hair(8));
+        b.addView(title("\u8bbe\u7f6e\u4e0e\u5b89\u88c5\uff08\u5b98\u65b9\u56db\u6b65 \u00b7 Android \u9002\u914d\uff09", 13, true), lp(0, 9));
+        for (String st : net.lyu323.unified.cpo.CpolarOfficial.STEPS) b.addView(sub(st, 11), lp(0, 3));
+        b.addView(btn("\u6253\u5f00\u5b98\u65b9\u5b89\u88c5\u4e0e\u9a8c\u8bc1\u9875", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { openUrl(net.lyu323.unified.cpo.CpolarOfficial.GET_STARTED); }
+        }), lp(0, 8));
+        b.addView(hair(10));
+        b.addView(title("\u5b98\u65b9\u5165\u53e3", 13, true), lp(0, 9));
+        String[][] links = {
+            {"cpolar \u5b98\u7f51", net.lyu323.unified.cpo.CpolarOfficial.SITE},
+            {"\u63a7\u5236\u53f0\uff08\u72b6\u6001 / \u5728\u7ebf\u96a7\u9053\u5217\u8868\uff09", net.lyu323.unified.cpo.CpolarOfficial.DASH},
+            {"\u4f7f\u7528\u6587\u6863", net.lyu323.unified.cpo.CpolarOfficial.DOCS},
+            {"\u5b9e\u540d\u8ba4\u8bc1 / \u5347\u7ea7\u5957\u9910", net.lyu323.unified.cpo.CpolarOfficial.DASH},
+            {"\u56e2\u961f\u9080\u8bf7\uff08\u4ed8\u8d39\u5957\u9910\uff09", net.lyu323.unified.cpo.CpolarOfficial.DASH},
+        };
+        for (int i = 0; i < links.length; i++) {
+            final String u = links[i][1];
+            b.addView(btn(links[i][0], false, new View.OnClickListener() {
+                @Override public void onClick(View v) { openUrl(u); }
+            }), lp(0, 5));
+        }
+        b.addView(hair(10));
+        b.addView(title("\u6211\u80fd\u505a\u4ec0\u4e48\u2026", 13, true), lp(0, 9));
+        b.addView(sub(net.lyu323.unified.cpo.CpolarOfficial.NOTE, 10), lp(0, 3));
+        for (int i = 0; i < net.lyu323.unified.cpo.CpolarOfficial.CAPS.length; i++) {
+            String[] c = net.lyu323.unified.cpo.CpolarOfficial.CAPS[i];
+            b.addView(sub("\u00b7 " + c[0] + " \u2014 " + c[1] + "\uff08" + c[2] + "\uff09", 10), lp(0, 3));
+        }
+        b.addView(hair(10));
+        b.addView(title("\u63a2\u7d22 cpolar", 13, true), lp(0, 9));
+        b.addView(sub("\u68c0\u67e5\u4e0e\u91cd\u64ad\u8bf7\u6c42\uff1a\u5b98\u65b9\u672c\u673a 4040\uff0c\u53ef\u770b\u8bf7\u6c42\u5305\u5e76\u91cd\u653e\u52a0\u5feb\u5f00\u53d1\uff1b\u96a7\u9053\u672a\u542f\u52a8\u65f6\u6253\u4e0d\u5f00\u662f\u6b63\u5e38\u3002", 10), lp(0, 3));
+        b.addView(btn("\u6253\u5f00 4040 \u68c0\u67e5\u4e0e\u91cd\u64ad", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { openUrl(net.lyu323.unified.cpo.CpolarOfficial.INSPECT_4040); }
+        }), lp(0, 5));
+        b.addView(btn("\u6253\u5f00 9200 \u672c\u5730 Web UI", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { openUrl(net.lyu323.unified.cpo.CpolarOfficial.WEB_9200); }
+        }), lp(0, 5));
+        b.addView(btn("\u67e5\u770b\u672c\u673a cpolar.yml", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { showCpoYmlDialog(); }
+        }), lp(0, 5));
+        b.addView(sub(net.lyu323.unified.cpo.CpolarOfficial.ymlLine(this), 10), lp(0, 6));
+        b.addView(sub(net.lyu323.unified.cpo.CpolarOfficial.localLine(this), 10), lp(0, 3));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(b);
+        AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("CPO \u00b7 cpolar \u5b98\u65b9\u4fe1\u606f\u4e0e\u5de5\u5177").setView(sv)
+                .setNegativeButton("\u5173\u95ed", null).show();
+        try {
+            dlg.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(ACCENT);
+            android.view.Window w = dlg.getWindow();
+            if (w != null) w.setLayout(
+                    (int) (getResources().getDisplayMetrics().widthPixels * 0.92),
+                    (int) (getResources().getDisplayMetrics().heightPixels * 0.78));
+        } catch (Throwable ignored) {}
+    }
+
+    /** 真读本机 cpolar.yml，可复制；不提供编辑入口以免写入破坏缩进。 */
+    private void showCpoYmlDialog() {
+        final String y = net.lyu323.unified.cpo.CpolarOfficial.ymlText(this);
+        TextView tv = sub(y.length() > 0 ? y : "\uff08\u672c\u673a cpolar.yml \u4e3a\u7a7a\uff0c\u5148\u4fdd\u5b58 authtoken\uff09", 11);
+        tv.setTextIsSelectable(true);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setPadding(dp(16), dp(10), dp(16), dp(6));
+        sv.addView(tv);
+        new AlertDialog.Builder(this).setTitle("\u672c\u673a cpolar.yml")
+                .setView(sv)
+                .setPositiveButton("\u590d\u5236", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        try {
+                            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                                    getSystemService(Context.CLIPBOARD_SERVICE);
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("cpolar.yml", y));
+                            toast("\u5df2\u590d\u5236 cpolar.yml");
+                        } catch (Throwable ignored) {}
+                    }
+                }).setNegativeButton("\u5173\u95ed", null).show();
+    }
+
     /** 登录成功后（含 OAuth 浏览器回调）把「账号登录」自动关掉。 */
     private void dismissLogin() {
         try { if (loginDlg != null && loginDlg.isShowing()) loginDlg.dismiss(); }
@@ -5186,7 +5288,7 @@ public class UnifiedActivity extends Activity {
 
     private void openCpoSite() {
         try { startActivity(new Intent(Intent.ACTION_VIEW,
-                Uri.parse("https://dashboard.cpolar.com/get-started"))); }
+                Uri.parse(net.lyu323.unified.cpo.CpolarOfficial.SITE))); }
         catch (Throwable t) { toast("\u65e0\u6cd5\u6253\u5f00\u6d4f\u89c8\u5668"); }
     }
     private void pasteCpoDialog() {
@@ -5672,9 +5774,10 @@ public class UnifiedActivity extends Activity {
         getSharedPreferences("cpolar", MODE_PRIVATE).edit().putString("token", t).commit();
         try {
             String yml = net.lyu323.unified.cpo.CpolarConfig.read(this);
-            if (yml.trim().length() == 0) yml = net.lyu323.unified.cpo.CpolarConfig.demo(t);
-            else yml = yml.replaceAll("(?m)^\\s*authtoken\\s*:.*$", "authtoken: " + t);
+            yml = net.lyu323.unified.cpo.CpolarOfficial.applyAuthtoken(yml, t);
             net.lyu323.unified.cpo.CpolarConfig.write(this, yml);
+            String back = net.lyu323.unified.cpo.CpolarConfig.tokenOf(net.lyu323.unified.cpo.CpolarConfig.read(this));
+            if (!t.equals(back)) toast("authtoken \u5df2\u4fdd\u5b58\uff0c\u4f46\u672c\u673a yml \u56de\u8bfb\u4e0d\u4e00\u81f4\uff0c\u8bf7\u68c0\u67e5\u914d\u7f6e");
             reloadCpo();
             renderUser();
         } catch (Throwable ignored) {}
