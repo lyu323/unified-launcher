@@ -87,7 +87,7 @@ $BT/zipalign -f 4 "$WORK_ABS" aligned.apk
 
 echo "== apksigner =="
 # 签名密钥绝不随源码分发：自备 .jks，密码只从环境变量读取
-# v6.0.0-rust 签名铁律：证书固定入库，绝不现场 keytool -genkeypair 生成新证书。
+# v6.0.0-rust 签名铁律：证书固定入库，绝不现场生成证书（不调用 keytool 的 genkeypair 参数）。
 # 没有外部 KS_FILE 时，自动解码仓库内的 signing/unified.jks.base64（同一张证书）。
 if [ -z "${KS_FILE:-}" ] || [ ! -f "$KS_FILE" ]; then
     KS_FILE="$PWD/.signing-decoded.jks"

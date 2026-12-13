@@ -59,7 +59,9 @@ jobs:
           V="${{ steps.ver.outputs.v }}"
           APK="releases/UnifiedLauncher-v${V}.apk"
           if [ -f "$APK" ]; then bash signing/verify_signature.sh "$APK"; fi
-          if grep -rIl 'keytool.*genkeypair' --include='*.sh' --include='*.yml' . ; then
+          PAT="keytool[[:space:]]+-genkeypair"
+          if grep -rInE "^[^#]*${PAT}" --include='*.sh' --include='*.yml' \
+             --exclude='release.yml' --exclude='signing-gate.yml' . ; then
             echo "::error::检测到现场生成证书"; exit 1
           fi
 

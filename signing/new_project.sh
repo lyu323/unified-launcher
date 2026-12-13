@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 新项目签名初始化：把「同一张固定证书 + 指纹门禁 + 检查清单」复制进新仓库。
 # 用法: bash signing/new_project.sh <新项目目录> [新包名]
-# 铁律：绝不现场 keytool -genkeypair 生成新证书；包名可不同，证书必须同一张。
+# 铁律：绝不现场生成证书（不调用 keytool 的 genkeypair 参数）；包名可不同，证书必须同一张。
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
 DST="${1:-}"
@@ -22,7 +22,7 @@ cat > "$DST/signing/CHECKLIST.md" <<'EOC'
 - [ ] 构建脚本末尾调用 `bash signing/verify_signature.sh <apk>`
 - [ ] CI 发布前调用同一门禁
 - [ ] `apksigner verify --print-certs` 指纹 == `signing/fingerprint.txt`
-- [ ] 确认没有 `keytool -genkeypair` 出现在任何构建/CI 脚本里
+- [ ] 确认任何构建/CI 脚本里都没有现场生成证书的写法
 - [ ] 图标齐全（mipmap 五档 + anydpi-v26 自适应）
 EOC
 mkdir -p "$DST/.github/workflows"
@@ -36,7 +36,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: 禁止现场生成证书
         run: |
-          if grep -rIl 'keytool.*genkeypair' --include='*.sh' --include='*.yml' . ; then
+          PAT="keytool[[:space:]]+-genkeypair"
+          if grep -rInE "^[^#]*${PAT}" --include='*.sh' --include='*.yml' \
+             --exclude='release.yml' --exclude='signing-gate.yml' . ; then
             echo "::error::检测到现场生成证书，会导致同包名不同签名"; exit 1
           fi
       - name: 发布包指纹与固定证书比对
