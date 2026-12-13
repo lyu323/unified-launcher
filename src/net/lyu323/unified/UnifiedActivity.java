@@ -388,19 +388,24 @@ public class UnifiedActivity extends Activity {
         return glassCapsule(forBar ? 22f : 33f, mat == 2, a);
     }
 
-    /** 雾面白玻璃：细白边 + 雾白渐变 + 局部淡彩晕 + 顶部高光。radDp 传高度一半即胶囊。 */
+    /** 通透玻璃：只铺约定不透明度的雾层 + 细边 + 局部淡彩晕 + 顶部高光。radDp 传高度一半即胶囊。 */
     private Drawable glassCapsule(float radDp, boolean glow, int a) {
         int rad = dp((int) radDp);
-        int fog = Math.min(255, a + 18);
+        boolean dark = net.lyu323.unified.Theme.of(this).darkSkin;
+        int tint = dark ? 0xFF141A24 : 0xFFFFFFFF;
+        int edge = dark ? 0xFFB9C6DA : 0xFFD8D2E6;
+        int fogTop = Math.min(255, a + 8);
+        int fogMid = a;
+        int fogBottom = Math.max(0, a - 6);
         GradientDrawable rim = new GradientDrawable();
-        rim.setColor(net.lyu323.unified.Theme.alpha(0xFFFFFFFF, 0xD8));
+        rim.setColor(net.lyu323.unified.Theme.alpha(tint, (int) (a * 0.22f)));
         rim.setCornerRadius(rad);
-        rim.setStroke(1, net.lyu323.unified.Theme.alpha(0xFFD8D2E6, 96));
+        rim.setStroke(1, net.lyu323.unified.Theme.alpha(edge, 0x8C));
         GradientDrawable body = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{net.lyu323.unified.Theme.alpha(0xFFFFFFFF, fog),
-                          net.lyu323.unified.Theme.alpha(0xFFF8F7FC, Math.min(255, a + 10)),
-                          net.lyu323.unified.Theme.alpha(0xFFF0EEF8, Math.min(255, a + 4))});
+                new int[]{net.lyu323.unified.Theme.alpha(tint, fogTop),
+                          net.lyu323.unified.Theme.alpha(tint, fogMid),
+                          net.lyu323.unified.Theme.alpha(tint, fogBottom)});
         body.setCornerRadius(Math.max(dp(8), rad - 2));
         java.util.ArrayList<Drawable> layers = new java.util.ArrayList<Drawable>();
         layers.add(rim); layers.add(body);
@@ -415,8 +420,8 @@ public class UnifiedActivity extends Activity {
         }
         GradientDrawable hi = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{net.lyu323.unified.Theme.alpha(0xFFFFFFFF, 0xB4),
-                          net.lyu323.unified.Theme.alpha(0xFFFFFFFF, 0)});
+                new int[]{net.lyu323.unified.Theme.alpha(tint, 0x70),
+                          net.lyu323.unified.Theme.alpha(tint, 0)});
         hi.setCornerRadius(Math.max(dp(6), rad - 4));
         layers.add(hi);
         LayerDrawable ld = new LayerDrawable(layers.toArray(new Drawable[0]));
@@ -435,7 +440,7 @@ public class UnifiedActivity extends Activity {
     private Drawable glowSpot(int color, float cx, float cy, float rDp, int rad) {
         GradientDrawable g = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{net.lyu323.unified.Theme.alpha(color, 52),
+                new int[]{net.lyu323.unified.Theme.alpha(color, 40),
                           net.lyu323.unified.Theme.alpha(color, 0)});
         g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         g.setGradientCenter(cx, cy);
@@ -464,9 +469,13 @@ public class UnifiedActivity extends Activity {
         View fade = new View(this);
         // 护底只覆盖 Dock 区域，不再压到日志工具条；末端不透明度跟随导航栏设置
         // 玻璃材质自身半透明，护底必须全不透明，否则列表文字会从底栏透出来
-        float fadeK = net.lyu323.unified.Theme.navMaterial(this) == 0
-                ? Math.min(0.90f, net.lyu323.unified.Theme.navAlpha(this) / 100f) : 1.0f;
-        int fadeRgb = net.lyu323.unified.Theme.navMaterial(this) == 0 ? FADE_RGB : 0xFFF6F5FB;
+        boolean glassFade = net.lyu323.unified.Theme.navMaterial(this) != 0;
+        // 玻璃模式护底只做很淡的渐隐，列表文字能透到玻璃下面，才是真玻璃而非实色板
+        float fadeK = glassFade ? 0.22f
+                : Math.min(0.90f, net.lyu323.unified.Theme.navAlpha(this) / 100f);
+        int fadeRgb = glassFade
+                ? (net.lyu323.unified.Theme.of(this).darkSkin ? 0xFF141A24 : 0xFFF6F5FB)
+                : FADE_RGB;
         GradientDrawable fgd = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{net.lyu323.unified.Theme.alpha(fadeRgb, 0x00),
                           net.lyu323.unified.Theme.alpha(fadeRgb, (int) (0xE6 * fadeK)),
@@ -6010,8 +6019,8 @@ public class UnifiedActivity extends Activity {
             }
             c.addView(r2, new LinearLayout.LayoutParams(MATCH, WRAP));
         }
-        TextView tip = sub("雾面白 + 胶囊圆角 + 顶部细高光；液态玻璃在边缘多一层淡紫 / 淡蓝彩晕。"
-                + "玻璃模式不透明度锁定，文字保持深色。", 10);
+        TextView tip = sub("35% 通透玻璃 + 胶囊圆角 + 顶部细高光；液态玻璃在边缘多一层淡紫 / 淡蓝彩晕。"
+                + "玻璃模式不透明度锁定，底下内容可透出。", 10);
         tip.setSingleLine(false); c.addView(tip, lp(0, 8));
         return c;
     }

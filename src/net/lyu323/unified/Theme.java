@@ -30,7 +30,7 @@ public final class Theme {
     public static final String[] RIM_NAMES = {"青紫橙", "跟随主题"};
     public static final int[] ALPHA_STEPS = {40, 55, 70, 85, 100};
     /** 玻璃模式下不透明度由材质接管，避免「玻璃还能拖透明度」的冲突。 */
-    public static final int GLASS_FIXED_ALPHA = 88;
+    public static final int GLASS_FIXED_ALPHA = 35;
 
     public static final int OK = 0xFF3E9B6C;
     public static final int ERR = 0xFFCC5566;
@@ -219,7 +219,7 @@ public final class Theme {
         return navMaterial(c) == 0 ? navAlpha(c) : GLASS_FIXED_ALPHA;
     }
 
-    public static int glassAlpha(int pct) { return Math.max(58, Math.min(100, pct)); }
+    public static int glassAlpha(int pct) { return Math.max(0, Math.min(100, pct)); }
 
     public static int corner(Context c) {
         try { return Math.max(0, Math.min(2, sp(c).getInt(KEY_CORNER, 1))); }
