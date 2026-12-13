@@ -49,7 +49,9 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 
-/** 参考图建模：四页真实数据 + 悬浮胶囊 Dock。纯 Java 代码绘制，无 XML、无第三方库。 */
+import net.lyu323.unified.ui.Shell;
+
+/** 外壳骨架/尺寸/颜色在 res/，页面与 Dock 由 Java 按运行时主题动态构建。 */
 public class UnifiedActivity extends Activity {
 
     private static final int MATCH = LinearLayout.LayoutParams.MATCH_PARENT;
@@ -85,7 +87,7 @@ public class UnifiedActivity extends Activity {
     private final java.util.ArrayList<Runnable> recheckRuns = new java.util.ArrayList<Runnable>();
 
     private FrameLayout rootView, pageHost;
-    private View refreshFabV, refreshIconV, refreshSpinV;
+    private View refreshFabV, refreshIconV, refreshSpinV, dockV;
     private AlertDialog loginDlg = null;
     private boolean refreshing = false;
     private final View[] pages = new View[6];
@@ -424,7 +426,7 @@ public class UnifiedActivity extends Activity {
 
     // ================================================================ 框架
     private void build() {
-        rootView = new FrameLayout(this);
+        rootView = Shell.attach(this);
         rootView.setBackgroundColor(BG);
         pageHost = new FrameLayout(this);
         // v5.9.0 Lattice：6 页不再一次性全建，先放 0 成本占位，只建当前页。
@@ -449,7 +451,8 @@ public class UnifiedActivity extends Activity {
                           net.lyu323.unified.Theme.alpha(FADE_RGB, (int) (0xE6 * fadeK)),
                           net.lyu323.unified.Theme.alpha(FADE_RGB, (int) (0xFF * fadeK))});
         fade.setBackground(fgd);
-        FrameLayout.LayoutParams fppp = new FrameLayout.LayoutParams(MATCH, dp(84), Gravity.BOTTOM);
+        FrameLayout.LayoutParams fppp = new FrameLayout.LayoutParams(
+                MATCH, Shell.dim(this, net.lyu323.unified.R.dimen.shell_fade_h), Gravity.BOTTOM);
         pageHost.addView(fade, fppp);
 
         LinearLayout dock = new LinearLayout(this);
@@ -461,9 +464,13 @@ public class UnifiedActivity extends Activity {
             View t = tabItem(TABS[i], i);
             tabs[i] = t; dock.addView(t, new LinearLayout.LayoutParams(0, MATCH, 1));
         }
-        FrameLayout.LayoutParams dpp = new FrameLayout.LayoutParams(MATCH, dp(66), Gravity.BOTTOM);
-        dpp.leftMargin = dp(12); dpp.rightMargin = dp(12); dpp.bottomMargin = dp(14);
+        FrameLayout.LayoutParams dpp = new FrameLayout.LayoutParams(
+                MATCH, Shell.dim(this, net.lyu323.unified.R.dimen.shell_dock_h), Gravity.BOTTOM);
+        int side = Shell.dim(this, net.lyu323.unified.R.dimen.shell_dock_side);
+        dpp.leftMargin = side; dpp.rightMargin = side;
+        dpp.bottomMargin = Shell.dim(this, net.lyu323.unified.R.dimen.shell_dock_bottom);
         rootView.addView(dock, dpp);
+        dockV = dock;
 
         // 日志页专用固定工具条：和 Dock 同材质，悬浮不随内容滚动
         LinearLayout logBar = new LinearLayout(this);
@@ -505,7 +512,9 @@ public class UnifiedActivity extends Activity {
         }
         logBarV = logBar;
         FrameLayout.LayoutParams lpp = new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM);
-        lpp.leftMargin = dp(46); lpp.rightMargin = dp(46); lpp.bottomMargin = dp(92);
+        lpp.leftMargin = Shell.dim(this, net.lyu323.unified.R.dimen.shell_logbar_side);
+        lpp.rightMargin = lpp.leftMargin;
+        lpp.bottomMargin = Shell.dim(this, net.lyu323.unified.R.dimen.shell_logbar_bottom);
         rootView.addView(logBarV, lpp);
         logBarV.setVisibility(View.GONE);
 
@@ -523,10 +532,11 @@ public class UnifiedActivity extends Activity {
             @Override public void onClick(View v) { doRefresh(); }
         });
         refreshFabV = fab;
-        FrameLayout.LayoutParams fpp = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.RIGHT);
-        fpp.rightMargin = dp(16); fpp.topMargin = dp(10);
+        int fabSize = Shell.dim(this, net.lyu323.unified.R.dimen.shell_fab);
+        FrameLayout.LayoutParams fpp = new FrameLayout.LayoutParams(fabSize, fabSize, Gravity.TOP | Gravity.RIGHT);
+        fpp.rightMargin = Shell.dim(this, net.lyu323.unified.R.dimen.shell_fab_side);
+        fpp.topMargin = Shell.dim(this, net.lyu323.unified.R.dimen.shell_fab_top);
         rootView.addView(refreshFabV, fpp);
-        setContentView(rootView);
         setSel(sel);
 
         darkToastV = new TextView(this);
@@ -536,7 +546,9 @@ public class UnifiedActivity extends Activity {
         tg.setColor(DARK); tg.setCornerRadius(dp(14));
         darkToastV.setBackground(tg); darkToastV.setVisibility(View.GONE);
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM);
-        tp.leftMargin = dp(16); tp.rightMargin = dp(16); tp.bottomMargin = dp(104);
+        tp.leftMargin = Shell.dim(this, net.lyu323.unified.R.dimen.shell_toast_side);
+        tp.rightMargin = tp.leftMargin;
+        tp.bottomMargin = Shell.dim(this, net.lyu323.unified.R.dimen.shell_toast_bottom);
         rootView.addView(darkToastV, tp);
 
         if (Build.VERSION.SDK_INT >= 23) {
@@ -545,17 +557,21 @@ public class UnifiedActivity extends Activity {
                     int top = ins.getSystemWindowInsetTop();
                     int nav = ins.getSystemWindowInsetBottom();
                     pageHost.setPadding(0, top, 0, 0);
-                    FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) rootView.getChildAt(1).getLayoutParams();
-                    p.bottomMargin = dp(14) + nav;
-                    rootView.getChildAt(1).setLayoutParams(p);
+                    FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) dockV.getLayoutParams();
+                    p.bottomMargin = Shell.dim(UnifiedActivity.this,
+                            net.lyu323.unified.R.dimen.shell_dock_bottom) + nav;
+                    dockV.setLayoutParams(p);
                     FrameLayout.LayoutParams q = (FrameLayout.LayoutParams) darkToastV.getLayoutParams();
-                    q.bottomMargin = dp(104) + nav;
+                    q.bottomMargin = Shell.dim(UnifiedActivity.this,
+                            net.lyu323.unified.R.dimen.shell_toast_bottom) + nav;
                     darkToastV.setLayoutParams(q);
                     FrameLayout.LayoutParams r = (FrameLayout.LayoutParams) refreshFabV.getLayoutParams();
-                    r.topMargin = top + dp(10);
+                    r.topMargin = top + Shell.dim(UnifiedActivity.this,
+                            net.lyu323.unified.R.dimen.shell_fab_top);
                     refreshFabV.setLayoutParams(r);
                     FrameLayout.LayoutParams lp3 = (FrameLayout.LayoutParams) logBarV.getLayoutParams();
-                    lp3.bottomMargin = dp(92) + nav;
+                    lp3.bottomMargin = Shell.dim(UnifiedActivity.this,
+                            net.lyu323.unified.R.dimen.shell_logbar_bottom) + nav;
                     logBarV.setLayoutParams(lp3);
                     return ins;
                 }

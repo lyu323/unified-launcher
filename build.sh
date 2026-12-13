@@ -3,8 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 # 输出 APK 名与 --version-name 保持一致
-VER="${VER:-6.0.0}"
-OUT_NAME="UnifiedLauncher-v${VER}-rust.apk"
+VER="${VER:-6.1.0}"
+OUT_NAME="UnifiedLauncher-v${VER}.apk"
 mkdir -p "$OUT_DIR"
 
 # 工具链路径全部可由环境变量覆盖；仓库不含任何 SDK / 密钥 / 内核二进制
@@ -25,22 +25,22 @@ python3 make_icon.py
 echo "== aapt2 compile res =="
 $BT/aapt2 compile --dir res -o res.zip
 
-echo "== javac（统一壳 + 两个引擎全部源码）=="
+echo "== aapt2 link（先生成 R.java）=="
+$BT/aapt2 link -o base.apk -I "$AJ" \
+    --manifest AndroidManifest.xml \
+    --min-sdk-version 23 --target-sdk-version 35 \
+    --version-code 62 --version-name "$VER" \
+    --java gen res.zip
+
+echo "== javac（统一壳 + 两个引擎全部源码 + R.java）=="
 $JH/bin/javac -encoding UTF-8 -source 8 -target 8 \
-    -bootclasspath "$AJ" -cp "$AJ" -d classes $(find src -name '*.java')
+    -bootclasspath "$AJ" -cp "$AJ" -d classes $(find src -name '*.java') $(find gen -name 'R.java')
 echo "classes: $(find classes -name '*.class' | wc -l)"
 
 echo "== d8 =="
 $JH/bin/java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 \
     --lib "$AJ" --min-api 23 --output dexout $(find classes -name '*.class')
 ls -lh dexout/classes.dex
-
-echo "== aapt2 link =="
-$BT/aapt2 link -o base.apk -I "$AJ" \
-    --manifest AndroidManifest.xml \
-    --min-sdk-version 23 --target-sdk-version 35 \
-    --version-code 61 --version-name "$VER" \
-    --java gen res.zip
 
 WORK_ABS="$PWD/work.apk"
 cp base.apk "$WORK_ABS"

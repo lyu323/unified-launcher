@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorBackground">@color/shell_bg</item>
+        <item name="android:windowBackground">@color/shell_bg</item>
+        <item name="android:textColorPrimary">@color/shell_text</item>
+        <item name="android:textColorSecondary">@color/shell_muted</item>
+        <item name="android:colorAccent">@color/shell_accent</item>
+    </style>
+</resources>
