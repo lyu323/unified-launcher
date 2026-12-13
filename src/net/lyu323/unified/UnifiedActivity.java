@@ -341,6 +341,8 @@ public class UnifiedActivity extends Activity {
         // 工具条不再用半透明白：图四里字被护底糊掉的元凶，改成不透明卡片色
         LOG_BAR_BG = CARD;
         FAB_BG = net.lyu323.unified.Theme.alpha(darkSkin ? p.dock : 0xFFFFFF, 0xF4);
+        // 雾面白底上浅灰字会糊掉，玻璃材质统一压到深色文字
+        if (!darkSkin && net.lyu323.unified.Theme.navMaterial(this) != 0) NAV_TEXT = TEXT;
     }
 
     /** 外观变更的唯一入口：递增代际 → 刷新色板 → 重建外壳（只建当前页）。 */
@@ -369,59 +371,77 @@ public class UnifiedActivity extends Activity {
 
     /**
      * 底栏 / 日志工具条共用材质：0 纯色 / 1 毛玻璃 / 2 液态玻璃。
-     * v5.8.0：玻璃模式固定 72% 不透明度（不再受纯色档位影响），彩边配色可跟随主题，
-     * 圆角跟随「圆角风格」；日志工具条复用同一材质，三颗按钮也有玻璃质感。
+     * v6.2.0：玻璃改为雾面白 + 边缘淡彩晕 + 胶囊圆角，对齐系统设置页观感。
      */
     private Drawable navBackground(boolean forBar) {
         int mat = net.lyu323.unified.Theme.navMaterial(this);
         int pct = net.lyu323.unified.Theme.effectiveAlpha(this);
         int a = (int) (255 * Math.max(pct, mat == 0 ? pct : net.lyu323.unified.Theme.glassAlpha(pct)) / 100f);
-        int base = net.lyu323.unified.Theme.alpha(DOCK_BG, a);
-        float radDp = forBar ? Math.max(12, CORNER_DOCK_DP - 4) : CORNER_DOCK_DP;
         if (mat == 0) {
             GradientDrawable g = new GradientDrawable();
-            g.setColor(base); g.setCornerRadius(dp((int) radDp));
+            g.setColor(net.lyu323.unified.Theme.alpha(DOCK_BG, a));
+            g.setCornerRadius(dp(Math.max(12, CORNER_DOCK_DP - 4)));
             g.setStroke(1, net.lyu323.unified.Theme.alpha(LINE, Math.max(a, 150)));
             return g;
         }
-        int rimStyle = net.lyu323.unified.Theme.rim(this);
-        int[] rimColors;
-        if (mat == 2) {
-            if (rimStyle == 1) {
-                rimColors = new int[]{net.lyu323.unified.Theme.alpha(ACCENT, a),
-                        net.lyu323.unified.Theme.alpha(STATE_INFO, a),
-                        net.lyu323.unified.Theme.alpha(STATE_WARN, a)};
-            } else {
-                rimColors = new int[]{net.lyu323.unified.Theme.alpha(0xFF5EE6C4, a),
-                        net.lyu323.unified.Theme.alpha(0xFFB69CFF, a),
-                        net.lyu323.unified.Theme.alpha(0xFFFFB86B, a)};
-            }
-        } else {
-            rimColors = new int[]{net.lyu323.unified.Theme.alpha(0xFFFFFFFF, a),
-                    net.lyu323.unified.Theme.alpha(0xFFFFFFFF, a)};
-        }
-        GradientDrawable rim = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT, rimColors);
-        rim.setCornerRadius(dp((int) radDp));
-        GradientDrawable glass = new GradientDrawable(
+        // 胶囊：半径取高度的一半（底栏 66dp、工具条约 44dp）
+        return glassCapsule(forBar ? 22f : 33f, mat == 2, a);
+    }
+
+    /** 雾面白玻璃：细白边 + 雾白渐变 + 局部淡彩晕 + 顶部高光。radDp 传高度一半即胶囊。 */
+    private Drawable glassCapsule(float radDp, boolean glow, int a) {
+        int rad = dp((int) radDp);
+        int fog = Math.min(255, a + 18);
+        GradientDrawable rim = new GradientDrawable();
+        rim.setColor(net.lyu323.unified.Theme.alpha(0xFFFFFFFF, 0xD8));
+        rim.setCornerRadius(rad);
+        rim.setStroke(1, net.lyu323.unified.Theme.alpha(0xFFD8D2E6, 96));
+        GradientDrawable body = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{net.lyu323.unified.Theme.alpha(
-                              net.lyu323.unified.Theme.mix(0xFFFFFFFF, DOCK_BG, 0.35f),
-                              Math.min(255, a + (mat == 2 ? 12 : 6))),
-                          base,
-                          net.lyu323.unified.Theme.alpha(DOCK_BG, Math.min(255, a + 14))});
-        glass.setCornerRadius(dp((int) radDp));
-        glass.setStroke(1, net.lyu323.unified.Theme.alpha(0xFFFFFFFF, mat == 2 ? 110 : 70));
+                new int[]{net.lyu323.unified.Theme.alpha(0xFFFFFFFF, fog),
+                          net.lyu323.unified.Theme.alpha(0xFFF8F7FC, Math.min(255, a + 10)),
+                          net.lyu323.unified.Theme.alpha(0xFFF0EEF8, Math.min(255, a + 4))});
+        body.setCornerRadius(Math.max(dp(8), rad - 2));
+        java.util.ArrayList<Drawable> layers = new java.util.ArrayList<Drawable>();
+        layers.add(rim); layers.add(body);
+        if (glow) {
+            int style = net.lyu323.unified.Theme.rim(this);
+            int c1 = style == 1 ? ACCENT : 0xFF9B86FF;
+            int c2 = style == 1 ? STATE_INFO : 0xFF7FB8FF;
+            int c3 = style == 1 ? STATE_WARN : 0xFFD9A6FF;
+            layers.add(glowSpot(c1, 0.06f, 0.16f, 82f, rad));
+            layers.add(glowSpot(c2, 0.96f, 0.08f, 70f, rad));
+            layers.add(glowSpot(c3, 0.10f, 0.94f, 64f, rad));
+        }
         GradientDrawable hi = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{net.lyu323.unified.Theme.alpha(0xFFFFFFFF, mat == 2 ? 70 : 40),
+                new int[]{net.lyu323.unified.Theme.alpha(0xFFFFFFFF, 0xB4),
                           net.lyu323.unified.Theme.alpha(0xFFFFFFFF, 0)});
-        hi.setCornerRadius(dp((int) Math.max(8, radDp - 2)));
-        int inset = dp(mat == 2 ? 2 : 1);
-        LayerDrawable ld = new LayerDrawable(new Drawable[]{rim, glass, hi});
-        ld.setLayerInset(1, inset, inset, inset, inset);
-        ld.setLayerInset(2, inset + 1, inset + 1, inset + 1, dp((int) (radDp * 1.1)));
+        hi.setCornerRadius(Math.max(dp(6), rad - 4));
+        layers.add(hi);
+        LayerDrawable ld = new LayerDrawable(layers.toArray(new Drawable[0]));
+        for (int i = 0; i < layers.size(); i++) {
+            if (i == layers.size() - 1) {
+                ld.setLayerInset(i, 3, 3, 3, dp((int) (radDp * 0.85f)));
+            } else {
+                ld.setLayerInset(i, i == 0 ? 0 : 2, i == 0 ? 0 : 2,
+                        i == 0 ? 0 : 2, i == 0 ? 0 : 2);
+            }
+        }
         return ld;
+    }
+
+    /** 局部径向光斑，模拟液态玻璃边缘透出的淡紫 / 淡蓝折射光。 */
+    private Drawable glowSpot(int color, float cx, float cy, float rDp, int rad) {
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{net.lyu323.unified.Theme.alpha(color, 52),
+                          net.lyu323.unified.Theme.alpha(color, 0)});
+        g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        g.setGradientCenter(cx, cy);
+        g.setGradientRadius(dp((int) rDp));
+        g.setCornerRadius(rad);
+        return g;
     }
 
     // ================================================================ 框架
@@ -446,10 +466,11 @@ public class UnifiedActivity extends Activity {
         // 玻璃材质自身半透明，护底必须全不透明，否则列表文字会从底栏透出来
         float fadeK = net.lyu323.unified.Theme.navMaterial(this) == 0
                 ? Math.min(0.90f, net.lyu323.unified.Theme.navAlpha(this) / 100f) : 1.0f;
+        int fadeRgb = net.lyu323.unified.Theme.navMaterial(this) == 0 ? FADE_RGB : 0xFFF6F5FB;
         GradientDrawable fgd = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{net.lyu323.unified.Theme.alpha(FADE_RGB, 0x00),
-                          net.lyu323.unified.Theme.alpha(FADE_RGB, (int) (0xE6 * fadeK)),
-                          net.lyu323.unified.Theme.alpha(FADE_RGB, (int) (0xFF * fadeK))});
+                new int[]{net.lyu323.unified.Theme.alpha(fadeRgb, 0x00),
+                          net.lyu323.unified.Theme.alpha(fadeRgb, (int) (0xE6 * fadeK)),
+                          net.lyu323.unified.Theme.alpha(fadeRgb, (int) (0xFF * fadeK))});
         fade.setBackground(fgd);
         FrameLayout.LayoutParams fppp = new FrameLayout.LayoutParams(
                 MATCH, Shell.dim(this, net.lyu323.unified.R.dimen.shell_fade_h), Gravity.BOTTOM);
@@ -492,15 +513,17 @@ public class UnifiedActivity extends Activity {
             t.setTypeface(Typeface.DEFAULT_BOLD);
             t.setGravity(Gravity.CENTER);
             t.setPadding(dp(10), dp(8), dp(10), dp(8));
-            GradientDrawable tg2 = new GradientDrawable();
-            if (net.lyu323.unified.Theme.navMaterial(this) != 0) {
-                tg2.setColor(net.lyu323.unified.Theme.alpha(0xFFFFFFFF, 46));
-                tg2.setStroke(1, net.lyu323.unified.Theme.alpha(0xFFFFFFFF, 90));
+            int mat0 = net.lyu323.unified.Theme.navMaterial(this);
+            if (mat0 != 0) {
+                t.setBackground(glassCapsule(16f, mat0 == 2,
+                        (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f)));
             } else {
+                GradientDrawable tg2 = new GradientDrawable();
                 tg2.setColor(0x00000000);
+                tg2.setCornerRadius(dp(Math.max(12, CORNER_DOCK_DP - 10)));
+                t.setBackground(tg2);
             }
-            tg2.setCornerRadius(dp(Math.max(12, CORNER_DOCK_DP - 10)));
-            t.setBackground(tg2); t.setOnClickListener(logLs[i]);
+            t.setOnClickListener(logLs[i]);
             logBar.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1));
             if (i < 2) {
                 View sep = new View(this);
@@ -689,15 +712,31 @@ public class UnifiedActivity extends Activity {
         searchV.setHintTextColor(MUTED);
         searchV.setSingleLine(true);
         searchV.setPadding(dp(12), dp(10), dp(12), dp(10));
-        GradientDrawable sg = new GradientDrawable();
-        sg.setColor(CARD); sg.setCornerRadius(dp(12)); sg.setStroke(1, LINE);
-        searchV.setBackground(sg);
+        int matS = net.lyu323.unified.Theme.navMaterial(this);
+        if (matS != 0) {
+            LinearLayout sw = new LinearLayout(this);
+            sw.setOrientation(LinearLayout.HORIZONTAL);
+            sw.setGravity(Gravity.CENTER_VERTICAL);
+            sw.setBackground(glassCapsule(22f, matS == 2,
+                    (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f)));
+            sw.setPadding(dp(14), 0, dp(14), 0);
+            sw.addView(new GlassIcon(this, 0), new LinearLayout.LayoutParams(dp(20), dp(20)));
+            searchV.setBackgroundColor(Color.TRANSPARENT);
+            searchV.setPadding(dp(10), dp(12), dp(6), dp(12));
+            sw.addView(searchV, new LinearLayout.LayoutParams(0, WRAP, 1));
+            sw.addView(new GlassIcon(this, 1), new LinearLayout.LayoutParams(dp(20), dp(20)));
+            box.addView(sw, lp(0, 12));
+        } else {
+            GradientDrawable sg = new GradientDrawable();
+            sg.setColor(CARD); sg.setCornerRadius(dp(12)); sg.setStroke(1, LINE);
+            searchV.setBackground(sg);
+            box.addView(searchV, lp(0, 12));
+        }
         searchV.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void afterTextChanged(Editable s) { filter = s.toString().trim(); renderTunnelCards(); }
         });
-        box.addView(searchV, lp(0, 12));
 
         tunnelListV = new LinearLayout(this);
         tunnelListV.setOrientation(LinearLayout.VERTICAL);
@@ -1577,13 +1616,26 @@ public class UnifiedActivity extends Activity {
         box.setGravity(Gravity.CENTER_VERTICAL);
         box.setPadding(dp(13), dp(3), dp(13), dp(3));
         GradientDrawable bg2 = new GradientDrawable();
-        bg2.setColor(SOFT); bg2.setCornerRadius(dp(14)); bg2.setStroke(1, LINE);
-        box.setBackground(bg2);
-        TextView ic = new TextView(this);
-        ic.setText("\u2315"); ic.setTextSize(20); ic.setTextColor(ACCENT);
-        ic.setIncludeFontPadding(false);
-        ic.setPadding(0, 0, dp(9), 0);
-        box.addView(ic, new LinearLayout.LayoutParams(WRAP, WRAP));
+        int nm = net.lyu323.unified.Theme.navMaterial(this);
+        if (nm != 0) {
+            box.setBackground(glassCapsule(22f, nm == 2,
+                    (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f)));
+        } else {
+            bg2.setColor(SOFT); bg2.setCornerRadius(dp(14)); bg2.setStroke(1, LINE);
+            box.setBackground(bg2);
+        }
+        if (nm != 0) {
+            box.addView(new GlassIcon(this, 0), new LinearLayout.LayoutParams(dp(20), dp(20)));
+            View gap = new View(this);
+            gap.setLayoutParams(new LinearLayout.LayoutParams(dp(9), 1));
+            box.addView(gap);
+        } else {
+            TextView ic = new TextView(this);
+            ic.setText("\u2315"); ic.setTextSize(20); ic.setTextColor(ACCENT);
+            ic.setIncludeFontPadding(false);
+            ic.setPadding(0, 0, dp(9), 0);
+            box.addView(ic, new LinearLayout.LayoutParams(WRAP, WRAP));
+        }
         nodeSearchV = new EditText(this);
         nodeSearchV.setHint("\u641c\u7d22\u8282\u70b9\u540d\u79f0\u6216 ID\u2026");
         nodeSearchV.setTextSize(13); nodeSearchV.setTextColor(TEXT);
@@ -1599,6 +1651,8 @@ public class UnifiedActivity extends Activity {
             }
         });
         box.addView(nodeSearchV, new LinearLayout.LayoutParams(0, WRAP, 1));
+        if (nm != 0) box.addView(new GlassIcon(this, 1),
+                new LinearLayout.LayoutParams(dp(20), dp(20)));
         return box;
     }
 
@@ -5905,7 +5959,7 @@ public class UnifiedActivity extends Activity {
     /** 导航栏材质 + 不透明度。玻璃材质下不透明度由材质接管，档位锁定不可选。 */
     private View navMaterialCard() {
         LinearLayout c = card(null);
-        c.addView(sub("底栏材质 · 纯色 / 毛玻璃 / 液态玻璃（彩边 + 高光）", 11), lp(0, 0));
+        c.addView(sub("底栏材质 · 纯色 / 毛玻璃 / 液态玻璃", 11), lp(0, 0));
         LinearLayout r = row(null);
         int mat = net.lyu323.unified.Theme.navMaterial(this);
         for (int i = 0; i < net.lyu323.unified.Theme.MATERIAL_NAMES.length; i++) {
@@ -5956,8 +6010,8 @@ public class UnifiedActivity extends Activity {
             }
             c.addView(r2, new LinearLayout.LayoutParams(MATCH, WRAP));
         }
-        TextView tip = sub("液态玻璃 = 彩边渐变 + 玻璃叠层 + 顶部高光；毛玻璃 = 半透明叠层 + 细白边。"
-                + "玻璃模式固定不透明度，既保住玻璃观感，也不会让文字看不清。", 10);
+        TextView tip = sub("雾面白 + 胶囊圆角 + 顶部细高光；液态玻璃在边缘多一层淡紫 / 淡蓝彩晕。"
+                + "玻璃模式不透明度锁定，文字保持深色。", 10);
         tip.setSingleLine(false); c.addView(tip, lp(0, 8));
         return c;
     }
@@ -6444,9 +6498,15 @@ public class UnifiedActivity extends Activity {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(16), dp(16), dp(16), dp(16));
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(CARD); g.setCornerRadius(dp(CORNER_DP)); g.setStroke(1, LINE);
-        c.setBackground(g);
+        int cm = net.lyu323.unified.Theme.navMaterial(this);
+        if (cm != 0) {
+            c.setBackground(glassCapsule(Math.max(20f, CORNER_DP + 6f), cm == 2,
+                    (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f)));
+        } else {
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(CARD); g.setCornerRadius(dp(CORNER_DP)); g.setStroke(1, LINE);
+            c.setBackground(g);
+        }
         if (parent != null) parent.addView(c, lp(0, 12));
         return c;
     }
@@ -7425,6 +7485,38 @@ public class UnifiedActivity extends Activity {
     }
 
     // ================================================================ 悬浮 Dock
+    /** 玻璃搜索框两端图标：0 放大镜 / 1 麦克风，深色描边、onDraw 零分配。 */
+    private static final class GlassIcon extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final android.graphics.RectF rf = new android.graphics.RectF();
+        private final int type;
+        GlassIcon(Context c, int t) {
+            super(c); type = t;
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2f); p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+        }
+        @Override protected void onDraw(Canvas c) {
+            p.setColor(TEXT);
+            float w = getWidth(), h = getHeight(), cx = w / 2f;
+            if (type == 0) {
+                c.drawCircle(w * .42f, h * .42f, Math.min(w, h) * .24f, p);
+                c.drawLine(w * .60f, h * .60f, w * .82f, h * .82f, p);
+            } else {
+                rf.set(cx - w * .11f, h * .16f, cx + w * .11f, h * .62f);
+                c.drawRoundRect(rf, w * .11f, w * .11f, p);
+                path.reset();
+                path.moveTo(cx - w * .24f, h * .50f);
+                path.quadTo(cx - w * .24f, h * .82f, cx, h * .82f);
+                path.quadTo(cx + w * .24f, h * .82f, cx + w * .24f, h * .50f);
+                c.drawPath(path, p);
+                c.drawLine(cx, h * .82f, cx, h * .92f, p);
+                c.drawLine(cx - w * .13f, h * .92f, cx + w * .13f, h * .92f, p);
+            }
+        }
+    }
+
     private View tabItem(String label, final int idx) {
         LinearLayout v = new LinearLayout(this);
         v.setOrientation(LinearLayout.VERTICAL); v.setGravity(Gravity.CENTER);

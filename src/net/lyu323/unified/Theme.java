@@ -30,7 +30,7 @@ public final class Theme {
     public static final String[] RIM_NAMES = {"青紫橙", "跟随主题"};
     public static final int[] ALPHA_STEPS = {40, 55, 70, 85, 100};
     /** 玻璃模式下不透明度由材质接管，避免「玻璃还能拖透明度」的冲突。 */
-    public static final int GLASS_FIXED_ALPHA = 72;
+    public static final int GLASS_FIXED_ALPHA = 88;
 
     public static final int OK = 0xFF3E9B6C;
     public static final int ERR = 0xFFCC5566;
