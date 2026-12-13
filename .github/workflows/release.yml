@@ -1,0 +1,66 @@
+name: 统一隧道启动器 · 版本发布
+
+# 每次打 v* 标签（或手动触发）都把「完整项目源码 + 对应版本 APK」发到 GitHub Release。
+# 源码随 commit 本身就在仓库里；这里额外产出完整源码 zip 与 APK 两个资产。
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号，如 6.0.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出完整源码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 解析版本号
+        id: ver
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            V="${{ github.event.inputs.version }}"
+          else
+            V="${GITHUB_REF_NAME#v}"
+          fi
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          echo "版本：$V"
+
+      - name: 打包完整项目源码
+        run: |
+          V="${{ steps.ver.outputs.v }}"
+          zip -r "UnifiedLauncher-v${V}-full-source.zip" . \
+            -x '.git/*' 'classes*/*' 'dexout*/*' 'gen*/*' '*.apk' '*.idsig' '*.jks' '*.log'
+
+      - name: 核对 APK 资产
+        id: apk
+        run: |
+          V="${{ steps.ver.outputs.v }}"
+          APK="releases/UnifiedLauncher-v${V}.apk"
+          if [ -f "$APK" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "apk=$APK" >> "$GITHUB_OUTPUT"
+            ls -lh "$APK"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::未找到 $APK，本次只发布源码包"
+          fi
+
+      - name: 发布 Release（源码包 + APK）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.v }}
+          name: 统一隧道启动器 v${{ steps.ver.outputs.v }}
+          body_path: RELEASE_NOTES.md
+          files: |
+            UnifiedLauncher-v${{ steps.ver.outputs.v }}-full-source.zip
+            releases/UnifiedLauncher-v${{ steps.ver.outputs.v }}.apk
+          fail_on_unmatched_files: false

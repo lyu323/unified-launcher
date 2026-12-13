@@ -1,0 +1,17 @@
+[package]
+name = "unified_core"
+version = "6.0.0"
+edition = "2021"
+description = "统一隧道启动器 Rust 核心层：主题派色、Lattice 签名、节点合并、内核诊断"
+license = "MIT"
+
+[lib]
+name = "unified_core"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
