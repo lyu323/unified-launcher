@@ -34,7 +34,7 @@ public final class KernelHub {
         public String arch = "";       // ELF class + machine 描述
         public String path = "";       // 提取到 filesDir 的可执行路径
         public String version = "未知";
-        public boolean extracted, runnable, chmlfrp, toml, ini = true;
+        public boolean extracted, runnable, chmlfrp, sakura, toml, ini = true;
         public String note = "";
 
         public String label() {
@@ -47,7 +47,7 @@ public final class KernelHub {
         }
     }
 
-    public static final String[] ENGINES = {"CHM", "MEF"};
+    public static final String[] ENGINES = {"CHM", "MEF", "SAK"};
     public static final String[] ABIS = {"arm64-v8a", "armeabi-v7a", "x86_64"};
 
     /** APK 内全部 6 个内核条目（顺序：按引擎、按 ABI）。 */
@@ -56,7 +56,8 @@ public final class KernelHub {
         int n = 0;
         for (int e = 0; e < ENGINES.length; e++)
             for (int a = 0; a < ABIS.length; a++)
-                out[n++] = "lib/" + ABIS[a] + "/lib" + ("CHM".equals(ENGINES[e]) ? "frpc" : "mefrpc") + ".so";
+                out[n++] = "lib/" + ABIS[a] + "/lib" + ("CHM".equals(ENGINES[e]) ? "frpc"
+                    : "MEF".equals(ENGINES[e]) ? "mefrpc" : "sakurafrpc") + ".so";
         return out;
     }
 
@@ -65,7 +66,9 @@ public final class KernelHub {
         return p.length > 1 ? p[1] : "";
     }
     public static String engineOf(String entry) {
-        return entry != null && entry.contains("libmefrpc") ? "MEF" : "CHM";
+        if (entry == null) return "CHM";
+        return entry.contains("libsakurafrpc") ? "SAK"
+                : entry.contains("libmefrpc") ? "MEF" : "CHM";
     }
     public static String archOf(int elfClass, int machine) {
         String cls = elfClass == 2 ? "64 位" : elfClass == 1 ? "32 位" : "未知位宽";
@@ -88,8 +91,9 @@ public final class KernelHub {
         c.version = v.length() > 0 ? v : "未知";
         String h = help == null ? "" : help;
         String lv = (v + " " + h).toLowerCase();
-        c.chmlfrp = lv.contains("chmlfrp") || h.contains("The ProxyID of ChmlFrp")
-                || h.contains("The Token of ChmlFrp");
+        c.sakura = lv.contains("sakura") || h.contains("--fetch_config") || h.contains("-f,");
+        c.chmlfrp = !c.sakura && (lv.contains("chmlfrp") || h.contains("The ProxyID of ChmlFrp")
+                || h.contains("The Token of ChmlFrp"));
         c.toml = !c.chmlfrp && (v.startsWith("0.6") || v.startsWith("0.7")
                 || v.startsWith("0.8") || v.startsWith("0.9") || h.contains("--strict-config"));
         c.ini = true;
@@ -234,6 +238,24 @@ public final class KernelHub {
                 return s;
             }
             @Override public int compare(Cand a, Cand b) { return score(b) - score(a); }
+        });
+        return pool.get(0);
+    }
+
+    /** 樱花内核单独挑：只认 SAK 引擎且真实可执行的条目，按设备 ABI 顺序。 */
+    public static Cand pickSakura(List<Cand> all) {
+        if (all == null) return null;
+        final List<String> order = abiOrder();
+        ArrayList<Cand> pool = new ArrayList<Cand>();
+        for (int i = 0; i < all.size(); i++)
+            if ("SAK".equals(all.get(i).engine) && all.get(i).runnable) pool.add(all.get(i));
+        if (pool.isEmpty()) return null;
+        Collections.sort(pool, new Comparator<Cand>() {
+            @Override public int compare(Cand a, Cand b) {
+                int ia = order.indexOf(a.abi), ib = order.indexOf(b.abi);
+                if (ia < 0) ia = 99; if (ib < 0) ib = 99;
+                return ia - ib;
+            }
         });
         return pool.get(0);
     }

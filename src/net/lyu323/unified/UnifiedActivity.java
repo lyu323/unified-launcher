@@ -12,6 +12,8 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -78,7 +80,7 @@ public class UnifiedActivity extends Activity {
     private static int SOFT, TINT, ACCENT_DEEP, NAV_TEXT, OK_GREEN, WARN_RED;
     // v5.8.0：状态色 / 引擎色 / 面板色由主题色距避让派生，绿色主题下不再糊成一片
     private static int STATE_OK, STATE_ERR, STATE_INFO, STATE_WARN;
-    private static int ENGINE_CHM, ENGINE_MEF, PANEL_ACCENT;
+    private static int ENGINE_CHM, ENGINE_MEF, ENGINE_SAK, PANEL_ACCENT;
     private static int CORNER_DP, CORNER_DOCK_DP;
     private static final String[] TABS = {"\u96a7\u9053", "\u8282\u70b9", "\u65e5\u5fd7", "\u529f\u80fd", "\u6211\u7684", "\u8bbe\u7f6e"};
     private static final String[] ENGINE_TAG = {"CHM", "MEF"};
@@ -115,7 +117,7 @@ public class UnifiedActivity extends Activity {
     private boolean nodeOnlyOnline = false, nodeNotOverload = false, nodeDetailed = false;
     /** 节点来源筛选：0 全部 / 1 CHM / 2 MEF。 */
     private int nodeSrcFilter = 0;
-    private TextView nsegAllV, nsegChmV, nsegMefV;
+    private TextView nsegAllV, nsegChmV, nsegMefV, nsegSakV;
     private long lastNodeInfo = 0;
     private View logBarV;
     private LinearLayout trendBoxV, securityBoxV;
@@ -335,7 +337,7 @@ public class UnifiedActivity extends Activity {
         OK_GREEN = p.ok;
         WARN_RED = p.err;
         STATE_OK = p.ok; STATE_ERR = p.err; STATE_INFO = p.info; STATE_WARN = p.warn;
-        ENGINE_CHM = p.chm; ENGINE_MEF = p.mef;
+        ENGINE_CHM = p.chm; ENGINE_MEF = p.mef; ENGINE_SAK = 0xFF8B5CF6;
         PANEL_ACCENT = p.panel; BT_GREEN = p.panel;
         CORNER_DP = net.lyu323.unified.Theme.cornerDp(this);
         CORNER_DOCK_DP = net.lyu323.unified.Theme.cornerDockDp(this);
@@ -397,6 +399,112 @@ public class UnifiedActivity extends Activity {
 
     private static int gdp(Context c, float v) {
         return (int) (v * c.getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    // v6.5.0 玻璃架构：模态层用一次快照模糊，常驻层收敛到带 glass 标记的面板。
+    private static View sRootForGlass;
+    private static Bitmap sBlurSnap;
+    private static View sGlassScrim;
+
+    /** 把主界面画到 1/4 小图再做三次盒模糊，弹窗期间只截一次、dismiss 即回收。 */
+    private static Bitmap snapshotBlur() {
+        View root = sRootForGlass;
+        if (root == null || root.getWidth() <= 0 || root.getHeight() <= 0) return null;
+        try {
+            int w = Math.max(64, root.getWidth() / 4), h = Math.max(64, root.getHeight() / 4);
+            Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(b);
+            cv.scale((float) w / root.getWidth(), (float) h / root.getHeight());
+            root.draw(cv);
+            boxBlur(b, 3);
+            return b;
+        } catch (Throwable t) { return null; }
+    }
+
+    private static void boxBlur(Bitmap b, int r) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h], tmp = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        for (int pass = 0; pass < 3; pass++) {
+            for (int y = 0; y < h; y++) {
+                int sr = 0, sg = 0, sb = 0, n = 0;
+                for (int x = 0; x < w; x++) {
+                    int c = px[y * w + Math.min(w - 1, x + r)];
+                    sr += (c >> 16) & 255; sg += (c >> 8) & 255; sb += c & 255; n++;
+                    if (x > r) {
+                        int o = px[y * w + x - r - 1];
+                        sr -= (o >> 16) & 255; sg -= (o >> 8) & 255; sb -= o & 255; n--;
+                    }
+                    int m = y * w + x, a = px[m] & 0xFF000000;
+                    tmp[m] = a | ((sr / n) << 16) | ((sg / n) << 8) | (sb / n);
+                }
+            }
+            for (int x = 0; x < w; x++) {
+                int sr = 0, sg = 0, sb = 0, n = 0;
+                for (int y = 0; y < h; y++) {
+                    int c = tmp[Math.min(h - 1, y + r) * w + x];
+                    sr += (c >> 16) & 255; sg += (c >> 8) & 255; sb += c & 255; n++;
+                    if (y > r) {
+                        int o = tmp[(y - r - 1) * w + x];
+                        sr -= (o >> 16) & 255; sg -= (o >> 8) & 255; sb -= o & 255; n--;
+                    }
+                    int m = y * w + x, a = tmp[m] & 0xFF000000;
+                    px[m] = a | ((sr / n) << 16) | ((sg / n) << 8) | (sb / n);
+                }
+            }
+        }
+        b.setPixels(px, 0, w, 0, 0, w, h);
+    }
+
+    /** 弹窗底层：模糊快照 + 同套灰玻璃；同时给主界面压一层低对比雾化遮罩。 */
+    private static void attachGlassBackdrop(AlertDialog d) {
+        Context c = d.getContext();
+        if (net.lyu323.unified.Theme.navMaterial(c) == 0 || sRootForGlass == null) return;
+        final android.view.Window w = d.getWindow();
+        if (w != null) {
+            Bitmap snap = snapshotBlur();
+            sBlurSnap = snap;
+            if (snap != null) {
+                int ga = (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(c) / 100f);
+                boolean glow = net.lyu323.unified.Theme.navMaterial(c) == 2;
+                LayerDrawable ld = new LayerDrawable(new Drawable[]{
+                        new BitmapDrawable(c.getResources(), snap),
+                        glassDrawable(c, 20f, glow, ga)});
+                w.setBackgroundDrawable(ld);
+            }
+            // 渐进增强：系统开了跨窗口模糊时叠一层真模糊，关掉就只靠快照
+            if (Build.VERSION.SDK_INT >= 31) {
+                try {
+                    java.lang.reflect.Method m = android.view.Window.class
+                            .getMethod("setBackgroundBlurRadius", int.class);
+                    m.invoke(w, 24);
+                } catch (Throwable ignored) {}
+            }
+            if (w.getDecorView() != null) {
+                w.getDecorView().addOnAttachStateChangeListener(
+                        new View.OnAttachStateChangeListener() {
+                    @Override public void onViewAttachedToWindow(View v) {}
+                    @Override public void onViewDetachedFromWindow(View v) { clearGlassScrim(); }
+                });
+            }
+        }
+        if (sGlassScrim == null) {
+            sGlassScrim = new View(c);
+            sGlassScrim.setBackgroundColor(0x1A1C222B);
+        }
+        try {
+            android.view.ViewGroup vg = (android.view.ViewGroup) sRootForGlass;
+            if (sGlassScrim.getParent() == null)
+                vg.addView(sGlassScrim, new FrameLayout.LayoutParams(MATCH, MATCH));
+        } catch (Throwable ignored) {}
+    }
+
+    private static void clearGlassScrim() {
+        try {
+            if (sGlassScrim != null && sGlassScrim.getParent() instanceof android.view.ViewGroup)
+                ((android.view.ViewGroup) sGlassScrim.getParent()).removeView(sGlassScrim);
+        } catch (Throwable ignored) {}
+        sBlurSnap = null;
     }
 
     /** 静态版：弹窗、递归全局替换都能用，不依赖 Activity 实例。 */
@@ -467,7 +575,7 @@ public class UnifiedActivity extends Activity {
         return g;
     }
 
-    /** 玻璃模式全局生效：递归把面板类 GradientDrawable 背景换成同一套通透玻璃。 */
+    /** v6.5.0：玻璃只作用于带 glass 标记的常驻面板，内容卡片保持不透明。 */
     private void applyGlobalGlass(View root) { applyGlobalGlass(root, this); }
 
     private static void applyGlobalGlass(View root, Context c) {
@@ -475,7 +583,8 @@ public class UnifiedActivity extends Activity {
         int a = (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(c) / 100f);
         boolean glow = net.lyu323.unified.Theme.navMaterial(c) == 2;
         Drawable d = root.getBackground();
-        if (d instanceof GradientDrawable && d != tabBgOn && d != tabBgOff) {
+        if (d instanceof GradientDrawable && d != tabBgOn && d != tabBgOff
+                && "glass".equals(root.getTag())) {
             GradientDrawable gd = (GradientDrawable) d;
             int col = -1;
             float radPx = -1f;
@@ -501,7 +610,7 @@ public class UnifiedActivity extends Activity {
     /** 只接管「面板/卡片/输入/分段」类底色，语义状态色与强调色按钮保持原样。 */
     private static boolean isSurfaceColor(Context c, int col) {
         int[] keep = {ACCENT, ACCENT_DEEP, STATE_OK, STATE_ERR, STATE_INFO, STATE_WARN,
-                ENGINE_CHM, ENGINE_MEF, BT_GREEN, PINK, DARK};
+                ENGINE_CHM, ENGINE_MEF, ENGINE_SAK, BT_GREEN, PINK, DARK};
         for (int k : keep) if (net.lyu323.unified.Theme.dist(col, k) < 30) return false;
         int[] surfaces = {CARD, SOFT, TINT, PINKBG, DOCK_BG, 0xFFFFFFFF,
                 0xFFF8F7FC, 0xFFF0EEF8, 0xFFF3F7FC, 0xFFFDF3F5, 0xFFF6F5FB};
@@ -514,6 +623,7 @@ public class UnifiedActivity extends Activity {
     // ================================================================ 框架
     private void build() {
         rootView = Shell.attach(this);
+        sRootForGlass = rootView;
         rootView.setBackgroundColor(BG);
         pageHost = new FrameLayout(this);
         // v5.9.0 Lattice：6 页不再一次性全建，先放 0 成本占位，只建当前页。
@@ -551,6 +661,7 @@ public class UnifiedActivity extends Activity {
         dock.setOrientation(LinearLayout.HORIZONTAL);
         dock.setPadding(dp(6), dp(6), dp(6), dp(6));
         dock.setBackground(navBackground(false));
+        dock.setTag("glass");
         dock.setElevation(dp(6));
         for (int i = 0; i < 6; i++) {
             View t = tabItem(TABS[i], i);
@@ -570,6 +681,7 @@ public class UnifiedActivity extends Activity {
         logBar.setPadding(dp(6), dp(6), dp(6), dp(6));
         // v5.8.0：工具条与底栏共用同一材质，玻璃模式下也带彩边 / 叠层 / 高光
         logBar.setBackground(navBackground(true));
+        logBar.setTag("glass");
         logBar.setElevation(dp(10));  // 高于护底，文字不再被盖
         String[] logActs = {"\u590d\u5236\u5168\u90e8", "\u5bfc\u51fa", "\u6e05\u7a7a"};
         View.OnClickListener[] logLs = {
@@ -850,7 +962,7 @@ public class UnifiedActivity extends Activity {
         t.setTextSize(c.running ? 13 : 12);
         // v5.8.0：运行中按引擎分色（CHM / MEF），且避开主题强调色
         int runColor = net.lyu323.unified.Theme.engineColor(this)
-                ? ("MEF".equals(c.src) ? ENGINE_MEF : ENGINE_CHM) : STATE_OK;
+                ? ("MEF".equals(c.src) ? ENGINE_MEF : "SAK".equals(c.src) ? ENGINE_SAK : ENGINE_CHM) : STATE_OK;
         t.setTextColor(dis ? MUTED : c.running ? runColor : bad ? STATE_WARN : MUTED);
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setPadding(0, 0, dp(3), 0);
@@ -1289,6 +1401,7 @@ public class UnifiedActivity extends Activity {
 
     private void showTunnelMenu(View anchor, final Card c) {
         if ("MEF".equals(c.src)) { showMefTunnelMenu(anchor, c); return; }
+        if ("SAK".equals(c.src)) { showSakuraTunnelMenu(anchor, c); return; }
         try { if (tunnelPopup != null && tunnelPopup.isShowing()) tunnelPopup.dismiss(); }
         catch (Throwable ignored) {}
 
@@ -1737,7 +1850,7 @@ public class UnifiedActivity extends Activity {
         return box;
     }
 
-    /** 节点来源分段：全部 / CHM / MEF，避免两引擎节点混在一起看不出来源。 */
+    /** 节点来源分段：全部 / CHM / MEF / SAK，三引擎节点各自可单看。 */
     private View nodeSrcSegment() {
         LinearLayout r = row(null);
         r.setGravity(Gravity.CENTER_VERTICAL);
@@ -1749,17 +1862,21 @@ public class UnifiedActivity extends Activity {
         nsegAllV = segText("\u5168\u90e8", nodeSrcFilter == 0);
         nsegChmV = segText("CHM", nodeSrcFilter == 1);
         nsegMefV = segText("MEF", nodeSrcFilter == 2);
+        nsegSakV = segText("SAK", nodeSrcFilter == 3);
         seg.addView(nsegAllV); seg.addView(nsegChmV); seg.addView(nsegMefV);
+        seg.addView(nsegSakV);
         View.OnClickListener l = new View.OnClickListener() {
             @Override public void onClick(View v) {
-                int f = v == nsegAllV ? 0 : v == nsegChmV ? 1 : 2;
+                int f = v == nsegAllV ? 0 : v == nsegChmV ? 1 : v == nsegMefV ? 2 : 3;
                 if (f == nodeSrcFilter) return;
                 nodeSrcFilter = f;
-                paintSeg(nsegAllV, f == 0); paintSeg(nsegChmV, f == 1); paintSeg(nsegMefV, f == 2);
+                paintSeg(nsegAllV, f == 0); paintSeg(nsegChmV, f == 1);
+                paintSeg(nsegMefV, f == 2); paintSeg(nsegSakV, f == 3);
                 renderNodeCards();
             }
         };
-        nsegAllV.setOnClickListener(l); nsegChmV.setOnClickListener(l); nsegMefV.setOnClickListener(l);
+        nsegAllV.setOnClickListener(l); nsegChmV.setOnClickListener(l);
+        nsegMefV.setOnClickListener(l); nsegSakV.setOnClickListener(l);
         r.addView(seg);
         TextView hint = sub("\u70b9\u9009 MEF \u53ef\u5355\u770b ME Frp \u8282\u70b9", 10);
         hint.setPadding(dp(10), 0, 0, 0);
@@ -1912,16 +2029,18 @@ public class UnifiedActivity extends Activity {
                 if ("\u5728\u7ebf".equals(n.state)) online++;
             }
         }
-        int myTunnels = 0, chmTunnels = 0, mefTunnels = 0, runningTunnels = 0;
-        int chmRunning = 0, mefRunning = 0;
+        int myTunnels = 0, chmTunnels = 0, mefTunnels = 0, sakTunnels = 0, runningTunnels = 0;
+        int chmRunning = 0, mefRunning = 0, sakRunning = 0;
         long conns = 0, tin = 0, tout = 0;
         for (int i = 0; i < cards.size(); i++) {
             Card c = cards.get(i);
             myTunnels++;
-            if ("MEF".equals(c.src)) mefTunnels++; else chmTunnels++;
+            if ("MEF".equals(c.src)) mefTunnels++;
+            else if ("SAK".equals(c.src)) sakTunnels++; else chmTunnels++;
             if (c.running || c.official.contains("\u5728\u7ebf")) {
                 runningTunnels++;
-                if ("MEF".equals(c.src)) mefRunning++; else chmRunning++;
+                if ("MEF".equals(c.src)) mefRunning++;
+                else if ("SAK".equals(c.src)) sakRunning++; else chmRunning++;
             }
             if (c.raw == null) continue;
             try { conns += Long.parseLong(pick(c.raw, "cur_conns", "connections")); } catch (Throwable ignored) {}
@@ -1932,10 +2051,10 @@ public class UnifiedActivity extends Activity {
             {"\u8282\u70b9\u603b\u6570", String.valueOf(total),
              checked > 0 ? "\u5df2\u68c0\u6d4b\u5728\u7ebf " + online + " / " + checked : "\u5f85\u68c0\u6d4b", "1"},
             {"\u8fd0\u884c\u4e2d", String.valueOf(runningTunnels),
-             "CHM " + chmRunning + "  \u00b7  MEF " + mefRunning + " \u8fd0\u884c\u4e2d", "0"},
+             "CHM " + chmRunning + "  \u00b7  MEF " + mefRunning + "  \u00b7  SAK " + sakRunning, "0"},
             {"\u5f53\u524d\u8fde\u63a5", String.valueOf(conns), "", "0"},
             {"\u6211\u7684\u96a7\u9053", String.valueOf(myTunnels),
-             "CHM " + chmTunnels + "  \u00b7  MEF " + mefTunnels, "0"},
+             "CHM " + chmTunnels + "  \u00b7  MEF " + mefTunnels + "  \u00b7  SAK " + sakTunnels, "0"},
             {"\u4eca\u65e5\u5165\u7ad9\u6d41\u91cf", humanBytes(String.valueOf(tin)), "\u2193", "0"},
             {"\u4eca\u65e5\u51fa\u7ad9\u6d41\u91cf", humanBytes(String.valueOf(tout)), "\u2191", "0"},
         };
@@ -1999,6 +2118,7 @@ public class UnifiedActivity extends Activity {
     private boolean nodeVisible(NodeCard n) {
         if (nodeSrcFilter == 1 && !"CHM".equals(n.src)) return false;
         if (nodeSrcFilter == 2 && !"MEF".equals(n.src)) return false;
+        if (nodeSrcFilter == 3 && !"SAK".equals(n.src)) return false;
         if (nodeQuery.length() > 0 && !(n.name + " " + n.id + " " + n.area)
                 .toLowerCase().contains(nodeQuery.toLowerCase())) return false;
         if (nodeOnlyOnline && !"\u5728\u7ebf".equals(n.state)) return false;
@@ -2100,7 +2220,8 @@ public class UnifiedActivity extends Activity {
                     // 引擎色条：节点来自哪个引擎一眼可辨，绿/青主题下也不会和状态色糊在一起
                     if (net.lyu323.unified.Theme.engineColor(UnifiedActivity.this)) {
                         View bar = new View(UnifiedActivity.this);
-                        bar.setBackgroundColor("MEF".equals(n.src) ? ENGINE_MEF : ENGINE_CHM);
+                        bar.setBackgroundColor("MEF".equals(n.src) ? ENGINE_MEF
+                                : "SAK".equals(n.src) ? ENGINE_SAK : ENGINE_CHM);
                         card.addView(bar, new LinearLayout.LayoutParams(MATCH, dp(2)));
                     }
                     StringBuilder mm = new StringBuilder();
@@ -2992,6 +3113,354 @@ public class UnifiedActivity extends Activity {
         return r;
     }
 
+    // ================================================================ Sakura Frp（第三引擎）
+    /** 用户中心折叠头：用户自己决定展开哪张引擎卡，收起时内容不建、不占空间。 */
+    private View userFold(final String eng, final String label, View body, boolean on) {
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        final boolean folded = net.lyu323.unified.sakura.SakuraStore.folded(this, eng);
+        TextView head = new TextView(this);
+        head.setText((folded ? "▸" : "▾") + "  " + eng + " · " + label
+                + (on ? "  ·  已登录" : "  ·  未登录"));
+        head.setTextSize(14); head.setTypeface(Typeface.DEFAULT_BOLD);
+        head.setTextColor(ACCENT_DEEP);
+        head.setPadding(dp(14), dp(11), dp(14), dp(11));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(CARD); g.setCornerRadius(dp(14)); g.setStroke(1, LINE);
+        head.setBackground(g);
+        head.setTag("glass");
+        head.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                net.lyu323.unified.sakura.SakuraStore.setFolded(
+                        UnifiedActivity.this, eng, !net.lyu323.unified.sakura.SakuraStore.folded(UnifiedActivity.this, eng));
+                renderUser();
+            }
+        });
+        wrap.addView(head, new LinearLayout.LayoutParams(MATCH, WRAP));
+        if (!folded) wrap.addView(body, lp(8, 0));
+        return wrap;
+    }
+
+    private View sakuraUserCard(boolean on) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(14), dp(13), dp(14), dp(13));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(SOFT); g.setCornerRadius(dp(16)); g.setStroke(1, LINE);
+        c.setBackground(g);
+        c.addView(mefCardHead("SAK", "Sakura Frp", on),
+                new LinearLayout.LayoutParams(MATCH, WRAP));
+        String t = net.lyu323.unified.sakura.SakuraStore.userTitle(this);
+        String m = net.lyu323.unified.sakura.SakuraStore.userMail(this);
+        String q = net.lyu323.unified.sakura.SakuraStore.quota(this);
+        c.addView(title(t.length() > 0 ? t : "樱花内网穿透", 15, true), lp(0, 10));
+        if (m.length() > 0) c.addView(sub(m, 12), lp(0, 4));
+        c.addView(sub(on ? (q.length() > 0 ? q : "已保存访问密钥，点「刷新数据」同步官方资料")
+                : "粘贴官网访问密钥后显示账号资料、套餐与隧道额度", 12), lp(0, 8));
+        c.addView(sub(net.lyu323.unified.sakura.SakuraKernel.diag(this), 10), lp(0, 6));
+        LinearLayout r1 = row(null);
+        r1.addView(btn(net.lyu323.unified.sakura.SakuraKernel.isRunning() ? "停止内核" : "启动内核", true,
+                new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (net.lyu323.unified.sakura.SakuraKernel.isRunning()) sakuraStop(); else sakuraStart();
+            }
+        }), lpw());
+        r1.addView(btn("刷新数据", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { pullSakuraRemote(); toast("正在同步樱花官方数据…"); }
+        }), lpw());
+        c.addView(r1, new LinearLayout.LayoutParams(MATCH, WRAP));
+        c.addView(mefActionRow("粘贴访问密钥", new View.OnClickListener() {
+            @Override public void onClick(View v) { sakuraTokenDialog(); }
+        }, "打开官网", new View.OnClickListener() {
+            @Override public void onClick(View v) { openUrl("https://www.natfrp.com"); }
+        }), new LinearLayout.LayoutParams(MATCH, WRAP));
+        return c;
+    }
+
+    private void sakuraTokenDialog() {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(18), dp(10), dp(18), dp(4));
+        final EditText e = new EditText(this);
+        e.setHint("官网「用户信息 → 复制访问密钥」");
+        e.setText(net.lyu323.unified.sakura.SakuraStore.token(this));
+        e.setSingleLine(true);
+        b.addView(e, new LinearLayout.LayoutParams(MATCH, WRAP));
+        b.addView(sub("只保存在本机，不会写进 APK 或上传。", 10), lp(0, 8));
+        niceBuilder().setTitle("Sakura Frp 访问密钥").setView(b)
+            .setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    String t = e.getText().toString().trim();
+                    net.lyu323.unified.sakura.SakuraStore.setToken(UnifiedActivity.this, t);
+                    logEx("樱花", "I", t.length() > 0 ? "已保存访问密钥" : "已清除访问密钥");
+                    toast(t.length() > 0 ? "已保存，正在同步官方数据" : "已清除");
+                    if (t.length() > 0) pullSakuraRemote(); else renderUser();
+                }
+            }).setNegativeButton("取消", null).show();
+    }
+
+    private void sakuraTargetsDialog() {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(18), dp(10), dp(18), dp(4));
+        final EditText e = new EditText(this);
+        e.setHint("留空自动启动全部，示例 114514,114516");
+        e.setText(net.lyu323.unified.sakura.SakuraStore.targets(this));
+        e.setSingleLine(true);
+        b.addView(e, new LinearLayout.LayoutParams(MATCH, WRAP));
+        b.addView(sub("官方 -f 参数：frpc -f <访问密钥>:<隧道ID,隧道ID…>", 10), lp(0, 8));
+        niceBuilder().setTitle("樱花启动隧道 ID").setView(b)
+            .setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    net.lyu323.unified.sakura.SakuraStore.setTargets(
+                            UnifiedActivity.this, e.getText().toString());
+                    toast("已保存启动目标");
+                    if (setBoxV != null) renderSettings();
+                }
+            }).setNegativeButton("取消", null).show();
+    }
+
+    private View sakuraSettingsCard() {
+        LinearLayout c = card(null);
+        c.addView(sub("OpenAPI v4 · Bearer 访问密钥 · 官方 -f 快速启动", 10), lp(0, 0));
+        c.addView(kv("访问密钥", net.lyu323.unified.sakura.SakuraStore.logged(this)
+                ? "已保存（本机）" : "未设置"), lp(0, 6));
+        c.addView(kv("内核", net.lyu323.unified.sakura.SakuraKernel.diag(this)), lp(0, 4));
+        String tg = net.lyu323.unified.sakura.SakuraStore.targets(this);
+        c.addView(kv("隧道", sakCards().size() + " 条  ·  启动目标 "
+                + (tg.length() > 0 ? tg : "自动全部")), lp(0, 4));
+        LinearLayout r1 = row(null);
+        r1.addView(btn("粘贴密钥", true, new View.OnClickListener() {
+            @Override public void onClick(View v) { sakuraTokenDialog(); }
+        }), lpw());
+        r1.addView(btn("隧道 ID", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { sakuraTargetsDialog(); }
+        }), lpw());
+        c.addView(r1, new LinearLayout.LayoutParams(MATCH, WRAP));
+        LinearLayout r2 = row(null);
+        r2.addView(btn("启动内核", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { sakuraStart(); }
+        }), lpw());
+        r2.addView(btn("停止内核", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { sakuraStop(); }
+        }), lpw());
+        c.addView(r2, new LinearLayout.LayoutParams(MATCH, WRAP));
+        LinearLayout r3 = row(null);
+        r3.addView(btn("刷新官方数据", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { pullSakuraRemote(); toast("正在同步…"); }
+        }), lpw());
+        r3.addView(btn("内核日志", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { sakuraLogDialog(); }
+        }), lpw());
+        c.addView(r3, new LinearLayout.LayoutParams(MATCH, WRAP));
+        LinearLayout r4 = row(null);
+        r4.addView(btn("官网", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { openUrl("https://www.natfrp.com"); }
+        }), lpw());
+        r4.addView(btn("使用文档", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { openUrl("https://doc.natfrp.com/frpc/usage"); }
+        }), lpw());
+        c.addView(r4, new LinearLayout.LayoutParams(MATCH, WRAP));
+        return c;
+    }
+
+    private void sakuraLogDialog() {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(16), dp(10), dp(16), dp(4));
+        String s = net.lyu323.unified.sakura.SakuraKernel.log();
+        TextView t = sub(s.length() > 0 ? s : "暂无内核输出", 11);
+        t.setSingleLine(false);
+        b.addView(t, lp(0, 0));
+        niceBuilder().setTitle("樱花内核日志").setView(b)
+            .setPositiveButton("关闭", null).show();
+    }
+
+    private java.util.List<Card> sakCards() {
+        java.util.ArrayList<Card> out = new java.util.ArrayList<Card>();
+        for (int i = 0; i < cards.size(); i++)
+            if ("SAK".equals(cards.get(i).src)) out.add(cards.get(i));
+        return out;
+    }
+    private java.util.List<NodeCard> sakNodes() {
+        java.util.ArrayList<NodeCard> out = new java.util.ArrayList<NodeCard>();
+        for (int i = 0; i < nodes.size(); i++)
+            if ("SAK".equals(nodes.get(i).src)) out.add(nodes.get(i));
+        return out;
+    }
+
+    /** 缓存优先 + 后台拉 OpenAPI v4 三件套：用户资料、隧道、节点。 */
+    private void pullSakuraRemote() {
+        final String tok = net.lyu323.unified.sakura.SakuraStore.token(this);
+        if (tok.length() < 8) {
+            cards.removeAll(sakCards()); nodes.removeAll(sakNodes());
+            renderTunnelCards(); renderNodeStats(); renderNodeCards();
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    org.json.JSONObject info =
+                            net.lyu323.unified.sakura.SakuraApi.userInfo(tok);
+                    net.lyu323.unified.sakura.SakuraStore.saveUser(UnifiedActivity.this, info);
+                } catch (Exception e) { logEx("樱花", "E", "资料拉取失败：" + e.getMessage()); }
+                try {
+                    final org.json.JSONArray ts =
+                            net.lyu323.unified.sakura.SakuraApi.tunnels(tok);
+                    net.lyu323.unified.sakura.SakuraStore.sp(UnifiedActivity.this)
+                            .edit().putString("tunnels_cache", ts.toString()).commit();
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() { applySakuraTunnels(ts); }
+                    });
+                } catch (Exception e) { logEx("樱花", "E", "隧道拉取失败：" + e.getMessage()); }
+                try {
+                    final org.json.JSONArray ns =
+                            net.lyu323.unified.sakura.SakuraApi.nodes(tok);
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() { applySakuraNodes(ns); }
+                    });
+                } catch (Exception e) { logEx("樱花", "E", "节点拉取失败：" + e.getMessage()); }
+            }
+        }, "sakura-api").start();
+    }
+
+    private void applySakuraTunnels(org.json.JSONArray arr) {
+        java.util.ArrayList<Card> fresh = new java.util.ArrayList<Card>();
+        String targets = net.lyu323.unified.sakura.SakuraStore.targets(this);
+        for (int i = 0; i < arr.length(); i++) {
+            org.json.JSONObject o = arr.optJSONObject(i);
+            if (o == null) continue;
+            String[] r = net.lyu323.unified.sakura.SakuraApi.tunnelRow(o);
+            Card c = new Card();
+            c.src = "SAK"; c.id = r[0]; c.name = r[1]; c.type = r[2];
+            c.node = r[3]; c.extra = r[4]; c.domain = r[5];
+            c.official = r[6].contains("在线") || r[6].contains("1") ? "在线" : "离线";
+            c.local = "官方 " + c.official + "  ·  本机 "
+                    + (net.lyu323.unified.sakura.SakuraKernel.isRunning() ? "运行中" : "未运行");
+            c.running = net.lyu323.unified.sakura.SakuraKernel.isRunning()
+                    && (targets.length() == 0 || ("," + targets + ",").contains("," + c.id + ","));
+            fresh.add(c);
+        }
+        cards.removeAll(sakCards());
+        cards.addAll(fresh);
+        syncLocalStates(); refreshInfo();
+        renderTunnelCards(); renderNodeStats();
+        if (setBoxV != null) renderSettings();
+        runOnUiThread(new Runnable() { @Override public void run() { renderUser(); } });
+        logEx("樱花", "I", "官方隧道已同步 · " + fresh.size() + " 条");
+    }
+
+    private void applySakuraNodes(org.json.JSONArray arr) {
+        java.util.ArrayList<NodeCard> fresh = new java.util.ArrayList<NodeCard>();
+        for (int i = 0; i < arr.length(); i++) {
+            org.json.JSONObject o = arr.optJSONObject(i);
+            if (o == null) continue;
+            String[] r = net.lyu323.unified.sakura.SakuraApi.nodeRow(o);
+            NodeCard n = new NodeCard();
+            n.src = "SAK"; n.id = r[0]; n.name = r[1]; n.state = r[2];
+            n.area = r[3]; n.group = r[4]; n.web = r[5]; n.udp = r[6]; n.ip = r[7];
+            fresh.add(n);
+        }
+        nodes.removeAll(sakNodes());
+        nodes.addAll(fresh);
+        renderNodeStats(); renderNodeCards();
+    }
+
+    private void sakuraStart() {
+        String tok = net.lyu323.unified.sakura.SakuraStore.token(this);
+        String ids = net.lyu323.unified.sakura.SakuraStore.targets(this);
+        if (ids.length() == 0) {
+            StringBuilder b = new StringBuilder();
+            java.util.List<Card> list = sakCards();
+            for (int i = 0; i < list.size(); i++) {
+                if (b.length() > 0) b.append(',');
+                b.append(list.get(i).id);
+            }
+            ids = b.toString();
+        }
+        if (ids.length() == 0) { toast("先在设置里粘贴密钥并刷新官方数据"); return; }
+        net.lyu323.unified.sakura.SakuraKernel.start(this, tok, ids);
+        logEx("樱花", "I", "启动请求 · -f 密钥:" + ids + " · "
+                + net.lyu323.unified.sakura.SakuraKernel.reason());
+        toast(net.lyu323.unified.sakura.SakuraKernel.reason().length() > 0
+                ? net.lyu323.unified.sakura.SakuraKernel.reason() : "已请求启动樱花内核");
+        new android.os.Handler().postDelayed(new Runnable() {
+            @Override public void run() { renderUser(); renderTunnelCards(); }
+        }, 900);
+    }
+
+    private void sakuraStop() {
+        net.lyu323.unified.sakura.SakuraKernel.stop(this);
+        logEx("樱花", "I", "已请求停止樱花内核");
+        toast("已停止");
+        renderUser(); renderTunnelCards();
+    }
+
+    private void showSakuraTunnelMenu(View anchor, final Card c) {
+        try { if (tunnelPopup != null && tunnelPopup.isShowing()) tunnelPopup.dismiss(); }
+        catch (Throwable ignored) {}
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setPadding(dp(6), dp(7), dp(6), dp(7));
+        TextView hd = sub("#" + c.id + "  " + c.name + "  ·  SAK", 11);
+        hd.setPadding(dp(13), dp(3), dp(13), dp(7));
+        inner.addView(hd, new LinearLayout.LayoutParams(MATCH, WRAP));
+        final String[] items = {"查看详情", "复制访问地址", "设为启动目标",
+                "启动内核", "停止内核", "打开官网"};
+        final Runnable[] acts = {
+            new Runnable() { @Override public void run() { tunnelDetail(c); } },
+            new Runnable() { @Override public void run() {
+                if (c.domain.length() == 0) { toast("官方未给连接地址"); return; }
+                copy(c.domain); toast("已复制访问地址"); } },
+            new Runnable() { @Override public void run() {
+                net.lyu323.unified.sakura.SakuraStore.setTargets(UnifiedActivity.this, c.id);
+                toast("已设为启动目标 #" + c.id); } },
+            new Runnable() { @Override public void run() { sakuraStart(); } },
+            new Runnable() { @Override public void run() { sakuraStop(); } },
+            new Runnable() { @Override public void run() { openUrl("https://www.natfrp.com"); } }
+        };
+        for (int i = 0; i < items.length; i++) {
+            TextView t = new TextView(this);
+            t.setText(items[i]); t.setTextSize(14); t.setTextColor(TEXT);
+            t.setPadding(dp(15), dp(10), dp(15), dp(10));
+            final int idx = i;
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try { if (tunnelPopup != null) tunnelPopup.dismiss(); } catch (Throwable ignored) {}
+                    try { acts[idx].run(); } catch (Throwable ex) { toast("操作失败：" + ex.getMessage()); }
+                }
+            });
+            inner.addView(t, new LinearLayout.LayoutParams(MATCH, WRAP));
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        int pm = net.lyu323.unified.Theme.navMaterial(this);
+        if (pm != 0) sv.setBackground(glassCapsule(18f, pm == 2,
+                (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f)));
+        else {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(CARD); bg.setCornerRadius(dp(18)); bg.setStroke(1, LINE);
+            sv.setBackground(bg);
+        }
+        sv.addView(inner, new ScrollView.LayoutParams(MATCH, WRAP));
+        int W = dp(246);
+        sv.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.UNSPECIFIED);
+        int[] loc = new int[2]; anchor.getLocationOnScreen(loc);
+        int scrW = getResources().getDisplayMetrics().widthPixels;
+        int x = Math.max(dp(12), Math.min(loc[0] + anchor.getWidth() - W, scrW - W - dp(12)));
+        PopupWindow pw = new PopupWindow(sv, W, Math.min(sv.getMeasuredHeight(), dp(300)), true);
+        pw.setOutsideTouchable(true); pw.setFocusable(true);
+        pw.setBackgroundDrawable(new ColorDrawable(0));
+        pw.setElevation(dp(12));
+        pw.setOnDismissListener(new PopupWindow.OnDismissListener() {
+            @Override public void onDismiss() { tunnelPopup = null; }
+        });
+        try { pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, loc[1]); }
+        catch (Throwable t) { toast("无法展开菜单"); return; }
+        tunnelPopup = pw;
+    }
+
     private void renderUser() {
         if (userBoxV == null) return;
         userBoxV.removeAllViews();
@@ -3041,7 +3510,7 @@ public class UnifiedActivity extends Activity {
         }, "打开 ChmlFrp 官网", new View.OnClickListener() {
             @Override public void onClick(View v) { openPanel(); }
         }), new LinearLayout.LayoutParams(MATCH, WRAP));
-        userBoxV.addView(card, lp(0, 0));
+        userBoxV.addView(userFold("CHM", "ChmlFrp", card, chmOn), lp(0, 0));
 
         // ---- ME Frp 账号卡 ----
         boolean mefOn = net.lyu323.unified.mef.MefStore.logged(this);
@@ -3093,7 +3562,11 @@ public class UnifiedActivity extends Activity {
         }, "ME Frp 工具箱", new View.OnClickListener() {
             @Override public void onClick(View v) { mefToolboxDialog(); }
         }), new LinearLayout.LayoutParams(MATCH, WRAP));
-        userBoxV.addView(mefCard, lp(12, 0));
+        userBoxV.addView(userFold("MEF", "ME Frp", mefCard, mefOn), lp(12, 0));
+
+        // ---- Sakura Frp 账号卡（v6.5.0 第三引擎）----
+        boolean sakOn = net.lyu323.unified.sakura.SakuraStore.logged(this);
+        userBoxV.addView(userFold("SAK", "Sakura Frp", sakuraUserCard(sakOn), sakOn), lp(12, 0));
 
         finishRefresh();
     }
@@ -6289,6 +6762,9 @@ public class UnifiedActivity extends Activity {
 
         setBoxV.addView(permissionCard(), lp(0, 16));
 
+        setBoxV.addView(groupHead("樱花 Frp · Sakura Frp"), lp(0, 20));
+        setBoxV.addView(sakuraSettingsCard(), lp(0, 10));
+
         setBoxV.addView(groupHead("导航栏外观"), lp(0, 20));
         setBoxV.addView(navMaterialCard(), lp(0, 10));
         setBoxV.addView(setSwitchRow("\u2691", "引擎来源分色",
@@ -6759,7 +7235,7 @@ public class UnifiedActivity extends Activity {
         t.setText(s); t.setTextSize(11);
         boolean eng = net.lyu323.unified.Theme.engineColor(this)
                 && ("CHM".equals(s) || "MEF".equals(s));
-        int col = eng ? ("MEF".equals(s) ? ENGINE_MEF : ENGINE_CHM) : ACCENT;
+        int col = eng ? ("MEF".equals(s) ? ENGINE_MEF : "SAK".equals(s) ? ENGINE_SAK : ENGINE_CHM) : ACCENT;
         t.setTextColor(col);
         t.setPadding(dp(9), dp(4), dp(9), dp(4));
         GradientDrawable g = new GradientDrawable();
@@ -7270,6 +7746,7 @@ public class UnifiedActivity extends Activity {
                 w.setAttributes(lp);
             }
         } catch (Throwable ignored) {}
+        attachGlassBackdrop(d);
         polishContent(d);
     }
 
@@ -7310,8 +7787,40 @@ public class UnifiedActivity extends Activity {
             }
         } catch (Throwable ignored) {}
         try {
-            if (d.getWindow() != null) applyGlobalGlass(d.getWindow().getDecorView(), d.getContext());
+            if (d.getWindow() != null) {
+                applyGlobalGlass(d.getWindow().getDecorView(), d.getContext());
+                unifyDialogButtons(d.getWindow().getDecorView(), d.getContext());
+            }
         } catch (Throwable ignored) {}
+    }
+
+    /** v6.5.0 浮起层级：同一弹窗里次要按钮统一中性玻璃，强调色主按钮保留。 */
+    private static void unifyDialogButtons(View root, Context c) {
+        if (root == null || net.lyu323.unified.Theme.navMaterial(c) == 0) return;
+        if (root.isClickable() && root.getBackground() instanceof GradientDrawable
+                && !"primary".equals(root.getTag())) {
+            GradientDrawable gd = (GradientDrawable) root.getBackground();
+            int col = -1;
+            try {
+                if (Build.VERSION.SDK_INT >= 24 && gd.getColor() != null)
+                    col = gd.getColor().getDefaultColor();
+            } catch (Throwable ignored) {}
+            boolean neutral = false;
+            int[] surfaces = {CARD, SOFT, TINT, 0xFFFFFFFF, 0xFFF8F7FC};
+            for (int sc : surfaces) if (net.lyu323.unified.Theme.dist(col, sc) < 30) neutral = true;
+            if (neutral) {
+                int ga = (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(c) / 100f);
+                root.setBackground(glassDrawable(c, 14f,
+                        net.lyu323.unified.Theme.navMaterial(c) == 2, ga, 20));
+                if (root instanceof TextView)
+                    ((TextView) root).setTextColor(net.lyu323.unified.Theme.of(c).darkSkin
+                            ? 0xFFF2F5FA : ACCENT_DEEP);
+            }
+        }
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup vg = (android.view.ViewGroup) root;
+            for (int i = 0; i < vg.getChildCount(); i++) unifyDialogButtons(vg.getChildAt(i), c);
+        }
     }
 
     /** 统一圆角卡片弹窗：粉白渐变 + 强调圆点标题 + 副标题 + 可滚动内容 + 页脚按钮。 */
@@ -7330,8 +7839,9 @@ public class UnifiedActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         int matDlg = net.lyu323.unified.Theme.navMaterial(this);
         if (matDlg != 0) {
-            root.setBackground(glassCapsule(20f, matDlg == 2,
-                    (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f)));
+            // v6.5.0：背景由 window 的「模糊快照 + 灰玻璃」单层接管，root 不再叠第二层
+            root.setBackground(new ColorDrawable(0));
+            root.setTag("glass-card");
         } else {
             GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                     new int[]{CARD, TINT});
@@ -7413,6 +7923,7 @@ public class UnifiedActivity extends Activity {
             @Override public void onClick(View v) { try { d.dismiss(); } catch (Throwable ignored) {} }
         });
         // create() 不走 NiceBuilder.show()，这里补上文字配色与整棵视图树玻璃化
+        try { attachGlassBackdrop(d); } catch (Throwable ignored) {}
         try { polishContent(d); } catch (Throwable ignored) {}
         try { applyGlobalGlass(root); } catch (Throwable ignored) {}
         return d;
@@ -8824,6 +9335,11 @@ public class UnifiedActivity extends Activity {
                     net.lyu323.unified.mef.MefStore.cache(UnifiedActivity.this,
                             net.lyu323.unified.mef.MefStore.K_NAMELIST));
         } catch (Throwable ignored) {}
+        try {
+            String sc = net.lyu323.unified.sakura.SakuraStore.sp(this).getString("tunnels_cache", "");
+            if (sc.length() > 0) applySakuraTunnels(new org.json.JSONArray(sc));
+        } catch (Throwable ignored) {}
+        pullSakuraRemote();
         pullRemote(true);
     }
     private void pullTunnels() {
