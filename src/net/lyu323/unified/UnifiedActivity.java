@@ -101,7 +101,7 @@ public class UnifiedActivity extends Activity {
     private int nodeEpoch = 0;           // 分批注水代际，旧批次自动作废
     private boolean uiVisible = true;    // 后台降频
     private float density = 0f;          // dp() 缓存，避免每次取 DisplayMetrics
-    private GradientDrawable tabBgOn, tabBgOff;
+    private static GradientDrawable tabBgOn, tabBgOff;
     private static final int NODE_BATCH = 10;
 
     private LinearLayout tunnelListV, nodeListV, userBoxV, eventListV;
@@ -390,8 +390,17 @@ public class UnifiedActivity extends Activity {
 
     /** 通透玻璃：只铺约定不透明度的雾层 + 细边 + 局部淡彩晕 + 顶部高光。radDp 传高度一半即胶囊。 */
     private Drawable glassCapsule(float radDp, boolean glow, int a) {
-        int rad = dp((int) radDp);
-        boolean dark = net.lyu323.unified.Theme.of(this).darkSkin;
+        return glassDrawable(this, radDp, glow, a);
+    }
+
+    private static int gdp(Context c, float v) {
+        return (int) (v * c.getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    /** 静态版：弹窗、递归全局替换都能用，不依赖 Activity 实例。 */
+    private static Drawable glassDrawable(Context c, float radDp, boolean glow, int a) {
+        int rad = gdp(c, radDp);
+        boolean dark = net.lyu323.unified.Theme.of(c).darkSkin;
         int tint = dark ? 0xFF141A24 : 0xFFFFFFFF;
         int edge = dark ? 0xFFB9C6DA : 0xFFD8D2E6;
         int fogTop = Math.min(255, a + 8);
@@ -406,28 +415,28 @@ public class UnifiedActivity extends Activity {
                 new int[]{net.lyu323.unified.Theme.alpha(tint, fogTop),
                           net.lyu323.unified.Theme.alpha(tint, fogMid),
                           net.lyu323.unified.Theme.alpha(tint, fogBottom)});
-        body.setCornerRadius(Math.max(dp(8), rad - 2));
+        body.setCornerRadius(Math.max(gdp(c, 8), rad - 2));
         java.util.ArrayList<Drawable> layers = new java.util.ArrayList<Drawable>();
         layers.add(rim); layers.add(body);
         if (glow) {
-            int style = net.lyu323.unified.Theme.rim(this);
+            int style = net.lyu323.unified.Theme.rim(c);
             int c1 = style == 1 ? ACCENT : 0xFF9B86FF;
             int c2 = style == 1 ? STATE_INFO : 0xFF7FB8FF;
             int c3 = style == 1 ? STATE_WARN : 0xFFD9A6FF;
-            layers.add(glowSpot(c1, 0.06f, 0.16f, 82f, rad));
-            layers.add(glowSpot(c2, 0.96f, 0.08f, 70f, rad));
-            layers.add(glowSpot(c3, 0.10f, 0.94f, 64f, rad));
+            layers.add(glowSpot(c, c1, 0.06f, 0.16f, 82f, rad));
+            layers.add(glowSpot(c, c2, 0.96f, 0.08f, 70f, rad));
+            layers.add(glowSpot(c, c3, 0.10f, 0.94f, 64f, rad));
         }
         GradientDrawable hi = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{net.lyu323.unified.Theme.alpha(tint, 0x70),
                           net.lyu323.unified.Theme.alpha(tint, 0)});
-        hi.setCornerRadius(Math.max(dp(6), rad - 4));
+        hi.setCornerRadius(Math.max(gdp(c, 6), rad - 4));
         layers.add(hi);
         LayerDrawable ld = new LayerDrawable(layers.toArray(new Drawable[0]));
         for (int i = 0; i < layers.size(); i++) {
             if (i == layers.size() - 1) {
-                ld.setLayerInset(i, 3, 3, 3, dp((int) (radDp * 0.85f)));
+                ld.setLayerInset(i, 3, 3, 3, gdp(c, radDp * 0.85f));
             } else {
                 ld.setLayerInset(i, i == 0 ? 0 : 2, i == 0 ? 0 : 2,
                         i == 0 ? 0 : 2, i == 0 ? 0 : 2);
@@ -437,16 +446,60 @@ public class UnifiedActivity extends Activity {
     }
 
     /** 局部径向光斑，模拟液态玻璃边缘透出的淡紫 / 淡蓝折射光。 */
-    private Drawable glowSpot(int color, float cx, float cy, float rDp, int rad) {
+    private static Drawable glowSpot(Context c, int color, float cx, float cy, float rDp, int rad) {
         GradientDrawable g = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 new int[]{net.lyu323.unified.Theme.alpha(color, 40),
                           net.lyu323.unified.Theme.alpha(color, 0)});
         g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         g.setGradientCenter(cx, cy);
-        g.setGradientRadius(dp((int) rDp));
+        g.setGradientRadius(gdp(c, rDp));
         g.setCornerRadius(rad);
         return g;
+    }
+
+    /** 玻璃模式全局生效：递归把面板类 GradientDrawable 背景换成同一套通透玻璃。 */
+    private void applyGlobalGlass(View root) { applyGlobalGlass(root, this); }
+
+    private static void applyGlobalGlass(View root, Context c) {
+        if (root == null || net.lyu323.unified.Theme.navMaterial(c) == 0) return;
+        int a = (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(c) / 100f);
+        boolean glow = net.lyu323.unified.Theme.navMaterial(c) == 2;
+        Drawable d = root.getBackground();
+        if (d instanceof GradientDrawable && d != tabBgOn && d != tabBgOff) {
+            GradientDrawable gd = (GradientDrawable) d;
+            int col = -1;
+            float radPx = -1f;
+            try {
+                if (Build.VERSION.SDK_INT >= 24) {
+                    android.content.res.ColorStateList cs = gd.getColor();
+                    if (cs != null) col = cs.getDefaultColor();
+                    radPx = gd.getCornerRadius();
+                }
+            } catch (Throwable ignored) {}
+            if (col != -1 && isSurfaceColor(c, col) && radPx >= gdp(c, 6)) {
+                root.setBackground(glassDrawable(c, radPx / c.getResources().getDisplayMetrics().density,
+                        glow, a));
+            }
+        }
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup vg = (android.view.ViewGroup) root;
+            for (int i = 0; i < vg.getChildCount(); i++)
+                applyGlobalGlass(vg.getChildAt(i), c);
+        }
+    }
+
+    /** 只接管「面板/卡片/输入/分段」类底色，语义状态色与强调色按钮保持原样。 */
+    private static boolean isSurfaceColor(Context c, int col) {
+        int[] keep = {ACCENT, ACCENT_DEEP, STATE_OK, STATE_ERR, STATE_INFO, STATE_WARN,
+                ENGINE_CHM, ENGINE_MEF, BT_GREEN, PINK, DARK};
+        for (int k : keep) if (net.lyu323.unified.Theme.dist(col, k) < 30) return false;
+        int[] surfaces = {CARD, SOFT, TINT, PINKBG, DOCK_BG, 0xFFFFFFFF,
+                0xFFF8F7FC, 0xFFF0EEF8, 0xFFF3F7FC, 0xFFFDF3F5, 0xFFF6F5FB};
+        for (int s : surfaces) if (net.lyu323.unified.Theme.dist(col, s) < 24) return true;
+        // 其余浅色/中性底一律当作面板
+        int r = (col >> 16) & 0xFF, g = (col >> 8) & 0xFF, b = col & 0xFF;
+        return ((r + g + b) / 3 > 190) && (net.lyu323.unified.Theme.dist(col, ACCENT) > 60);
     }
 
     // ================================================================ 框架
@@ -609,6 +662,7 @@ public class UnifiedActivity extends Activity {
                 }
             });
         }
+        try { applyGlobalGlass(rootView); } catch (Throwable ignored) {}
     }
 
     /** 按需构建指定页；同一次外壳生命周期内每页最多构建一次。 */
@@ -621,6 +675,7 @@ public class UnifiedActivity extends Activity {
             pageHost.addView(real, at >= 0 ? at : pageHost.getChildCount(),
                     new FrameLayout.LayoutParams(MATCH, MATCH));
             pages[idx] = real; pageBuilt[idx] = true;
+            try { applyGlobalGlass(real); } catch (Throwable ignored) {}
         }
         pages[idx].setVisibility(idx == sel ? View.VISIBLE : View.GONE);
     }
@@ -2082,6 +2137,7 @@ public class UnifiedActivity extends Activity {
                     nodeListV.addView(card, lp(0, i == 0 ? 0 : 9));
                 }
                 cur[0] = end;
+                try { applyGlobalGlass(nodeListV); } catch (Throwable ignored) {}
                 finishRefresh();
                 if (cur[0] < vis.size()) h.post(batch[0]);
             }
@@ -7070,11 +7126,17 @@ public class UnifiedActivity extends Activity {
             android.view.Window w = d.getWindow();
             if (w != null) {
                 float den = d.getContext().getResources().getDisplayMetrics().density;
-                GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                        new int[]{CARD, TINT});
-                g.setCornerRadius(20 * den);
-                g.setStroke(1, LINE);
-                w.setBackgroundDrawable(g);
+                if (net.lyu323.unified.Theme.navMaterial(d.getContext()) != 0) {
+                    int ga = (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(d.getContext()) / 100f);
+                    w.setBackgroundDrawable(glassDrawable(d.getContext(), 20f,
+                            net.lyu323.unified.Theme.navMaterial(d.getContext()) == 2, ga));
+                } else {
+                    GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                            new int[]{CARD, TINT});
+                    g.setCornerRadius(20 * den);
+                    g.setStroke(1, LINE);
+                    w.setBackgroundDrawable(g);
+                }
                 w.setDimAmount(0.42f);
                 android.view.WindowManager.LayoutParams lp = w.getAttributes();
                 lp.width = d.getContext().getResources().getDisplayMetrics().widthPixels
@@ -7115,6 +7177,9 @@ public class UnifiedActivity extends Activity {
                              b.getPaddingRight() + 6, b.getPaddingBottom());
             }
         } catch (Throwable ignored) {}
+        try {
+            if (d.getWindow() != null) applyGlobalGlass(d.getWindow().getDecorView(), d.getContext());
+        } catch (Throwable ignored) {}
     }
 
     /** 统一圆角卡片弹窗：粉白渐变 + 强调圆点标题 + 副标题 + 可滚动内容 + 页脚按钮。 */
@@ -7131,10 +7196,17 @@ public class UnifiedActivity extends Activity {
         final int wpx = sw - dp(32);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{CARD, TINT});
-        g.setCornerRadius(dp(20)); g.setStroke(1, lineColor);
-        root.setBackground(g); root.setElevation(dp(14));
+        int matDlg = net.lyu323.unified.Theme.navMaterial(this);
+        if (matDlg != 0) {
+            root.setBackground(glassCapsule(20f, matDlg == 2,
+                    (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f)));
+        } else {
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{CARD, TINT});
+            g.setCornerRadius(dp(20)); g.setStroke(1, lineColor);
+            root.setBackground(g);
+        }
+        root.setElevation(dp(14));
 
         LinearLayout hd = row(null); hd.setGravity(Gravity.CENTER_VERTICAL);
         hd.setPadding(dp(16), dp(14), dp(12), dp(10));
@@ -7208,6 +7280,7 @@ public class UnifiedActivity extends Activity {
         x.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { try { d.dismiss(); } catch (Throwable ignored) {} }
         });
+        try { applyGlobalGlass(root); } catch (Throwable ignored) {}
         return d;
     }
 
@@ -9547,13 +9620,15 @@ public class UnifiedActivity extends Activity {
         String s = raw.toLowerCase();
         if (s.contains("404") || s.contains("api server is ok"))
             return "官方已下线或调整该免密登录端点，请改用「浏览器授权登录」（官网登录→复制访问密钥→回 App 自动完成）";
-        if (s.contains("验证码") || s.contains("captcha"))
-            return "官方人机验证(Cap.js)未完成，App 内直连容易被网关拦；请改用「浏览器授权登录」在官网完成验证";
+        if (s.contains("403") || s.contains("invalid solution") || s.contains("cap.js")
+                || s.contains("人机验证") || s.contains("验证码") || s.contains("captcha"))
+            return "官方人机验证(Cap.js)未完成，App 内直连会被网关拦；请改用「浏览器授权登录」"
+                    + "（官网登录→复制访问密钥→回 App 自动完成），重试或切网络无效";
         if (s.contains("401") || s.contains("密钥无效") || s.contains("token"))
             return "访问密钥无效或已重置，请到 ME Frp 面板重新生成后粘贴";
         if (s.contains("400")) return "请求参数不被官方接受，可改用浏览器授权登录或粘贴访问密钥";
-        if (s.contains("waf") || s.contains("拦截") || s.contains("403"))
-            return "请求被官方 CDN/WAF 拦截，稍后重试或切换网络";
+        if (s.contains("waf") || s.contains("拦截"))
+            return "请求被官方 CDN/WAF 拦截，请改用「浏览器授权登录」在官网完成验证";
         return "可改用「浏览器授权登录」或粘贴访问密钥；日志页有完整原因";
     }
     /** 工具箱通用：跑一个官方接口，把官方原始返回展示出来。 */
@@ -9680,16 +9755,8 @@ public class UnifiedActivity extends Activity {
             @Override public void onClick(View v) { checkMefClipboard(true); }
         }), lp(0, 5));
         b.addView(hair(9));
-        b.addView(sub("其它官方登录方式", 10), lp(0, 8));
-        b.addView(btn("浏览器一键授权（Magic Link）", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { mefMagicLinkDialog(); }
-        }), lp(0, 5));
-        b.addView(btn("账号密码登录", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { mefPwdLoginDialog(); }
-        }), lp(0, 5));
-        b.addView(btn("粘贴登录链接 / mid（兜底）", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { mefMidDialog(); }
-        }), lp(0, 5));
+        b.addView(sub("官方已下线免密登录链接端点，App 内账号密码登录需通过官网人机验证；"
+                + "统一由官网登录页完成，再复制访问密钥回 App。", 10), lp(0, 8));
         b.addView(hair(9));
         b.addView(btn("注册账号 / 找回密码", false, new View.OnClickListener() {
             @Override public void onClick(View v) { mefAccountDialog(); }
@@ -9810,6 +9877,12 @@ public class UnifiedActivity extends Activity {
                 .setNegativeButton("取消", null).show();
     }
     private void mefSendMagicLink(final EditText e) {
+        // 官方 /public/mlogin/link 已返回 404，不再发起必失败的请求
+        startMefBrowserAuth();
+        toast("官方免密登录端点已下线，请在官网登录后复制访问密钥");
+        return;
+    }
+    private void mefSendMagicLinkDisabled(final EditText e) {
         final String user = e.getText().toString().trim();
         if (user.length() == 0) { toast("请输入用户名或邮箱"); return; }
         mefRun("正在发送一键授权邮件", new MefTask() {
@@ -9864,6 +9937,12 @@ public class UnifiedActivity extends Activity {
         });
     }
     private void mefPwdLoginDialog() {
+        // Cap.js 在 App 内直连必被网关拦（403 Invalid solution），统一走官网
+        startMefBrowserAuth();
+        toast("账号密码与人机验证请在官网登录页完成，再复制访问密钥");
+        return;
+    }
+    private void mefPwdLoginDialogDisabled() {
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
         b.setPadding(dp(18), dp(8), dp(18), dp(4));
@@ -10528,8 +10607,10 @@ public class UnifiedActivity extends Activity {
             return "访问密钥已失效，请到 ME Frp 面板重新生成后再登录。";
         if (s.contains("禁用") || s.contains("banned") || s.contains("disabled"))
             return "该隧道在官方侧被禁用，请到面板启用后再试。";
+        if (s.contains("Invalid solution") || s.contains("Cap.js") || s.contains("人机验证"))
+            return "官方人机验证未完成，请到官网登录页完成后复制访问密钥回 App。";
         if (s.contains("WAF") || s.contains("拦截") || s.contains("403"))
-            return "请求被官方网关拦截，可稍后重试或切换网络。";
+            return "请求被官方网关拦截；若是登录场景请改用浏览器授权登录，其余可稍后重试。";
         if (s.contains("超时") || s.contains("timeout") || s.contains("failed to connect"))
             return "连接官方接口超时，请检查网络后重试。";
         int brace = s.indexOf('{');
