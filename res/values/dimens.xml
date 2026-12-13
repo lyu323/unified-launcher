@@ -4,8 +4,8 @@
     <dimen name="shell_dock_side">12dp</dimen>
     <dimen name="shell_dock_bottom">14dp</dimen>
     <dimen name="shell_fade_h">84dp</dimen>
-    <dimen name="shell_logbar_side">46dp</dimen>
-    <dimen name="shell_logbar_bottom">92dp</dimen>
+    <dimen name="shell_logbar_side">20dp</dimen>
+    <dimen name="shell_logbar_bottom">104dp</dimen>
     <dimen name="shell_toast_side">16dp</dimen>
     <dimen name="shell_toast_bottom">104dp</dimen>
     <dimen name="shell_fab">44dp</dimen>

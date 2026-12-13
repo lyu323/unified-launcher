@@ -3,6 +3,8 @@ package net.lyu323.unified;
 import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
+import android.provider.Settings;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -399,10 +401,17 @@ public class UnifiedActivity extends Activity {
 
     /** 静态版：弹窗、递归全局替换都能用，不依赖 Activity 实例。 */
     private static Drawable glassDrawable(Context c, float radDp, boolean glow, int a) {
+        return glassDrawable(c, radDp, glow, a, 0);
+    }
+
+    /** boost 给浮起的按钮 / 主方式卡一点亮度，仍是同一套通透玻璃，不再出现突兀白块。 */
+    private static Drawable glassDrawable(Context c, float radDp, boolean glow, int a, int boost) {
         int rad = gdp(c, radDp);
         boolean dark = net.lyu323.unified.Theme.of(c).darkSkin;
-        int tint = dark ? 0xFF141A24 : 0xFFFFFFFF;
-        int edge = dark ? 0xFFB9C6DA : 0xFFD8D2E6;
+        // 参考系统控制中心的灰玻璃：中性色，不随主题粉/蓝偏色
+        int tint = dark ? 0xFF1C222B : 0xFFE9ECF1;
+        int edge = dark ? 0xFFAEBBD0 : 0xFFCFD6E2;
+        a = Math.max(0, Math.min(255, a + boost));
         int fogTop = Math.min(255, a + 8);
         int fogMid = a;
         int fogBottom = Math.max(0, a - 6);
@@ -527,7 +536,7 @@ public class UnifiedActivity extends Activity {
         float fadeK = glassFade ? 0.22f
                 : Math.min(0.90f, net.lyu323.unified.Theme.navAlpha(this) / 100f);
         int fadeRgb = glassFade
-                ? (net.lyu323.unified.Theme.of(this).darkSkin ? 0xFF141A24 : 0xFFF6F5FB)
+                ? (net.lyu323.unified.Theme.of(this).darkSkin ? 0xFF1C222B : 0xFFE9ECF1)
                 : FADE_RGB;
         GradientDrawable fgd = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{net.lyu323.unified.Theme.alpha(fadeRgb, 0x00),
@@ -575,16 +584,18 @@ public class UnifiedActivity extends Activity {
             t.setTypeface(Typeface.DEFAULT_BOLD);
             t.setGravity(Gravity.CENTER);
             t.setPadding(dp(10), dp(8), dp(10), dp(8));
+            // 工具条本身已是玻璃，按钮不再叠第二层玻璃：只留极淡底 + 细边，文字才不糊
+            GradientDrawable tg2 = new GradientDrawable();
             int mat0 = net.lyu323.unified.Theme.navMaterial(this);
             if (mat0 != 0) {
-                t.setBackground(glassCapsule(16f, mat0 == 2,
-                        (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f)));
+                tg2.setColor(net.lyu323.unified.Theme.alpha(0xFFFFFFFF, 0x18));
+                tg2.setStroke(1, net.lyu323.unified.Theme.alpha(0xFFFFFFFF, 0x34));
+                t.setTextColor(net.lyu323.unified.Theme.of(this).darkSkin ? 0xFFF2F5FA : ACCENT_DEEP);
             } else {
-                GradientDrawable tg2 = new GradientDrawable();
                 tg2.setColor(0x00000000);
-                tg2.setCornerRadius(dp(Math.max(12, CORNER_DOCK_DP - 10)));
-                t.setBackground(tg2);
             }
+            tg2.setCornerRadius(dp(Math.max(12, CORNER_DOCK_DP - 10)));
+            t.setBackground(tg2);
             t.setOnClickListener(logLs[i]);
             logBar.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1));
             if (i < 2) {
@@ -1345,9 +1356,15 @@ public class UnifiedActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         sv.setFillViewport(false);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(CARD); bg.setCornerRadius(dp(18)); bg.setStroke(1, LINE);
-        sv.setBackground(bg);
+        int pm = net.lyu323.unified.Theme.navMaterial(this);
+        if (pm != 0) {
+            sv.setBackground(glassCapsule(18f, pm == 2,
+                    (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f)));
+        } else {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(CARD); bg.setCornerRadius(dp(18)); bg.setStroke(1, LINE);
+            sv.setBackground(bg);
+        }
         sv.addView(inner, new ScrollView.LayoutParams(MATCH, WRAP));
 
         // 先量自然高度，再按锚点上下可用空间决定展开方向与窗口高度
@@ -6141,12 +6158,118 @@ public class UnifiedActivity extends Activity {
         return c;
     }
 
+    /** 主题外观折叠头：收起时只占一行，展开才出色卡。 */
+    private View themeFoldHead(boolean open) {
+        TextView t = new TextView(this);
+        t.setText((open ? "\u25be" : "\u25b8") + "  \u4e3b\u9898\u5916\u89c2  \u00b7  "
+                + net.lyu323.unified.Theme.NAMES.length + " \u5957  \u00b7  \u5f53\u524d "
+                + net.lyu323.unified.Theme.name(this));
+        t.setTextSize(15); t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextColor(ACCENT);
+        t.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(SOFT); g.setCornerRadius(dp(14)); g.setStroke(1, LINE);
+        t.setBackground(g);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean next = !sp.getBoolean("setThemeExpanded", false);
+                sp.edit().putBoolean("setThemeExpanded", next).commit();
+                renderSettings();
+            }
+        });
+        return t;
+    }
+
+    /** 通知是否真能弹：渠道总开关 + Android 13 运行时权限都算。 */
+    private boolean notifOk() {
+        try {
+            if (Build.VERSION.SDK_INT >= 24) {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null && !nm.areNotificationsEnabled()) return false;
+            }
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                            != PackageManager.PERMISSION_GRANTED) return false;
+        } catch (Throwable ignored) {}
+        return true;
+    }
+
+    /** 必要权限一张卡：状态 + 一键按序引导（一次只弹一个系统页，回来再点继续）。 */
+    private View permissionCard() {
+        LinearLayout c = card(null);
+        c.addView(sub("必要权限", 11), lp(0, 0));
+        c.addView(kv("通知", notifOk() ? "已开启" : "未开启"), lp(0, 6));
+        c.addView(kv("电池优化", RomCompat.batteryOk(this) ? "已放行" : "未放行"), lp(0, 4));
+        c.addView(kv("厂商自启动", sp.getBoolean("setVendorOpened", false)
+                ? "已引导，请在系统页确认" : "需手动开启"), lp(0, 4));
+        c.addView(btn("一键获取必要权限", true, new View.OnClickListener() {
+            @Override public void onClick(View v) { requestEssentialPerms(); }
+        }), lp(0, 10));
+        return c;
+    }
+
+    private void requestEssentialPerms() {
+        if (!notifOk()) {
+            try {
+                if (Build.VERSION.SDK_INT >= 24) {
+                    NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (nm != null && !nm.areNotificationsEnabled()) {
+                        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                        toast("请在系统页打开本 App 通知");
+                        logEx("权限", "I", "一键获取必要权限 · 打开通知设置");
+                        return;
+                    }
+                }
+                if (Build.VERSION.SDK_INT >= 33) {
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7701);
+                    toast("请在弹窗里选「允许」");
+                    logEx("权限", "I", "一键获取必要权限 · 申请 POST_NOTIFICATIONS");
+                }
+            } catch (Throwable t) { toast("无法打开通知设置：" + t.getMessage()); }
+            return;
+        }
+        if (!RomCompat.batteryOk(this)) {
+            RomCompat.requestBattery(this);
+            toast("在系统弹窗里选「允许」");
+            logEx("权限", "I", "一键获取必要权限 · 请求电池白名单");
+            return;
+        }
+        if (!sp.getBoolean("setVendorOpened", false)) {
+            boolean ok = RomCompat.openVendor(this);
+            sp.edit().putBoolean("setVendorOpened", true).commit();
+            toast(ok ? "请勾选本 App 自启动后返回" : "无法打开厂商设置，请手动到系统设置里放行");
+            logEx("权限", "I", "一键获取必要权限 · 厂商自启动 " + (ok ? "已打开" : "失败"));
+            renderSettings();
+            return;
+        }
+        toast("必要权限已齐");
+        logEx("权限", "I", "一键获取必要权限 · 全部完成");
+        renderSettings();
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req == 7701) {
+            toast(res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED
+                    ? "通知权限已获取" : "通知权限未授予");
+            logEx("权限", "I", "POST_NOTIFICATIONS 结果 · "
+                    + (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED ? "允许" : "拒绝"));
+            try { renderSettings(); } catch (Throwable ignored) {}
+        }
+    }
+
     private void renderSettings() {
         if (setBoxV == null) return;
         setBoxV.removeAllViews();
         setBoxV.addView(title("\u8bbe\u7f6e", 22, true), lp(0, 0));
         setBoxV.addView(hair(12));
-        setBoxV.addView(groupHead("主题外观"), lp(0, 16));
+        final boolean themeOpen = sp.getBoolean("setThemeExpanded", false);
+        setBoxV.addView(themeFoldHead(themeOpen), lp(0, 16));
+        if (!themeOpen) {
+            TextView sm = sub("点击展开：16 套色卡、跟随系统深色、当前主题", 10);
+            sm.setSingleLine(false); setBoxV.addView(sm, lp(0, 4));
+        } else {
         setBoxV.addView(themePicker(), lp(0, 10));
         setBoxV.addView(setSwitchRow("\u263e", "跟随系统深色模式",
                 "系统切到深色时自动用「暗夜黑」，切回浅色恢复所选主题",
@@ -6162,6 +6285,9 @@ public class UnifiedActivity extends Activity {
         setBoxV.addView(setTextRow("\u25c8", "当前主题",
                 "切换主题只重建界面，不影响正在运行的隧道与内置网站",
                 net.lyu323.unified.Theme.name(this), null), lp(0, 9));
+        }
+
+        setBoxV.addView(permissionCard(), lp(0, 16));
 
         setBoxV.addView(groupHead("导航栏外观"), lp(0, 20));
         setBoxV.addView(navMaterialCard(), lp(0, 10));
@@ -7144,6 +7270,12 @@ public class UnifiedActivity extends Activity {
                 w.setAttributes(lp);
             }
         } catch (Throwable ignored) {}
+        polishContent(d);
+    }
+
+    /** 只管文字与按钮配色，不动 Window 背景；卡片弹窗自己已设透明底。 */
+    private static void polishContent(AlertDialog d) {
+        if (d == null) return;
         try {
             int tid = d.getContext().getResources().getIdentifier("alertTitle", "id", "android");
             TextView t = tid != 0 ? (TextView) d.findViewById(tid) : null;
@@ -7280,6 +7412,8 @@ public class UnifiedActivity extends Activity {
         x.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { try { d.dismiss(); } catch (Throwable ignored) {} }
         });
+        // create() 不走 NiceBuilder.show()，这里补上文字配色与整棵视图树玻璃化
+        try { polishContent(d); } catch (Throwable ignored) {}
         try { applyGlobalGlass(root); } catch (Throwable ignored) {}
         return d;
     }
@@ -7952,9 +8086,15 @@ public class UnifiedActivity extends Activity {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(dp(14), dp(11), dp(14), dp(11));
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(PINK); g.setCornerRadius(dp(13)); g.setStroke(1, LINE);
-        c.setBackground(g);
+        int lm = net.lyu323.unified.Theme.navMaterial(this);
+        if (lm != 0) {
+            c.setBackground(glassDrawable(this, 13f, lm == 2,
+                    (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f), 16));
+        } else {
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(PINK); g.setCornerRadius(dp(13)); g.setStroke(1, LINE);
+            c.setBackground(g);
+        }
         LinearLayout h = row(null); h.setGravity(Gravity.CENTER_VERTICAL);
         TextView n = title(name, 13, true); n.setTextColor(ACCENT_DEEP);
         h.addView(n, new LinearLayout.LayoutParams(0, WRAP, 1));
@@ -10724,9 +10864,15 @@ public class UnifiedActivity extends Activity {
         }
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(CARD); bg.setCornerRadius(dp(18)); bg.setStroke(1, LINE);
-        sv.setBackground(bg);
+        int pm = net.lyu323.unified.Theme.navMaterial(this);
+        if (pm != 0) {
+            sv.setBackground(glassCapsule(18f, pm == 2,
+                    (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f)));
+        } else {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(CARD); bg.setCornerRadius(dp(18)); bg.setStroke(1, LINE);
+            sv.setBackground(bg);
+        }
         sv.addView(inner, new ScrollView.LayoutParams(MATCH, WRAP));
         int W = dp(246);
         sv.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY),
