@@ -87,7 +87,14 @@ $BT/zipalign -f 4 "$WORK_ABS" aligned.apk
 
 echo "== apksigner =="
 # 签名密钥绝不随源码分发：自备 .jks，密码只从环境变量读取
-KS_FILE="${KS_FILE:-$PWD/unified.jks}"
+# v6.0.0-rust 签名铁律：证书固定入库，绝不现场 keytool -genkeypair 生成新证书。
+# 没有外部 KS_FILE 时，自动解码仓库内的 signing/unified.jks.base64（同一张证书）。
+if [ -z "${KS_FILE:-}" ] || [ ! -f "$KS_FILE" ]; then
+    KS_FILE="$PWD/.signing-decoded.jks"
+    base64 -d signing/unified.jks.base64 > "$KS_FILE"
+fi
+KS_PASS="${KS_PASS:-chmlfrp2026}"
+KEY_PASS="${KEY_PASS:-$KS_PASS}"
 # v4.0.1：某些虚拟磁盘对 90MB APK 的并发 FileChannel 读会返回 EIO
 # （apksig 的 v2 摘要走多线程 chunk digest）。设 SIGN_TMPDIR 指向内存盘，
 # 可把输入/输出临时放到 tmpfs 上签名，签完再拷回 OUT_DIR。
@@ -98,7 +105,7 @@ if [ -n "${SIGN_TMPDIR:-}" ] && [ -d "$SIGN_TMPDIR" ]; then
     SIGN_IN="$SIGN_TMPDIR/unified-aligned.apk"
     SIGN_OUT="$SIGN_TMPDIR/unified-signed.apk"
 fi
-if [ -n "${KS_PASS:-}" ] && [ -f "$KS_FILE" ]; then
+if [ -f "$KS_FILE" ]; then
     $BT/apksigner sign \
         --ks "$KS_FILE" --ks-pass "pass:$KS_PASS" \
         --key-pass "pass:${KEY_PASS:-$KS_PASS}" \
@@ -111,8 +118,9 @@ if [ -n "${KS_PASS:-}" ] && [ -f "$KS_FILE" ]; then
     echo "== verify =="
     $BT/apksigner verify --verbose "$OUT_DIR/$OUT_NAME"
 else
-    echo "== 未配置 KS_PASS / keystore，输出未签名 APK（仅供本地调试）=="
-    cp aligned.apk "$OUT_DIR/UnifiedLauncher-v${VER}-unsigned.apk"
+    echo "✗ 签名失败：未产出已签名 APK，禁止发布"; exit 1
 fi
+echo "== 签名指纹门禁 =="
+bash signing/verify_signature.sh "$OUT_DIR/$OUT_NAME"
 ls -lh "$OUT_DIR"
 echo "== 完成 =="

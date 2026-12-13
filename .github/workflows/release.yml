@@ -54,6 +54,15 @@ jobs:
             echo "::warning::未找到 $APK，本次只发布源码包"
           fi
 
+      - name: 签名指纹门禁
+        run: |
+          V="${{ steps.ver.outputs.v }}"
+          APK="releases/UnifiedLauncher-v${V}.apk"
+          if [ -f "$APK" ]; then bash signing/verify_signature.sh "$APK"; fi
+          if grep -rIl 'keytool.*genkeypair' --include='*.sh' --include='*.yml' . ; then
+            echo "::error::检测到现场生成证书"; exit 1
+          fi
+
       - name: 发布 Release（源码包 + APK）
         uses: softprops/action-gh-release@v2
         with:

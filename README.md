@@ -1,5 +1,18 @@
 # 统一隧道启动器 · Unified Tunnel Launcher
 
+## ⚠️ 签名铁律（置顶）
+
+**所有项目、所有版本共用同一张固定证书**，指纹
+`2d37807c145593a7b8b6467f0e282ff08fcc6072ef7b64652045f00b20cbec8f`。
+构建/CI 里禁止 `keytool -genkeypair`；出包与发布前强制跑
+`bash signing/verify_signature.sh <apk>`，指纹不符禁止发布。
+新项目用 `bash signing/new_project.sh <目录> <新包名>` 复制同一张证书。
+
+若安装时提示「软件包与现有软件包存在冲突 / 开发者签名有异常」，说明机上已装
+**另一张证书**的同包名包，需卸载一次旧包再装；之后永久覆盖安装。
+详见 [签名冲突修复与防复发说明.md](签名冲突修复与防复发说明.md) 与
+[signing/SIGNING_POLICY.md](signing/SIGNING_POLICY.md)。
+
 **当前版本 v6.0.0-rust**（versionCode 61）· 包名 `net.lyu323.unified` · MIT
 固定证书 v1/v2/v3 签名，可覆盖安装。
 
@@ -21,6 +34,7 @@ CHM（ChmlFrp）与 ME Frp 双引擎合体：隧道管理、节点监控、运�
 | `releases/UnifiedLauncher-v6.0.0-rust.apk` | 本版本 APK，随源码入库 |
 | `.github/workflows/release.yml` | 打 `v*` 标签自动发布源码 zip + APK |
 | `scripts/publish_release.sh` | 一键提交、打标签、推送、上传 Release |
+| `signing/` | 固定证书、指纹门禁、新项目初始化脚本与签名铁律 |
 
 ## 下载
 

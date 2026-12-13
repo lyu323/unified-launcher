@@ -28,6 +28,9 @@ if ! git remote get-url origin >/dev/null 2>&1; then
   git remote add origin "https://github.com/${REMOTE}.git"
 fi
 
+echo "[1.5/4] 签名指纹门禁"
+bash signing/verify_signature.sh "$APK_DST"
+
 echo "[2/4] 提交完整源码与 APK"
 git add -A
 git commit -m "release: v${V} · 源码与 APK 同步入库" || echo "（没有需要提交的改动）"
