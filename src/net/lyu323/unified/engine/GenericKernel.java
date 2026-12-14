@@ -131,23 +131,38 @@ public final class GenericKernel {
                 append(s, "内核已启动 · 工作目录 " + dir.getAbsolutePath());
                 BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
                 String line;
+                String lastRaw = "";
                 while ((line = r.readLine()) != null) {
                     if (!s.want || s.generation != gen) break;
-                    append(s, clean(line));
-                    s.last = explain(clean(line));
+                    String cl = clean(line);
+                    append(s, cl);
+                    lastRaw = cl;
+                    s.last = explain(cl);
                     // 内核确实在吐日志就说明这次启动是成功的，失败计数必须清掉，
                     // 否则「运行中」之后一次抖动退出会被 state() 直接判成启动失败
                     s.fails = 0;
                     if ("CFD".equals(s.eng)) net.lyu323.unified.engine.QuickTunnel.observe(s.ctx, line);
                 }
                 try { r.close(); } catch (Throwable ignored) {}
-                try { p.waitFor(); } catch (InterruptedException e) { break; }
+                int code = -999;
+                try { code = p.waitFor(); } catch (InterruptedException e) { break; }
                 s.fails++;
-                append(s, "内核退出，30 秒后按相同参数重连");
+                long wait = s.fails < 3 ? FAST_RETRY : RETRY;
+                // v6.6.3 掉线原因链：退出码 / 最后一行内核原文 / 中文归因 / 失败次数 / 代际 / 下一步动作，全部落盘
+                append(s, "内核退出 · 引擎 " + EngineRegistry.label(s.eng)
+                        + " · 退出码 " + code + " · 连续失败 " + s.fails + " 次 · 代际 " + gen
+                        + " · " + (s.want ? "用户未请求停止，" + (wait / 1000) + " 秒后按相同参数重连" : "已收到停止请求，不再重连")
+                        + '\u001f' + "原因：" + (s.last.length() > 0 ? s.last : "内核无输出直接退出")
+                        + (lastRaw.length() > 0 ? " · 最后原文 " + lastRaw : "")
+                        + '\u001f' + "建议：" + (s.want ? "查看上方内核原文与官方节点状态；若为凭据或节点拒绝，先停用本条隧道" : "无需处理"),
+                        s.want ? "W" : "I");
             } catch (Throwable e) {
                 s.fails++;
-                append(s, "内核启动失败：" + e.getMessage());
-                s.last = "内核启动失败：" + e.getMessage();
+                String em = e.getClass().getSimpleName() + "：" + e.getMessage();
+                append(s, "内核启动失败 · 引擎 " + EngineRegistry.label(s.eng) + " · 连续失败 " + s.fails + " 次"
+                        + '\u001f' + "原因：" + em
+                        + '\u001f' + "建议：检查内核是否内置、ABI 是否匹配、工作目录可写与参数是否合法", "E");
+                s.last = "内核启动失败：" + em;
             } finally {
                 try { if (p != null) p.destroy(); } catch (Throwable ignored) {}
                 if (s.generation == gen) s.proc = null;
@@ -162,14 +177,28 @@ public final class GenericKernel {
 
     private static void append(S s, String line) {
         if (line == null || line.length() == 0) return;
+        String lv = "I";
+        String low = line.toLowerCase();
+        if (low.contains("error") || low.contains("fatal") || line.contains("失败") || line.contains("拒绝")) lv = "E";
+        else if (line.contains("退出") || line.contains("重连") || low.contains("warn") || line.contains("离线")) lv = "W";
+        append(s, line, lv);
+    }
+
+    /** v6.6.3：每条内核输出都带秒级时间、真实级别、引擎模块，落盘后日志页按时间线还原全过程。 */
+    private static void append(S s, String line, String level) {
+        if (line == null || line.length() == 0) return;
+        String ts = new java.text.SimpleDateFormat("yyyy/MM/dd HH:mm:ss", java.util.Locale.getDefault())
+                .format(new java.util.Date());
         synchronized (s.log) {
             s.log.add(line);
-            while (s.log.size() > 240) s.log.remove(0);
+            while (s.log.size() > 1000) s.log.remove(0);
         }
-        // 统一落盘到各引擎日志，供日志页「详细」读取
+        // 统一落盘到各引擎日志，供日志页「全部」读取
         try {
             java.io.FileOutputStream out = s.ctx.openFileOutput(logFile(s), Context.MODE_APPEND);
-            out.write((line + "\n").getBytes("UTF-8")); out.close();
+            out.write((ts + "  " + level + "  " + EngineRegistry.label(s.eng) + "内核  " + line + "\n")
+                    .getBytes("UTF-8"));
+            out.close();
         } catch (Throwable ignored) {}
     }
     private static String logFile(S s) {

@@ -153,6 +153,8 @@ public class UnifiedActivity extends Activity {
     private long lastToastAt = 0;
     private boolean chmWarned = false;
     private long lastOfficialPull = 0;
+    /** v6.6.3：链路状态跃迁检测，掉线前后过程逐条入日志。 */
+    private String lastLinkState = "";
     private TextView accV, cfgV, stateV, nodeCountV, darkToastV;
     private EditText searchV;
     private String filter = "";
@@ -326,6 +328,21 @@ public class UnifiedActivity extends Activity {
                     lastOfficialPull = now;
                     try { pullTunnels(); pullMefTunnels(); } catch (Throwable ignored) {}
                 }
+                // v6.6.3：每次链路状态跃迁都写一条带原因与探活原值的日志，掉线过程可回溯
+                try {
+                    String[] t = LinkTruth.readAny(UnifiedActivity.this, "chmlfrp");
+                    String cur = t != null && t.length > 0 ? t[0] : "";
+                    if (!cur.equals(lastLinkState)) {
+                        String prev = lastLinkState;
+                        lastLinkState = cur;
+                        if (prev.length() > 0)
+                            logDiag(LinkTruth.isWarning(UnifiedActivity.this, "chmlfrp") ? "W" : "I", "状态",
+                                "链路状态变化 · " + prev + " → " + cur,
+                                "本机 " + nz(probeLocal(), "—") + " · 公网 " + nz(probePublic(), "—")
+                                    + " · 原始探活 " + nz(probeMsg(), "—"),
+                                "结合上方内核原文与官方在线状态判断；节点拒绝时先停用本条隧道再启动");
+                    }
+                } catch (Throwable ignored) {}
             } catch (Throwable ignored) {}
             h.postDelayed(this, uiVisible ? 2000 : 8000);
         }
@@ -7097,7 +7114,16 @@ public class UnifiedActivity extends Activity {
                 return today + " 00:00:00";
             }
         });
-        int cap = sp.getBoolean("logDetail", true) ? 600 : 80;
+        // v6.6.3 全量：不截断历史。仅设一个极大上限防止极端文件撑爆内存。
+        if (!sp.getBoolean("logDetail", true)) {
+            java.util.ArrayList<String> only = new java.util.ArrayList<String>();
+            for (int i = 0; i < raw.size(); i++) {
+                String lv = levelOf(raw.get(i));
+                if ("ERROR".equals(lv) || "WARN".equals(lv)) only.add(raw.get(i));
+            }
+            return only;
+        }
+        int cap = 20000;
         int from = Math.max(0, raw.size() - cap);
         return new java.util.ArrayList<String>(raw.subList(from, raw.size()));
     }
@@ -7142,6 +7168,9 @@ public class UnifiedActivity extends Activity {
                 java.util.regex.Matcher tm = java.util.regex.Pattern
                         .compile("(\\d{1,2}:\\d{2}(?::\\d{2})?)").matcher(full);
                 l.time = tm.find() ? tm.group(1) : full;
+                String lv = m.group(2);
+                if ("E".equals(lv) || "W".equals(lv) || "D".equals(lv) || "V".equals(lv))
+                    l.level = "E".equals(lv) ? "ERROR" : ("W".equals(lv) ? "WARN" : "DEBUG");
                 String g3 = m.group(3);
                 if (g3 != null && g3.length() > 0 && isKnownTag(g3)) {
                     l.tag = g3; l.msg = m.group(4).trim();
@@ -7156,7 +7185,7 @@ public class UnifiedActivity extends Activity {
             }
         } catch (Throwable ignored) { l.msg = s.trim(); l.time = timeOf(s); }
         if (l.msg.length() == 0) l.msg = s.trim();
-        l.level = levelOf(s);
+        if ("INFO".equals(l.level)) l.level = levelOf(s);
         if (l.msg.indexOf('\u001f') >= 0) {
             l.parts = l.msg.split("\u001f");
             l.msg = l.parts[0].trim();
@@ -7217,7 +7246,7 @@ public class UnifiedActivity extends Activity {
         eventListV.removeAllViews();
         final java.util.List<String> lines = logLines();
         final boolean detail = sp.getBoolean("logDetail", true);
-        // 顶部模式切换：默认详细，把所有引擎与隧道级日志都摆出来
+        // v6.6.3 顶部模式切换：默认全量（所有引擎与隧道级日志逐条显示），可切「只看异常」
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -7225,11 +7254,11 @@ public class UnifiedActivity extends Activity {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(SOFT); bg.setCornerRadius(dp(12)); bg.setStroke(1, LINE);
         bar.setBackground(bg);
-        TextView info = sub((detail ? "详细 · 共 " + lines.size() + " 条 · 全部引擎"
-                : "简洁 · 最近 60 条") + "  ·  内核输出已并入", 10);
+        TextView info = sub((detail ? "全部 · 共 " + lines.size() + " 条 · 不截断 · 全部引擎"
+                : "只看异常 · " + lines.size() + " 条") + "  ·  内核原文已并入", 10);
         info.setTextColor(MUTED);
         bar.addView(info, new LinearLayout.LayoutParams(0, WRAP, 1));
-        TextView sw = sub(detail ? "切简洁" : "看全部", 11);
+        TextView sw = sub(detail ? "只看异常" : "看全部", 11);
         sw.setTextColor(ACCENT); sw.setTypeface(Typeface.DEFAULT_BOLD);
         sw.setPadding(dp(10), dp(4), dp(2), dp(4));
         bar.addView(sw, new LinearLayout.LayoutParams(WRAP, WRAP));
@@ -7245,9 +7274,9 @@ public class UnifiedActivity extends Activity {
             finishRefresh();
             return;
         }
-        final int limit = detail ? 240 : 60;
+        // v6.6.3：不截断，全部条目按帧 40 张追加，保留 5.9 的分批注水性能
         final int[] idx = {lines.size() - 1};
-        final int last = Math.max(0, lines.size() - limit);
+        final int last = 0;
         final Runnable[] batch = new Runnable[1];
         batch[0] = new Runnable() {
             @Override public void run() {
@@ -7281,8 +7310,7 @@ public class UnifiedActivity extends Activity {
         cp.leftMargin = dp(7); head.addView(chipV, cp);
         c.addView(head, new LinearLayout.LayoutParams(MATCH, WRAP));
         TextView body = title(l.msg, 11, false);
-        body.setMaxLines(6);
-        body.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        // v6.6.3 全量：正文原因、原始错误行、内核原文一律完整显示
         body.setLineSpacing(dp(2), 1f);
         body.setTextColor(TEXT);
         c.addView(body, lp(0, 5));

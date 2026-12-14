@@ -296,24 +296,28 @@ public final class SakuraKernel {
         try {
             String ts = new java.text.SimpleDateFormat("yyyy/MM/dd HH:mm:ss", java.util.Locale.getDefault())
                     .format(new java.util.Date());
+            String lv = "I";
+            String low = line.toLowerCase();
+            if (low.contains("error") || low.contains("fatal") || line.contains("失败") || line.contains("拒绝")) lv = "E";
+            else if (line.contains("退出") || line.contains("重连") || low.contains("warn") || line.contains("离线")) lv = "W";
             java.io.FileOutputStream os = new java.io.FileOutputStream(
                     new java.io.File(c.getFilesDir(), LOG_FILE), true);
-            os.write((ts + "  I  樱花内核  " + line + "\n").getBytes("UTF-8"));
+            os.write((ts + "  " + lv + "  樱花内核  " + line + "\n").getBytes("UTF-8"));
             os.close();
         } catch (Throwable ignored) {}
     }
 
-    /** 日志页打开前把落盘文件裁到最近 800 行，避免无限增长。 */
+    /** v6.6.3 全量：放宽到 8MB / 5 万行，掉线原因链与内核原文不再被裁掉。 */
     public static synchronized void trimDisk(Context c) {
         try {
             java.io.File f = new java.io.File(c.getFilesDir(), LOG_FILE);
-            if (!f.isFile() || f.length() < 400000L) return;
+            if (!f.isFile() || f.length() < 8000000L) return;
             java.util.ArrayList<String> ls = new java.util.ArrayList<String>();
             java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
             String l;
             while ((l = r.readLine()) != null) ls.add(l);
             r.close();
-            int from = Math.max(0, ls.size() - 800);
+            int from = Math.max(0, ls.size() - 50000);
             java.io.FileOutputStream os = new java.io.FileOutputStream(f, false);
             for (int i = from; i < ls.size(); i++)
                 os.write((ls.get(i) + "\n").getBytes("UTF-8"));

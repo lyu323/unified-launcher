@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v6.6.2 静态自检：版本、注册表、内核矩阵、日志覆盖、凭据、签名门禁。"""
+"""v6.6.3 静态自检：版本、注册表、内核矩阵、日志覆盖、凭据、签名门禁。"""
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -9,9 +9,9 @@ checks = []
 def ck(name, ok, detail=''):
     checks.append((name, bool(ok), detail))
 
-V = '6.6.2'
+V = '6.6.3'
 m = read('AndroidManifest.xml')
-ck('版本号 · Manifest', 'versionName="%s"' % V in m and 'versionCode="81"' in m)
+ck('版本号 · Manifest', 'versionName="%s"' % V in m and 'versionCode="82"' in m)
 ck('版本号 · build.sh', 'VER="${VER:-%s}"' % V in read('build.sh'))
 ck('版本号 · README', V in read('README.md'))
 uas = ['src/net/lyu323/unified/mef/MefNet.java',
@@ -55,10 +55,32 @@ ck('CI 注入 fatedier 三 ABI', all(x in wf for x in ['android_arm64 arm64-v8a'
 ck('CI 注入 OpenFrp 官方源', 'commonQuery/get?key=software' in wf)
 ck('CI 注入 cloudflared 三 ABI', all(x in wf for x in ['cloudflared-linux-arm64 arm64-v8a', 'cloudflared-linux-arm armeabi-v7a', 'cloudflared-linux-amd64 x86_64']))
 ck('注入前清重复条目', "zip -q -d" in wf)
+ck('发布脚本识别 100MB 上限', '95000000' in read('scripts/publish_release.sh') and 'releases/split' in read('scripts/publish_release.sh'))
 ck('固定证书重签与门禁', 'signing/verify_signature.sh' in wf and 'unified.jks.base64' in wf)
 
-cl = read('CHANGELOG.md').split('## v6.6.2')[1].split('## v6.6.1')[0]
+cl = read('CHANGELOG.md').split('## v6.6.3')[1].split('## v6.6.2')[0]
 ck('三段式日志', all(x in cl for x in ['### 更新', '### Bug 修复', '### 优化']))
+
+
+# ---- v6.6.3 全量日志 ----
+lp = read('src/net/lyu323/unified/LogPulse.java')
+feed_body = lp.split('public static synchronized String feed', 1)[1].split('public static synchronized String drain', 1)[0]
+ck('LogPulse 全量不丢条', '任何一条都不丢弃' in lp
+   and 'return out.toString();' in feed_body
+   and 'return "";' not in feed_body.replace('if (msg == null) return "";', ''))
+ck('静态资源只标记不吞', 'CAT_ACCESS' in lp and 'quiet(msg) ? CAT_ACCESS' in lp)
+ck('重复只计数不合并', '同类第 ' in lp and '替换' not in lp.split('StringBuilder out')[1].split('return out')[0])
+ck('日志读取不截断', 'int cap = 20000;' in act and 'raw.size() - cap' in act)
+ck('简洁模式改为异常过滤', '"ERROR".equals(lv) || "WARN".equals(lv)' in act)
+ck('日志页全量按帧追加', 'final int last = 0;' in act and 'idx[0] - 39' in act)
+ck('日志卡正文不截断', 'setMaxLines(6)' not in act)
+ck('优先采用行首真实级别', 'String lv = m.group(2);' in act and 'if ("INFO".equals(l.level)) l.level = levelOf(s);' in act)
+ck('内核原文带时间级别模块', 'EngineRegistry.label(s.eng) + "内核  "' in gk and 'yyyy/MM/dd HH:mm:ss' in gk)
+ck('内核退出掉线原因链', '退出码 ' in gk and '连续失败 ' in gk and '最后原文 ' in gk and '中文归因' in gk)
+ck('链路状态跃迁逐条记录', 'lastLinkState' in act and '链路状态变化' in act)
+ck('内核日志裁剪放宽', '8000000L' in read('src/net/lyu323/unified/sakura/SakuraKernel.java')
+   and 'ls.size() - 50000' in read('src/net/lyu323/unified/sakura/SakuraKernel.java'))
+ck('樱花日志真实级别', 'ts + "  " + lv + "  樱花内核' in read('src/net/lyu323/unified/sakura/SakuraKernel.java'))
 
 tok = []
 for base, dirs, files in os.walk(ROOT):

@@ -6,28 +6,27 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * v5.0.0 日志降噪：把「启动后第 N 次回查」「访问 /favicon.ico 第 N 次」
- * 这类高频进度/静态资源消息聚合成一行，避免真日志被刷屏；
- * 用户主动操作、错误、状态变化一律原样保留。
+ * v6.6.3 全量日志：任何一条都不丢弃。
+ *
+ * 旧版把静态资源访问直接吞掉、把重复消息在 6 秒 / 2 分钟窗口里合并成一行，
+ * 导致「为什么掉线」这类关键过程只剩结论。现在每条都原样落盘，
+ * 只额外附加「同类第 N 次」计数与类别标记，供日志页筛选，不替换、不吞条。
  */
 public final class LogPulse {
     private LogPulse() {}
 
-    private static final long PROGRESS_WINDOW = 120000L;   // 进度型 2 分钟聚合
-    private static final long REPEAT_WINDOW = 6000L;       // 普通重复 6 秒合并
+    /** 类别：仅作为附加标记，不参与丢弃判定。 */
+    public static final String CAT_ACCESS = "访问";
+    public static final String CAT_PROGRESS = "进度";
+    public static final String CAT_EVENT = "事件";
 
     private static final class Ent {
-        String sample = "";
-        String tag = "", level = "";
         int count = 0;
-        long first, last;
-        boolean progress;
+        long last;
     }
     private static final LinkedHashMap<String, Ent> MAP = new LinkedHashMap<String, Ent>();
-    private static int noise = 0;
-    private static long noiseAt = 0;
 
-    /** 页面自动发起的静态资源请求，不具诊断价值，只计数。 */
+    /** 页面自动发起的静态资源请求：仍写入日志，只打类别标记。 */
     public static boolean quiet(String msg) {
         if (msg == null) return false;
         String s = msg.toLowerCase();
@@ -36,7 +35,7 @@ public final class LogPulse {
                 || s.contains("访问 /__launcher_ping");
     }
 
-    /** 进度型回查：不需要逐次看，聚合后写一条带次数即可。 */
+    /** 进度型回查：仍逐条写入，只打类别标记。 */
     public static boolean progress(String msg) {
         if (msg == null) return false;
         return msg.contains("启动后第") && msg.contains("次回查官方在线状态")
@@ -45,7 +44,7 @@ public final class LogPulse {
                 || msg.contains("访问 /favicon");
     }
 
-    /** 把动态序号/时间抹掉，让同类消息落到同一个 key。 */
+    /** 把动态序号/时间抹掉，让同类消息落到同一个计数 key（只计数，不去重）。 */
     public static String normalize(String msg) {
         if (msg == null) return "";
         return msg.replaceAll("第\\s*\\d+\\s*次", "第 N 次")
@@ -60,71 +59,38 @@ public final class LogPulse {
     }
 
     /**
-     * 返回本次应写入的完整文本（可能包含一条聚合行 + 当前行）；
-     * 返回 "" 表示本次不写。
+     * 返回本次应写入的完整文本；每条必定至少写一行。
+     * 类别与同类次数作为附加信息拼在行尾，不替换原文。
      */
     public static synchronized String feed(String ts, String level, String tag, String msg, long now) {
         if (msg == null) return "";
-        if (quiet(msg)) {
-            noise++;
-            if (noiseAt == 0) noiseAt = now;
-            if (now - noiseAt >= 120000L) {
-                String out = header(ts, "I", "日志", "已合并 " + noise + " 条静态资源/探活访问（不逐条刷屏）");
-                noise = 0; noiseAt = now;
-                return out;
-            }
-            return "";
-        }
+        String cat = quiet(msg) ? CAT_ACCESS : (progress(msg) ? CAT_PROGRESS : CAT_EVENT);
         String key = tag + "|" + normalize(msg);
-        boolean prog = progress(msg);
-        long window = prog ? PROGRESS_WINDOW : REPEAT_WINDOW;
         Ent e = MAP.get(key);
-        if (e == null) {
-            e = new Ent(); e.sample = msg; e.tag = tag; e.level = level;
-            e.first = now; e.last = now; e.count = 0; e.progress = prog;
-            MAP.put(key, e);
-            return header(ts, level, tag, msg);
-        }
-        if (now - e.last > window) {
-            StringBuilder out = new StringBuilder();
-            if (e.count > 0)
-                out.append(header(ts, prog ? "I" : e.level, tag,
-                        e.sample + "  ·  " + (window / 1000) + " 秒内重复 " + (e.count + 1) + " 次，已合并"));
-            out.append(header(ts, level, tag, msg));
-            e.sample = msg; e.level = level; e.first = now; e.count = 0;
-            e.last = now; e.progress = prog;
-            return out.toString();
-        }
-        e.count++; e.last = now; e.sample = msg;
-        // 错误始终落盘，不能被合并吞掉
-        if ("E".equals(level)) return header(ts, level, tag, msg);
-        return "";
-    }
-
-    /** 退出页面 / 清空日志前把还挂着的聚合行补写，别丢信息。 */
-    public static synchronized String drain(String ts, long now) {
+        if (e == null) { e = new Ent(); MAP.put(key, e); }
+        e.count++;
+        e.last = now;
+        // 同类计数只作补充，原文一律保留
         StringBuilder out = new StringBuilder();
-        ArrayList<String> dead = new ArrayList<String>();
-        for (Map.Entry<String, Ent> en : MAP.entrySet()) {
-            Ent e = en.getValue();
-            if (e.count > 0) out.append(header(ts, e.progress ? "I" : e.level, e.tag,
-                    e.sample + "  ·  重复 " + (e.count + 1) + " 次，已合并"));
-            dead.add(en.getKey());
-        }
-        for (int i = 0; i < dead.size(); i++) MAP.remove(dead.get(i));
-        if (noise > 0) {
-            out.append(header(ts, "I", "日志", "已合并 " + noise + " 条静态资源/探活访问（不逐条刷屏）"));
-            noise = 0; noiseAt = 0;
-        }
+        if (e.count > 1) out.append(header(ts, level, tag, msg + "  ·  同类第 " + e.count + " 次 · " + cat));
+        else out.append(header(ts, level, tag, msg + (quiet(msg) ? "  ·  " + cat : "")));
         return out.toString();
     }
 
-    public static synchronized void reset() { MAP.clear(); noise = 0; noiseAt = 0; }
+    /** 全量模式下没有挂起的聚合组，仅返回一次说明，不补写也不丢条。 */
+    public static synchronized String drain(String ts, long now) {
+        int n = 0;
+        for (Map.Entry<String, Ent> en : MAP.entrySet()) n += en.getValue().count;
+        if (n == 0) return "";
+        return header(ts, "I", "日志", "全量模式 · 本次会话已记录 " + n + " 条（无合并、无截断）");
+    }
 
-    /** 诊断用：当前挂起的聚合组数。 */
+    public static synchronized void reset() { MAP.clear(); }
+
+    /** 诊断用：当前参与计数的消息类别数。 */
     public static synchronized int pending() { return MAP.size(); }
 
-    /** 供单测：构造一批消息，返回最终写出的行数。 */
+    /** 供单测：构造一批消息，返回最终写出的行数；全量模式应等于输入条数。 */
     public static int simulate(List<String> msgs, long step) {
         reset();
         long now = 1000000L;

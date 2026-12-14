@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 # 输出 APK 名与 --version-name 保持一致
-VER="${VER:-6.6.2}"
+VER="${VER:-6.6.3}"
 OUT_NAME="UnifiedLauncher-v${VER}.apk"
 mkdir -p "$OUT_DIR"
 
@@ -29,7 +29,7 @@ echo "== aapt2 link（先生成 R.java）=="
 $BT/aapt2 link -o base.apk -I "$AJ" \
     --manifest AndroidManifest.xml \
     --min-sdk-version 23 --target-sdk-version 35 \
-    --version-code 81 --version-name "$VER" \
+    --version-code 82 --version-name "$VER" \
     --java gen res.zip
 
 echo "== javac（统一壳 + 两个引擎全部源码 + R.java）=="
@@ -99,7 +99,8 @@ KS_PASS="${KS_PASS:-chmlfrp2026}"
 KEY_PASS="${KEY_PASS:-$KS_PASS}"
 # apksig 的 v2 摘要分块读的是「输出 APK」；工作区磁盘对 39MB 随机读偶发 EIO 且会卡死。
 # 实测把输出放内存盘最稳（输入仍读工作区 aligned.apk），签完再拷回 out/。
-SIGN_WORK="${SIGN_TMPDIR:-/dev/shm}"
+SIGN_WORK="${SIGN_TMPDIR:-/tmp/unified-sign}"
+mkdir -p "$SIGN_WORK"
 rm -f "$SIGN_WORK"/unified-out-*.apk
 SIGN_OUT="$OUT_DIR/$OUT_NAME"
 if [ -f "$KS_FILE" ]; then

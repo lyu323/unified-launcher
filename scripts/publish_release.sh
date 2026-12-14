@@ -17,8 +17,21 @@ APK_SRC="${APK_SRC_DIR:-/data/workspace/step4/out}/UnifiedLauncher-v${V}.apk"
 APK_DST="releases/UnifiedLauncher-v${V}.apk"
 
 if [ -f "$APK_SRC" ]; then
-  cp -f "$APK_SRC" "$APK_DST"
-  echo "[1/4] APK 已放入仓库: $APK_DST ($(du -h "$APK_DST" | cut -f1))"
+  SZ=$(stat -c%s "$APK_SRC")
+  if [ "$SZ" -gt 95000000 ]; then
+    echo "[1/4] 完整包 $((SZ/1048576))MiB 超仓库单文件上限：分片入库，完整版由 Release 资产交付"
+    rm -rf releases/split && mkdir -p releases/split
+    split -b 60000000 -d -a 2 "$APK_SRC" releases/split/part-
+    printf '#!/bin/sh\ncd "$(dirname "$0")"\ncat part-* > ../UnifiedLauncher-v%s.apk\nsha256sum ../UnifiedLauncher-v%s.apk\n' "$V" "$V" > releases/split/merge.sh
+    chmod +x releases/split/merge.sh
+    if [ ! -f "$APK_DST" ]; then
+      echo "缺少同版本基础包 $APK_DST（不含 CI 注入内核），请先放入"; exit 1
+    fi
+    echo "    仓库基础包: $APK_DST ($(du -h "$APK_DST" | cut -f1)) · 分片 $(ls releases/split/part-* | wc -l) 片"
+  else
+    cp -f "$APK_SRC" "$APK_DST"
+    echo "[1/4] APK 已放入仓库: $APK_DST ($(du -h "$APK_DST" | cut -f1))"
+  fi
 else
   echo "[1/4] 未找到 $APK_SRC，跳过 APK（源码仍会发布）"
 fi
