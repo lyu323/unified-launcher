@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v6.7.1 静态自检：版本、注册表、内核矩阵、日志覆盖、凭据、签名门禁。"""
+"""v6.7.2 静态自检：版本、注册表、内核矩阵、日志覆盖、凭据、签名门禁。"""
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -9,9 +9,9 @@ checks = []
 def ck(name, ok, detail=''):
     checks.append((name, bool(ok), detail))
 
-V = '6.7.1'
+V = '6.7.2'
 m = read('AndroidManifest.xml')
-ck('版本号 · Manifest', 'versionName="%s"' % V in m and 'versionCode="84"' in m)
+ck('版本号 · Manifest', 'versionName="%s"' % V in m and 'versionCode="85"' in m)
 ck('版本号 · build.sh', 'VER="${VER:-%s}"' % V in read('build.sh'))
 ck('版本号 · README', V in read('README.md'))
 uas = ['src/net/lyu323/unified/mef/MefNet.java',
@@ -58,7 +58,7 @@ ck('注入前清重复条目', "zip -q -d" in wf)
 ck('发布脚本识别 100MB 上限', '95000000' in read('scripts/publish_release.sh') and 'releases/split' in read('scripts/publish_release.sh'))
 ck('固定证书重签与门禁', 'signing/verify_signature.sh' in wf and 'unified.jks.base64' in wf)
 
-cl = read('CHANGELOG.md').split('## v6.7.1')[1].split('## v6.7.0')[0]
+cl = read('CHANGELOG.md').split('## v6.7.2')[1].split('## v6.7.1')[0]
 ck('三段式日志', all(x in cl for x in ['### 更新', '### Bug 修复', '### 优化']))
 
 
@@ -140,7 +140,41 @@ ck('登录胶囊弹簧回弹', 'LiquidGlass.Spring' in act and 'loginPress' in a
 ck('许可登记参考项目', 'Kyant0/AndroidLiquidGlass' in read('THIRD_PARTY.md')
    and '不引入其源码' in read('THIRD_PARTY.md'))
 ck('发布说明三段式', all(x in read('RELEASE_NOTES.md') for x in
-   ['## 更新', '## 优化', '## Bug 修复', 'versionCode 84']))
+   ['## 更新', '## 优化', '## Bug 修复', 'versionCode 85']))
+
+# ---- v6.7.2 AI 功能 ----
+ae = read('src/net/lyu323/unified/ai/AiEngine.java')
+ap = read('src/net/lyu323/unified/ai/AiPanel.java')
+ck('四种形态统一入口', all(x in ae for x in
+   ['MODE_LOCAL = 0', 'MODE_CLOUD = 1', 'MODE_OLLAMA = 2', 'MODE_NODE = 3',
+    'public static void ask(', 'interface Callback']))
+ck('本地排障读日志不联网', 'tailLogs(c, 360)' in ae and 'RULES' in ae
+   and '完全不联网' in ae)
+ck('云端 OpenAI 兼容', '/chat/completions' in ae and 'Bearer ' in ae
+   and 'Authorization' in ae)
+ck('本机 ollama 与回退', '/api/chat' in ae and '/v1/chat/completions' in ae
+   and '127.0.0.1' in ae)
+ck('选节点只给草稿', 'nodeinfo_cache' in ae and '不落盘、不执行' in ae
+   and 'draft(eng)' in ae)
+ck('请求体 JSON 转义', 'static String js(' in ae and '\\\\n' in ae)
+log_body = ap.split('private void log(String msg)', 1)[1].split('private String clip', 1)[0]
+ck('密钥不落日志', '不写日志' in ae and 'cloud_key' not in log_body
+   and '日志只记形态名与长度' in ap)
+ck('功能页接 AI 面板', all(x in act for x in
+   ['new net.lyu323.unified.ai.AiPanel(this)', 'ai.assistant()', 'ai.settings()']))
+ck('占位卡已移除', 'renderComingSoon' not in act and '正在开发中' not in act
+   and '敬请期待' not in act)
+ck('分段标签已换', '"AI 助手", "AI 设置"' in act and '"内置网站", "AI 助手"' in act)
+ck('AI 面板四形态 UI', all(x in ap for x in
+   ['AiEngine.MODE_NAMES', 'hintOf(', 'setHint(', '"运行"', '复制结果']))
+ck('AI 面板配置表单', all(x in ap for x in
+   ['cloud_base', 'cloud_key', 'cloud_model', 'ollama_port', 'ollama_model'])
+   and 'AiEngine.setCfg(c,' in ap and 'AiEngine.cfg(c,' in ap)
+ck('AI 日志脱敏', '不记密钥' in ap and 'LogPulse.feed' in ap
+   and '问题长度' in ap)
+ck('AI 后台线程', 'new Thread' in ap and 'ai-ask' in ap and 'Handler' in ap)
+ck('发布说明三段式', all(x in read('RELEASE_NOTES.md') for x in
+   ['## 更新', '## 优化', '## Bug 修复', 'versionCode 85']))
 
 ok = sum(1 for _, v, _ in checks if v)
 for n, v, d in checks:

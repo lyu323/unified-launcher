@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 # 输出 APK 名与 --version-name 保持一致
-VER="${VER:-6.7.1}"
+VER="${VER:-6.7.2}"
 OUT_NAME="UnifiedLauncher-v${VER}.apk"
 mkdir -p "$OUT_DIR"
 
@@ -29,7 +29,7 @@ echo "== aapt2 link（先生成 R.java）=="
 $BT/aapt2 link -o base.apk -I "$AJ" \
     --manifest AndroidManifest.xml \
     --min-sdk-version 23 --target-sdk-version 35 \
-    --version-code 84 --version-name "$VER" \
+    --version-code 85 --version-name "$VER" \
     --java gen res.zip
 
 echo "== javac（统一壳 + 两个引擎全部源码 + R.java）=="
