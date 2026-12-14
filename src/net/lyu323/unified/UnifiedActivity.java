@@ -2929,6 +2929,23 @@ public class UnifiedActivity extends Activity {
                         toast("\u5df2\u5411\u5b98\u65b9\u6838\u5bf9\u767b\u5f55\u6001");
                     }
                 }), lp(0, 8));
+        // OAuth 永久登录状态：直接读本机 refresh 与过期时间，不编数字
+        String rt = sp.getString("oauthRefresh", "");
+        long exp = sp.getLong("oauthExpiresAt", 0);
+        String expTxt = exp > 0
+                ? new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+                    .format(new java.util.Date(exp)) : "未知";
+        securityBoxV.addView(securityRow("OAuth 永久登录",
+                rt.length() > 0
+                    ? "已启用  ·  refresh 自动续期  ·  access 有效至 " + expTxt
+                    : "未启用  ·  点「轻爪 OAuth 永久登录」授权一次即可长期在线",
+                rt.length() > 0 ? "▸" : "登录", new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (sp.getString("oauthRefresh", "").length() > 0)
+                            toast("已启用，令牌临近过期会自动续期");
+                        else startOAuth();
+                    }
+                }), lp(0, 8));
         // ② 通行密钥：本机真实状态（未绑定任何 Passkey，不编数字）
         int passkeys = 0;
         securityBoxV.addView(securityRow("\u901a\u884c\u5bc6\u94a5 (Passkey)",
@@ -3358,12 +3375,13 @@ public class UnifiedActivity extends Activity {
                 });
             }
         });
-        String url = net.lyu323.unified.qq.QQLogin.authUrl(this);
-        logEx("QQ", "I", "打开 QQ 互联授权页 · APP ID "
+        logEx("QQ", "I", "打开 QQ 互联授权页（App 内） · APP ID "
                 + net.lyu323.unified.qq.QQLogin.APP_ID + " · 回调 "
                 + net.lyu323.unified.qq.QQLogin.redirect(this));
-        openUrl(url);
-        toast("完成授权后会自动回到本 App");
+        try {
+            startActivity(new Intent(this, net.lyu323.unified.qq.QQLoginActivity.class));
+        } catch (Throwable t) { toast("无法打开授权页：" + t.getMessage()); return; }
+        toast("在页内完成 QQ 授权即可，无需手动切回");
     }
 
     private void qqLogout() {
@@ -8798,16 +8816,17 @@ public class UnifiedActivity extends Activity {
         b.addView(note, lp(0, 6));
         b.addView(loginHair(12), new LinearLayout.LayoutParams(MATCH, 1));
 
-        b.addView(loginGroupLabel("CHM · 轻爪账号 / ChmlFrp", ENGINE_CHM, "2 种方式"), lp(0, 14));
-        b.addView(loginPrimary("账号密码登录", "未开启双重验证时，由官方 /login 直接换取长期令牌",
+        b.addView(loginGroupLabel("CHM · 轻爪账号 / ChmlFrp", ENGINE_CHM, "3 种方式"), lp(0, 14));
+        b.addView(loginPrimary("轻爪 OAuth 永久登录", "已审核通过客户端 · PKCE 授权一次，refresh 自动续期长期在线",
                 new View.OnClickListener() {
-            @Override public void onClick(View v) { chmPasswordLoginDialog(); }
+            @Override public void onClick(View v) { startOAuth(); }
         }), lp(0, 8));
         b.addView(loginPrimary("官网登录（含安全验证）", "开了邮箱验证码 / WebAuthn 安全密钥就走这个",
                 new View.OnClickListener() {
             @Override public void onClick(View v) { chmSecurityLoginDialog(); }
         }), lp(0, 8));
-        b.addView(loginSoftRow(new String[]{"OAuth 授权登录"}, new View.OnClickListener[]{
+        b.addView(loginSoftRow(new String[]{"账号密码登录", "OAuth 授权"}, new View.OnClickListener[]{
+            new View.OnClickListener() { @Override public void onClick(View v) { chmPasswordLoginDialog(); } },
             new View.OnClickListener() { @Override public void onClick(View v) { startOAuth(); } }
         }), lp(0, 8));
         b.addView(loginSoftRow(new String[]{"轻爪账号官网", "粘贴令牌"}, new View.OnClickListener[]{
@@ -12094,22 +12113,27 @@ public class UnifiedActivity extends Activity {
 
 
 
-    /** OAuth2 PKCE \u6388\u6743\u767b\u5f55\uff0c\u56de\u8c03\u7531 Manifest \u7684 chmlerp scheme \u63a5\u6536\u3002 */
+    /** OAuth2 PKCE \u6388\u6743\u767b\u5f55\uff0c\u56de\u8c03\u7531 Manifest \u7684 chmlfrp scheme \u63a5\u6536\u3002 */
     private void startOAuth() {
         try {
             String[] pk = net.lyu323.unified.chm.Net.pkce();
             String state = java.util.UUID.randomUUID().toString().replace("-", "");
             sp.edit().putString("oauthVerifier", pk[0]).putString("oauthState", state).commit();
-            startActivity(new Intent(Intent.ACTION_VIEW,
-                    Uri.parse(net.lyu323.unified.chm.Net.authorizeUrl(pk[1], state))));
-            toast("\u5df2\u6253\u5f00\u6388\u6743\u9875\uff0c\u5b8c\u6210\u540e\u81ea\u52a8\u8fd4\u56de");
+            Intent i = new Intent(UnifiedActivity.this,
+                    net.lyu323.unified.qzhua.QzhuaAuthActivity.class);
+            i.putExtra("authUrl", net.lyu323.unified.chm.Net.authorizeUrl(pk[1], state));
+            startActivity(i);
+            logEx("登录", "I", "打开轻爪 OAuth 授权页（App 内）· 客户端 "
+                    + net.lyu323.unified.chm.Net.CLIENT_ID + " · 回调 "
+                    + net.lyu323.unified.chm.Net.REDIRECT_URI);
+            toast("在页内完成授权即自动写入永久登录");
         } catch (Throwable t) { toast("\u65e0\u6cd5\u6253\u5f00\u6388\u6743\u9875\uff1a" + t); }
     }
 
     private void handleOAuth(Intent i) {
         if (i == null || i.getData() == null) return;
         final Uri u = i.getData();
-        if (!"chmlerp".equals(u.getScheme())) return;
+        if (!"chmlfrp".equals(u.getScheme()) && !"chmlerp".equals(u.getScheme())) return;
         final String code = u.getQueryParameter("code");
         final String state = u.getQueryParameter("state");
         if (code == null) { toast("\u6388\u6743\u672a\u5b8c\u6210"); return; }

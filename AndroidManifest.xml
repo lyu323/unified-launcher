@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="net.lyu323.unified"
-    android:versionCode="72"
-    android:versionName="6.5.5">
+    android:versionCode="73"
+    android:versionName="6.5.6">
 
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35" />
 
@@ -54,6 +54,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="chmlfrp" android:host="oauth" android:path="/callback" />
                 <data android:scheme="chmlerp" android:host="oauth" android:path="/callback" />
             </intent-filter>
         </activity>
@@ -102,10 +103,13 @@
                 android:value="me frp tunnel" />
         </service>
 
+        <!-- 轻爪账号 OAuth 授权容器（回跳在 App 内拦截，不依赖外部浏览器切回） -->
+        <activity android:name=".qzhua.QzhuaAuthActivity" android:exported="false"
+            android:theme="@style/AppTheme" />
+
         <!-- QQ 互联 OAuth 客户端流程回跳（回调地址需在控制台登记为本地址） -->
         <activity android:name=".qq.QQLoginActivity" android:exported="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar"
-            android:launchMode="singleTop">
+            android:theme="@style/AppTheme" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

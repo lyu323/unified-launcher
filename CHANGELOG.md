@@ -1,5 +1,22 @@
 # 更新日志
 
+## v6.5.6（补丁）
+
+### 更新
+- CHM 登录改为「轻爪 OAuth 永久登录」：已审核通过客户端（ID 019f548d…）走 PKCE 授权码流程，带 offline_access / chmlfrp_api，一次授权后由 refresh_token 静默续期
+- 授权页改在 App 内打开，回跳在页内拦截并转发给统一壳换 token；登录弹窗把永久登录提为第一入口
+- 「账户与安全」新增 OAuth 永久登录状态行，显示 refresh 是否已启用与 access 有效至
+
+### Bug 修复
+- 回调地址拼错：控制台登记 `chmlfrp://oauth/callback`，代码写成 `chmlerp://`（少一个 f），授权完成后拿不到 code，永久登录建立不起来；授权页、换 token、Manifest 全部对齐，旧 scheme 保留兼容
+- QQ 互联登录授权后留在浏览器、App 不显示登录：`response_type=token` 的 token 在 URL fragment 里，外置浏览器不会把自定义 scheme 回跳交还 App。改为 App 内授权容器，拦截 fragment / query / 自定义 scheme 直接接住 token；外部真回跳时也能接住
+- QQ 授权容器重复打开授权页：带 data 的回跳 intent 现在直接处理 token 后关闭
+
+### 优化
+- 两个授权容器统一页内标题栏与关闭入口，腾讯系 deep link 交给系统处理
+- 授权动作写登录日志，含客户端 ID 与回调地址，便于在日志页核对
+- 出包签名加超时与三次重试：apksig 偶发 read EIO 会卡住不退出，之前要人工中断重跑
+
 ## v6.5.5（补丁）
 
 ### 更新

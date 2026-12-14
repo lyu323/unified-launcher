@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 # 输出 APK 名与 --version-name 保持一致
-VER="${VER:-6.5.5}"
+VER="${VER:-6.5.6}"
 OUT_NAME="UnifiedLauncher-v${VER}.apk"
 mkdir -p "$OUT_DIR"
 
@@ -29,7 +29,7 @@ echo "== aapt2 link（先生成 R.java）=="
 $BT/aapt2 link -o base.apk -I "$AJ" \
     --manifest AndroidManifest.xml \
     --min-sdk-version 23 --target-sdk-version 35 \
-    --version-code 72 --version-name "$VER" \
+    --version-code 73 --version-name "$VER" \
     --java gen res.zip
 
 echo "== javac（统一壳 + 两个引擎全部源码 + R.java）=="
@@ -95,9 +95,8 @@ if [ -z "${KS_FILE:-}" ] || [ ! -f "$KS_FILE" ]; then
 fi
 KS_PASS="${KS_PASS:-chmlfrp2026}"
 KEY_PASS="${KEY_PASS:-$KS_PASS}"
-# apksig 的 v2 摘要走多线程 chunk digest，虚拟磁盘上并发 FileChannel 读会 EIO。
-# 默认直接签工作区磁盘上的 aligned.apk（实测最稳）；显式传 SIGN_TMPDIR 才启用临时目录。
-# v6.5.4：/dev/shm 上的 39MB 输入偶发 read EIO，即使单线程也会卡住，故不再推荐 tmpfs。
+# apksig 的 v2 摘要走多线程 chunk digest，虚拟磁盘上 39MB 文件偶发 FileChannel read EIO，
+# 且会卡住不退出。对策：输入复制到独立目录 + 单核 + 超时 + 有限重试。
 SIGN_IN="aligned.apk"
 SIGN_OUT="$OUT_DIR/$OUT_NAME"
 # 实测：直接签工作区根目录的 aligned.apk 偶发 FileChannel read EIO，复制到独立目录后稳定。
@@ -108,12 +107,19 @@ SIGN_IN="$SIGN_WORK/unified-aligned.apk"
 SIGN_OUT="$OUT_DIR/$OUT_NAME"
 if [ -f "$KS_FILE" ]; then
     # apksig 的 chunk digest 线程数按 CPU 核数开，限制 JVM 可见核数避免并发读放大。
-    JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=${SIGN_CPUS:-1}" \
-    $BT/apksigner sign \
-        --ks "$KS_FILE" --ks-pass "pass:$KS_PASS" \
-        --key-pass "pass:${KEY_PASS:-$KS_PASS}" \
-        --v1-signing-enabled true --v2-signing-enabled true \
-        --out "$SIGN_OUT" "$SIGN_IN"
+    ok=0
+    for try in 1 2 3; do
+        rm -f "$SIGN_OUT"
+        cp aligned.apk "$SIGN_IN"
+        JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=${SIGN_CPUS:-1}" \
+        timeout 240 $BT/apksigner sign \
+            --ks "$KS_FILE" --ks-pass "pass:$KS_PASS" \
+            --key-pass "pass:${KEY_PASS:-$KS_PASS}" \
+            --v1-signing-enabled true --v2-signing-enabled true \
+            --out "$SIGN_OUT" "$SIGN_IN" && { ok=1; break; }
+        echo "  签名第 $try 次失败（EIO / 超时），重复制输入后重试"
+    done
+    [ "$ok" = "1" ] || { echo "✗ 签名三次失败，禁止发布"; exit 1; }
     if [ "$SIGN_OUT" != "$OUT_DIR/$OUT_NAME" ]; then
         cp "$SIGN_OUT" "$OUT_DIR/$OUT_NAME"
         rm -f "$SIGN_IN" "$SIGN_OUT"
