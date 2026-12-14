@@ -1,5 +1,22 @@
 # 更新日志
 
+## v6.5.9（补丁）
+
+### 更新
+- 按官方 openapi.yaml 4.1.0 对齐 SakuraFrp OpenAPI v4：`/tunnels` 顶层数组、`/nodes` 对象、`/node/stats` 的 `{time,nodes}`、`POST /tunnel/config` 的必填 `query`+`frpc`、HTTP Bearer 认证与 `{code,msg}` 错误结构
+- 节点页接入官方 `/node/stats` 实时在线与负载，覆盖由 flag 推出的静态状态；新增只读 `/system/clients` 入口用于核对官方客户端版本
+
+### Bug 修复
+- SAK 节点列表永远为空：官方 `/nodes` 返回以节点 ID 为键的对象，旧版按 `data.list` / 数组解析；现摊平成数组并注入 id
+- `/node/stats` 取不到数据：键名是 `nodes` 而不是 `stats`，且 `online=-1` 才是离线、`>=0` 在线
+- `POST /tunnel/config` 发的是 `id=`，官方要求 `query` 与 `frpc`，必然 500；返回也是 ini/toml 纯文本而非 JSON
+- 官方错误只显示整段 HTTP 500 原文：现从 `{code,msg}` 提取人类友好的 msg
+- 节点 flag 的 HTTP / UDP / 内地 / 离线 / 多线等位此前未解析，节点卡缺少能力与状态
+
+### 优化
+- 节点卡补 allow_http / allow_udp / 内地海外 / VIP 等级派生字段，`nodeRow` 兼容新旧两种节点对象
+- 启动目标支持官方 `n` 前缀节点 ID 的注释与 config 便捷重载（默认 `0.51.0-sakura-7.2`）
+
 ## v6.5.8（补丁）
 
 ### 更新

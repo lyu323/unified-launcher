@@ -6,35 +6,124 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.HashMap;
+import java.util.Iterator;
 
-/** SakuraFrp OpenAPI v4 业务层：宽容解析官方返回，字段缺失不崩。 */
+/**
+ * SakuraFrp OpenAPI v4（官方 openapi.yaml 4.1.0）业务层。
+ *
+ * 与文档对齐的返回形态：
+ *   GET /tunnels          顶层数组，元素为 schemas/Tunnel.yaml
+ *   GET /nodes            对象，键为节点 ID，值为 {name,host,description,vip,flag}
+ *   GET /node/stats       对象 {time, nodes:[{id,online,uptime,load}]}
+ *   POST /tunnel/config   必填 query + frpc，返回 text/plain 或 text/toml 配置文本
+ *   认证                  HTTP Bearer（UserToken）或 query 参数 token（UserTokenPost）
+ *   错误                  HTTP 500 + {code, msg}
+ */
 public final class SakuraApi {
     private SakuraApi() {}
 
+    /** 官方 /user/info 直接返回用户信息对象；兼容部分部署外层包 data。 */
     public static JSONObject userInfo(String token) throws Exception {
-        return asObject(SakuraNet.get("/user/info", token));
+        JSONObject o = new JSONObject(SakuraNet.get("/user/info", token));
+        JSONObject d = o.optJSONObject("data");
+        return d != null ? d : o;
     }
+
+    /** GET /tunnels：文档明确 200 是 array，不是 {data:{list:[]}}。 */
     public static JSONArray tunnels(String token) throws Exception {
         return arrayOf(SakuraNet.get("/tunnels", token), "tunnels", "data", "list");
     }
+
+    /**
+     * GET /nodes：文档明确 200 是 object + additionalProperties，键是节点 ID。
+     * 旧版按数组/ data.list 取，永远拿到空数组——节点页的 SAK 节点一条都不显示。
+     * 这里把 map 摊平成数组并注入 id 与 flag 派生字段，供 nodeRow 消费。
+     */
     public static JSONArray nodes(String token) throws Exception {
-        return arrayOf(SakuraNet.get("/nodes", token), "nodes", "data", "list");
+        String s = SakuraNet.get("/nodes", token);
+        try {
+            JSONObject top = new JSONObject(s);
+            JSONArray out = new JSONArray();
+            Iterator<String> it = top.keys();
+            while (it.hasNext()) {
+                String key = it.next();
+                JSONObject o = top.optJSONObject(key);
+                if (o == null) continue;
+                JSONObject n = new JSONObject(o.toString());
+                if (n.optString("id", "").length() == 0) n.put("id", key);
+                int flag = 0;
+                try { flag = Integer.parseInt(String.valueOf(n.opt("flag"))); }
+                catch (Throwable ignored) {}
+                n.put("allow_http", (flag & 0x3) != 0 ? "支持" : "—");
+                n.put("allow_create", (flag & 0x4) != 0 ? "可创建" : "满载");
+                n.put("mainland", (flag & 0x8) != 0 ? "内地" : "海外");
+                n.put("no_defense", (flag & 0x10) != 0 ? "无防" : "");
+                n.put("allow_udp", (flag & 0x20) != 0 ? "支持" : "—");
+                n.put("private_node", (flag & 0x40) != 0 ? "私有" : "");
+                n.put("force_auth", (flag & 0x100) != 0 ? "需访问认证" : "");
+                n.put("offline_node", (flag & 0x200) != 0 ? "离线" : "在线");
+                n.put("beta", (flag & 0x400) != 0 ? "BETA" : "");
+                n.put("public_game", (flag & 0x800) != 0 ? "多线" : "");
+                n.put("state", n.optString("offline_node", "在线"));
+                out.put(n);
+            }
+            if (out.length() > 0) return out;
+        } catch (Throwable ignored) {}
+        // 未来若官方改成数组 / 包 data，仍留宽容兜底
+        return arrayOf(s, "nodes", "data", "list");
     }
+
+    /** GET /node/stats：文档明确 {time, nodes:[...]}；online 为 -1 离线、>=0 在线。 */
     public static JSONArray nodeStats(String token) throws Exception {
-        return arrayOf(SakuraNet.get("/node/stats", token), "stats", "data", "list");
+        String s = SakuraNet.get("/node/stats", token);
+        try {
+            JSONObject top = new JSONObject(s);
+            JSONArray a = top.optJSONArray("nodes");
+            if (a == null) return new JSONArray();
+            JSONArray out = new JSONArray();
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                JSONObject n = new JSONObject(o.toString());
+                int online = n.optInt("online", -1);
+                double load = n.optDouble("load", -1);
+                n.put("state", online >= 0
+                        ? "在线" + (load >= 0 ? " · 负载 " + load + "%" : "")
+                        : "离线");
+                n.put("id", String.valueOf(n.opt("id")));
+                out.put(n);
+            }
+            return out;
+        } catch (Throwable ignored) {
+            return arrayOf(s, "stats", "data", "list");
+        }
     }
-    /** 官方 POST /tunnel/config 返回配置文件文本或 JSON，原样带回供日志/展示。 */
-    public static String config(String token, String tunnelId) throws Exception {
-        return SakuraNet.post("/tunnel/config", token, "id=" + java.net.URLEncoder.encode(tunnelId, "UTF-8"));
+
+    /**
+     * POST /tunnel/config：官方必填 query（启动目标，支持 `n` 前缀节点 ID）与 frpc（目标版本），
+     * 返回可被 frpc 加载的 ini/toml 纯文本。旧版发的是 id=，官方必回 500。
+     */
+    public static String config(String token, String query, String frpc) throws Exception {
+        return SakuraNet.post("/tunnel/config", token,
+                "query=" + java.net.URLEncoder.encode(query, "UTF-8")
+                        + "&frpc=" + java.net.URLEncoder.encode(frpc, "UTF-8"));
     }
+
+    /** 便捷重载：frpc 用官方示例里的 SakuraFrp 分发版本。 */
+    public static String config(String token, String query) throws Exception {
+        return config(token, query, "0.51.0-sakura-7.2");
+    }
+
+    /** GET /tunnel/traffic：文档为 Timestamp[Traffic] 对象，原样带回供上层解析。 */
     public static String traffic(String token, String tunnelId) throws Exception {
         return SakuraNet.get("/tunnel/traffic?id=" + java.net.URLEncoder.encode(tunnelId, "UTF-8"), token);
     }
 
-    private static JSONObject asObject(String s) throws Exception {
-        JSONObject o = new JSONObject(s);
-        return o.optJSONObject("data") != null ? o : o;
+    /** GET /system/clients：官方客户端软件信息，用于核对内置内核版本。 */
+    public static JSONObject systemClients() throws Exception {
+        return new JSONObject(SakuraNet.get("/system/clients", null));
     }
+
     private static JSONArray arrayOf(String s, String... keys) {
         try {
             JSONObject o = new JSONObject(s);
@@ -47,7 +136,6 @@ public final class SakuraApi {
                     if (ai != null) return ai;
                 }
             }
-            // data 本身可能就是数组
             Object d = o.opt("data");
             if (d instanceof JSONArray) return (JSONArray) d;
         } catch (Exception ignored) {}
@@ -88,7 +176,6 @@ public final class SakuraApi {
                 || "active".equals(s) || "yes".equals(s) || s.equals("2")) return "在线";
         if ("false".equals(s) || "0".equals(s) || s.contains("离线") || s.contains("offline")
                 || "down".equals(s) || "stopped".equals(s) || "inactive".equals(s)) return "离线";
-        // 数字型状态码：非 0 一律视作在线
         try { return Double.parseDouble(s) > 0 ? "在线" : "离线"; }
         catch (NumberFormatException ignored) { return "离线"; }
     }
@@ -127,15 +214,20 @@ public final class SakuraApi {
         return b.length() > 0 ? b.toString() : arr[0].trim();
     }
 
-    /** 节点对象 → 统一字段。 */
+    /** 节点对象 → 统一字段；兼容官方 /nodes 的 flag 派生字段与 /node/stats 的实时状态。 */
     public static String[] nodeRow(JSONObject o) {
+        String state = first(o, "state", "status", "load", "load1");
+        if (state.length() == 0) state = first(o, "offline_node", "online");
+        String area = first(o, "area", "region", "location", "mainland");
+        String group = first(o, "group", "class", "type", "public_game", "beta",
+                "private_node", "no_defense", "force_auth");
         return new String[]{
-            first(o, "id", "node_id", "nodeId"),
+            String.valueOf(first(o, "id", "node_id", "nodeId")),
             first(o, "name", "node_name", "nodeName"),
-            first(o, "state", "status", "load", "load1"),
-            first(o, "area", "region", "location"),
-            first(o, "group", "class", "type"),
-            first(o, "web", "allow_web", "webAllow"),
+            state,
+            area,
+            group,
+            first(o, "web", "allow_web", "allow_http", "webAllow"),
             first(o, "udp", "allow_udp", "udpAllow"),
             first(o, "ip", "host", "addr", "server")
         };

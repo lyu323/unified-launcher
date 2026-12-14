@@ -3558,6 +3558,14 @@ public class UnifiedActivity extends Activity {
                         @Override public void run() { applySakuraNodes(ns); }
                     });
                 } catch (Exception e) { logEx("樱花", "E", "节点拉取失败：" + e.getMessage()); }
+                try {
+                    // 官方 /node/stats 给实时在线与负载，覆盖 /nodes 里由 flag 推的静态状态
+                    final org.json.JSONArray st =
+                            net.lyu323.unified.sakura.SakuraApi.nodeStats(tok);
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() { applySakuraNodeStats(st); }
+                    });
+                } catch (Exception e) { logEx("樱花", "E", "节点状态拉取失败：" + e.getMessage()); }
             }
         }, "sakura-api").start();
     }
@@ -3603,6 +3611,27 @@ public class UnifiedActivity extends Activity {
         nodes.removeAll(sakNodes());
         nodes.addAll(fresh);
         renderNodeStats(); renderNodeCards();
+    }
+
+    /** v6.5.9：按官方 /node/stats 的 id 合并实时在线 / 负载到已渲染的 SAK 节点卡。 */
+    private void applySakuraNodeStats(org.json.JSONArray arr) {
+        java.util.HashMap<String, String> st = new java.util.HashMap<String, String>();
+        for (int i = 0; i < arr.length(); i++) {
+            org.json.JSONObject o = arr.optJSONObject(i);
+            if (o == null) continue;
+            String id = String.valueOf(o.opt("id"));
+            String state = o.optString("state", "");
+            if (id.length() > 0 && state.length() > 0) st.put(id, state);
+        }
+        if (st.isEmpty()) return;
+        boolean hit = false;
+        for (int i = 0; i < nodes.size(); i++) {
+            NodeCard n = nodes.get(i);
+            String v = st.get(n.id);
+            if (v == null || !"SAK".equals(n.src)) continue;
+            n.state = v; hit = true;
+        }
+        if (hit) { renderNodeStats(); renderNodeCards(); }
     }
 
     /** v6.5.4：和 CHM / MEF 一样，启动动作由前台服务承载，用户不需要管「内核」。 */

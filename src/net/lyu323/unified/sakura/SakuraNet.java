@@ -6,6 +6,8 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
+import org.json.JSONObject;
+
 /**
  * SakuraFrp OpenAPI v4 的 HTTP 层。
  * 基址 https://api.natfrp.com/v4 ，Bearer Token 认证（即官网「访问密钥」）。
@@ -15,7 +17,7 @@ public final class SakuraNet {
     private SakuraNet() {}
 
     public static final String BASE = "https://api.natfrp.com/v4";
-    public static final String UA = "UnifiedLauncher/6.5.8 contact@lyu323.local";
+    public static final String UA = "UnifiedLauncher/6.5.9 contact@lyu323.local";
     private static final int TIMEOUT = 15000;
 
     public static String get(String path, String token) throws Exception {
@@ -49,12 +51,20 @@ public final class SakuraNet {
             String text = readAll(in);
             if (text.length() > 0 && text.charAt(0) == '<')
                 throw new IllegalStateException("被 CDN / WAF 拦截（HTTP " + code + "），请稍后重试");
-            if (text.contains("访问密钥无效") || (text.contains("\"code\":401")))
+            // 官方 ErrorResponse：HTTP 500 + {code, msg}，取人类友好的 msg 给日志与卡片
+            int ec = 0; String em = "";
+            try {
+                JSONObject o = new JSONObject(text);
+                ec = o.optInt("code", 0);
+                em = o.optString("msg", "");
+            } catch (Throwable ignored) {}
+            if (ec == 401 || text.contains("访问密钥无效"))
                 throw new IllegalStateException("访问密钥无效，请到官网用户信息页重新复制");
             if (text.contains("Token length error"))
                 throw new IllegalStateException("访问密钥长度不正确，请复制完整密钥");
-            if (code >= 400 && !text.contains("\"code\":200"))
-                throw new IllegalStateException("官方返回 HTTP " + code + "：" + brief(text));
+            if (code >= 400 && ec != 200)
+                throw new IllegalStateException("官方返回 " + (ec > 0 ? ec : code)
+                        + (em.length() > 0 ? "：" + em : "：" + brief(text)));
             return text;
         } finally {
             if (c != null) try { c.disconnect(); } catch (Throwable ignored) {}
