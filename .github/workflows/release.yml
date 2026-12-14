@@ -102,6 +102,17 @@ jobs:
           bash signing/verify_signature.sh "$APK"
           ls -lh "$APK"
 
+      - name: 回写注入版 APK 到仓库
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          V="${{ steps.ver.outputs.v }}"
+          git config user.name "unified-launcher-ci"
+          git config user.email "ci@lyu323.local"
+          git add "releases/UnifiedLauncher-v${V}.apk" || exit 0
+          if git diff --cached --quiet; then echo "APK 未变化，跳过回写"; exit 0; fi
+          git commit -m "v${V} 注入官方内核后的完整 APK"
+          git push origin HEAD:main
+
       - name: 发布 Release（源码包 + APK）
         uses: softprops/action-gh-release@v2
         with:
