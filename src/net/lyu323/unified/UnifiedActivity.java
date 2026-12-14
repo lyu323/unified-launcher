@@ -1190,16 +1190,20 @@ public class UnifiedActivity extends Activity {
                 && !"在线".equals(off)) {
             String why = "SAK".equals(c.src)
                     ? net.lyu323.unified.sakura.SakuraKernel.lastLine() : "";
-            TextView warn = sub("◌ " + (why.length() > 0 ? why
-                    : "本机已启动，官网在线状态可能延迟 1-2 分钟") + "  ·  点此强制回查", 11);
-            warn.setTextColor(MUTED);
+            final boolean sak = "SAK".equals(c.src);
+            TextView warn = sub(sak
+                    ? "◌ " + (why.length() > 0 ? why : "内核暂无输出") + "  ·  点此看内核日志"
+                    : "◌ 本机已启动，官网在线状态可能延迟 1-2 分钟  ·  点此强制回查", 11);
+            warn.setTextColor(sak ? STATE_WARN : MUTED);
             warn.setSingleLine(false);
             warn.setPadding(dp(11), dp(9), dp(11), dp(9));
             GradientDrawable wg = new GradientDrawable();
             wg.setColor(SOFT); wg.setCornerRadius(dp(11)); wg.setStroke(1, LINE);
             warn.setBackground(wg);
             warn.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { forceRefreshOfficial(); }
+                @Override public void onClick(View v) {
+                    if (sak) sakuraLogDialog(); else forceRefreshOfficial();
+                }
             });
             card.addView(warn, lp(0, 8));
         }
@@ -3365,8 +3369,33 @@ public class UnifiedActivity extends Activity {
 
     // ================================================================ QQ 互联登录
     /** 打开官方授权页；APP Key 不进 APK，客户端流程只需 APP ID 与登记的回调地址。 */
-    /** v6.5.7：走 QQ 互联官方 Android SDK，授权结果由 AuthActivity → onActivityResult 送回。 */
+    /** v6.5.8：先按官方要求取得用户对设备信息授权的同意，再声明给 OpenSDK。 */
     private void qqLogin() {
+        if (!net.lyu323.unified.qq.QQLogin.agreed(this)) { qqConsentDialog(); return; }
+        qqSdkStart();
+    }
+
+    private void qqConsentDialog() {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(18), dp(10), dp(18), dp(4));
+        b.addView(sub("手Q OpenSDK 3.5.7 起要求接入方在用户同意后才能声明设备信息授权，"
+                + "否则登录会返回 -6「用户未授权」。", 11), lp(0, 0));
+        b.addView(sub("本 App 仅向 SDK 声明机型（Build.MODEL）用于完成 QQ 登录授权，"
+                + "不读取、不上传其它设备信息；APP Key 不进安装包。", 11), lp(0, 8));
+        niceBuilder().setTitle("QQ 登录 · 授权说明").setView(b)
+            .setPositiveButton("同意并继续", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    net.lyu323.unified.qq.QQLogin.setAgreed(UnifiedActivity.this, true);
+                    logEx("QQ", "I", "用户已同意设备信息授权说明");
+                    qqSdkStart();
+                }
+            })
+            .setNegativeButton("取消", null).show();
+    }
+
+    /** v6.5.7：走 QQ 互联官方 Android SDK，授权结果由 AuthActivity → onActivityResult 送回。 */
+    private void qqSdkStart() {
         boolean ok = net.lyu323.unified.qq.QQSdkLogin.start(this,
                 new net.lyu323.unified.qq.QQLogin.Callback() {
             @Override public void onDone(final boolean ok, final String msg) {
@@ -3380,7 +3409,8 @@ public class UnifiedActivity extends Activity {
             }
         });
         logEx("QQ", "I", "发起 QQ SDK 授权 · APP ID "
-                + net.lyu323.unified.qq.QQLogin.APP_ID + " · SDK 3.5.20");
+                + net.lyu323.unified.qq.QQLogin.APP_ID + " · SDK 3.5.20"
+                + " · 机型授权声明已开启");
         if (!ok) toast("无法发起 QQ 授权，看运行日志");
     }
 
@@ -3590,10 +3620,16 @@ public class UnifiedActivity extends Activity {
             ids = b.toString();
         }
         if (ids.length() == 0) { toast("先在「我的 → SAK」刷新官方数据"); return; }
+        // v6.5.8：官方旧版 frpc 一个进程只能连一个节点，启动全部时按节点收敛
+        String scoped = net.lyu323.unified.sakura.SakuraApi.sameNodeIds(this, ids);
+        if (!scoped.equals(ids))
+            logEx("樱花", "I", "跨节点目标已按同一节点收敛：" + ids + " → " + scoped
+                    + " · 其余节点请分别点启动");
+        ids = scoped;
         net.lyu323.unified.sakura.SakuraStore.setTargets(this, ids);
         net.lyu323.unified.sakura.SakuraService.startTunnels(this, ids);
         logEx("樱花", "I", "启动请求 · 前台服务 · 目标 " + ids
-                + " 条隧道 · " + net.lyu323.unified.sakura.SakuraKernel.diag(this));
+                + " · " + net.lyu323.unified.sakura.SakuraKernel.diag(this));
         toast("已请求启动 " + ids.split(",").length + " 条樱花隧道");
         new android.os.Handler().postDelayed(new Runnable() {
             @Override public void run() {

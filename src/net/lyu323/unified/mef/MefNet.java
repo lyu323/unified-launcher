@@ -20,7 +20,7 @@ public final class MefNet {
     private MefNet() {}
 
     public static final String BASE = "https://api.mefrp.com/api";
-    public static final String UA = "UnifiedLauncher/6.5.7 contact@lyu323.local";
+    public static final String UA = "UnifiedLauncher/6.5.8 contact@lyu323.local";
     private static final int TIMEOUT = 15000;
 
     public static String get(String path, String token) throws Exception {

@@ -1,15 +1,16 @@
-# v6.5.7（补丁）
+# v6.5.8（补丁）
 
-同证书覆盖安装，versionCode 74。
+同证书覆盖安装，versionCode 75。
 
 ## 更新
-- QQ 登录改接 QQ 互联官方 Android SDK 3.5.20，授权结果经 AuthActivity 回到 App
-- SDK 回调写入 openid / unionid / 昵称；新增接入信息入口
+- QQ 登录按官方要求声明设备信息授权（同意弹窗 + Build.MODEL）
+- 樱花内核按官方手册补齐工作目录、环境变量与启动开关；目标按节点收敛
 
 ## Bug 修复
-- QQ 登录后跳到 wiki 不回 App：App 内嵌 H5 登录官方不支持，移除 WebView 授权容器
-- CHM 授权页 400：client_id 与控制台审批通过的实际 ID 不一致
-- client_id 不一致同时导致换 token 与 refresh 续期失效，永久登录建立不起来
+- QQ 授权 -6「用户未授权」：setIsPermissionGranted 上版传 false
+- SAK 一直重连：旧版 frpc 一个进程只能连一个节点，跨节点目标混进同一条 -f
+- 子进程工作目录不可写导致拉配置失败
+- 卡片提示看不到真实内核错误
 
 ## 优化
-- SDK jar 进编译与 dex；反射避开 support-v4 重载；授权页错误给可读提示
+- 内核错误中文归因；启动日志脱敏；收敛动作写日志

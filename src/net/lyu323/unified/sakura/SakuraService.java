@@ -75,6 +75,8 @@ public class SakuraService extends Service {
         String ids = intent == null ? SakuraStore.targets(this) : intent.getStringExtra("ids");
         if (ids == null || ids.length() == 0) ids = SakuraStore.targets(this);
         if (ids.length() == 0) ids = allIds();
+        // v6.5.8：粘性恢复 / 自检同样按节点收敛，避免旧版 frpc 跨节点拉配置失败
+        ids = SakuraApi.sameNodeIds(this, ids);
         SakuraStore.setTargets(this, ids);
         startForeground(FG_ID, buildNotification());
         SakuraKernel.start(this, tok, ids);
@@ -98,7 +100,7 @@ public class SakuraService extends Service {
                 b.append(id);
             }
         } catch (Throwable ignored) {}
-        return b.toString();
+        return SakuraApi.sameNodeIds(this, b.toString());
     }
 
     public static void startTunnels(Context c, String ids) {

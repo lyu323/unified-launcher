@@ -30,6 +30,12 @@ public final class QQLogin {
     public static final String DEFAULT_REDIRECT = "unified://qqconnect/callback";
 
     private static final String P = "qqconnect";
+    /** v6.5.8：官方要求「用户同意协议后」才能声明设备信息已授权，本机记住选择。 */
+    private static final String K_AGREED = "device_info_agreed";
+    public static boolean agreed(Context c) { return sp(c).getBoolean(K_AGREED, false); }
+    public static void setAgreed(Context c, boolean on) {
+        sp(c).edit().putBoolean(K_AGREED, on).commit();
+    }
     private static final String AUTHORIZE = "https://graph.qq.com/oauth2.0/authorize";
     private static final String ME = "https://graph.qq.com/oauth2.0/me";
     private static final String USER_INFO = "https://graph.qq.com/user/get_user_info";

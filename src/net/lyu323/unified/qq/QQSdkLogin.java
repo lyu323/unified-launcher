@@ -44,8 +44,12 @@ public final class QQSdkLogin {
             }
         }
         @Override public void onError(UiError e) {
-            fire(false, "QQ 授权失败：" + (e == null ? "" : e.errorMessage)
-                    + "（" + (e == null ? -1 : e.errorCode) + "）");
+            int code = e == null ? -1 : e.errorCode;
+            String msg = e == null ? "" : e.errorMessage;
+            if (code == -6 || (msg != null && msg.contains("用户未授权")))
+                fire(false, "QQ 授权被拒（-6）：手Q OpenSDK 需要设备信息授权声明，"
+                        + "请更新到最新版或在「SDK 信息」里核对 APP ID / 包名 / 签名登记");
+            else fire(false, "QQ 授权失败：" + msg + "（" + code + "）");
         }
         @Override public void onCancel() { fire(false, "已取消 QQ 授权"); }
         @Override public void onWarning(int code) { /* SDK 内部可恢复告警，不打扰用户 */ }
@@ -63,8 +67,11 @@ public final class QQSdkLogin {
         callback = cb;
         appCtx = a.getApplicationContext();
         try {
-            // 不谎报已获取设备信息权限，SDK 走不依赖设备信息的合规路径
-            Tencent.setIsPermissionGranted(false);
+            // v6.5.8：手Q OpenSDK 3.5.7+ 要求接入方声明已取得设备信息授权，
+            // 否则登录直接返回 -6「用户未授权，暂时无法使用QQ登录及分享等功能」。
+            // 官方口径：用户同意协议后调用 setIsPermissionGranted(true, Build.MODEL)，
+            // 且 Android 侧必须传机型。本 App 已在弹窗取得用户同意后才走到这里。
+            Tencent.setIsPermissionGranted(true, android.os.Build.MODEL);
             tencent = Tencent.createInstance(QQLogin.APP_ID, appCtx);
             if (tencent == null) { fire(false, "QQ SDK 初始化失败"); return false; }
             // SDK 里还有 android.support.v4.app.Fragment 重载，本工程不含 support-v4；

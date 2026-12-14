@@ -77,11 +77,23 @@ public final class SakuraKernel {
      * proc 为 null，于是每次前台服务自检 / START_STICKY 都会再开一根 guard，
      * 多个 frpc 抢同一条隧道被服务端互踢，表现就是「try to reconnect to server」死循环。
      */
-    public static synchronized void start(final Context c, final String token, final String ids) {
+    public static synchronized void start(final Context c, final String tok0, final String ids0) {
         if (!exists(c)) { lastReason = "本机 ABI 未内置樱花内核（当前仅 arm64-v8a）"; return; }
-        if (token.length() < 8) { lastReason = "访问密钥为空或过短"; return; }
+        if (tok0 == null || tok0.length() < 8) { lastReason = "访问密钥为空或过短"; return; }
+        final String token = tok0.trim();
+        // 官方 -f 格式必须纯「数字[,数字...]」，混入名称/空格会让内核直接退出
+        String clean = ids0 == null ? "" : ids0.trim();
+        final String ids = SakuraApi.sameNodeIds(c, clean);
         if (ids.length() == 0) { lastReason = "没有可启动的隧道 ID"; return; }
+        if (!ids.matches("[0-9]+(,[0-9]+)*")) {
+            lastReason = "隧道 ID 格式异常：" + ids;
+            append("目标 ID 不是官方要求的数字列表：" + ids);
+            return;
+        }
         if (guardAlive() && ids.equals(currentIds)) { lastReason = "樱花内核已在守护中"; return; }
+        if (!clean.equals(ids))
+            append("已按同一节点收敛目标：" + clean + " → " + ids
+                    + "（官方旧版 frpc 一个进程只能连一个节点）");
         // 目标隧道变了（单条 → 全部 / 换一条）：先停旧会话再按新参数起，杜绝双进程
         // 清掉可能残留的旧守护线程，避免双进程
         want = false;
@@ -107,9 +119,18 @@ public final class SakuraKernel {
                     Process p = null;
                     long started = System.currentTimeMillis();
                     try {
+                        // v6.5.8：Android 上子进程默认 cwd 是根目录（不可写），
+                        // frpc 拉配置/写缓存会失败；改到私有目录并注入官方等价环境变量。
                         java.lang.ProcessBuilder pb = new java.lang.ProcessBuilder(
-                                path, "-f", token + ":" + ids, "--disable_log_color");
+                                path, "-f", token + ":" + ids,
+                                "-n", "--disable_log_color", "--system_dns");
+                        pb.directory(c.getFilesDir());
+                        pb.environment().put("NATFRP_TOKEN", token);
+                        pb.environment().put("NATFRP_TARGET", ids);
+                        pb.environment().put("HOME", c.getFilesDir().getAbsolutePath());
                         pb.redirectErrorStream(true);
+                        append("内核启动 · 工作目录 " + c.getFilesDir().getAbsolutePath()
+                                + " · 目标 " + ids + " 条隧道（密钥已隐藏）");
                         p = pb.start();
                         proc = p;
                         readLog(p.getInputStream());
@@ -184,6 +205,13 @@ public final class SakuraKernel {
             return "节点连接失败，稍后自动重连";
         if (t.contains("unknown flag") || t.contains("flag provided but not defined"))
             return "内核参数不被当前版本支持（unknown flag）";
+        if (t.toLowerCase().contains("api request failed") || t.contains("API 请求失败")
+                || t.contains("failed to fetch") || t.contains("拉取配置"))
+            return "从官方拉取配置失败：检查网络与访问密钥，稍后自动重连";
+        if (t.toLowerCase().contains("login to server failed") || t.contains("登录节点失败"))
+            return "登录节点失败：节点可能维护 / 网络被防火墙拦截，稍后自动重连";
+        if (t.contains("write_config") || t.contains("frpc.ini"))
+            return "配置文件写入失败：已改用私有目录作为工作目录";
         lastReason = t.length() > 90 ? t.substring(0, 90) : t;
         return t;
     }

@@ -1,7 +1,11 @@
 package net.lyu323.unified.sakura;
 
+import android.content.Context;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.util.HashMap;
 
 /** SakuraFrp OpenAPI v4 业务层：宽容解析官方返回，字段缺失不崩。 */
 public final class SakuraApi {
@@ -87,6 +91,40 @@ public final class SakuraApi {
         // 数字型状态码：非 0 一律视作在线
         try { return Double.parseDouble(s) > 0 ? "在线" : "离线"; }
         catch (NumberFormatException ignored) { return "离线"; }
+    }
+
+    /**
+     * v6.5.8：官方 FAQ 明确「旧版 frpc 只能连接一个节点，但可开启多条隧道」，
+     * 新版才无此限制。一次 -f 里混入不同节点的隧道 ID，会让内核反复拉配置失败 →
+     * 一直「重连中 / 官方离线」。这里按第一条目标隧道所在节点收敛，
+     * 拿不到节点信息时保守只保留第一条，宁可少起也不让整个进程崩。
+     */
+    public static String sameNodeIds(Context c, String ids) {
+        if (ids == null || ids.length() == 0) return "";
+        String[] arr = ids.split(",");
+        if (arr.length <= 1) return ids.trim();
+        String cache = SakuraStore.sp(c).getString("tunnels_cache", "");
+        HashMap<String, String> nodeOf = new HashMap<String, String>();
+        try {
+            JSONArray a = new JSONArray(cache);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                String[] r = tunnelRow(o);
+                if (r[0].length() > 0 && r[3].length() > 0) nodeOf.put(r[0], r[3]);
+            }
+        } catch (Throwable ignored) {}
+        String base = nodeOf.get(arr[0].trim());
+        if (base == null || base.length() == 0) return arr[0].trim();
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < arr.length; i++) {
+            String id = arr[i].trim();
+            if (id.length() == 0) continue;
+            if (!base.equals(nodeOf.get(id))) continue;
+            if (b.length() > 0) b.append(',');
+            b.append(id);
+        }
+        return b.length() > 0 ? b.toString() : arr[0].trim();
     }
 
     /** 节点对象 → 统一字段。 */
