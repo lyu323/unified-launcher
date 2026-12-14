@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 # 输出 APK 名与 --version-name 保持一致
-VER="${VER:-6.5.2}"
+VER="${VER:-6.5.3}"
 OUT_NAME="UnifiedLauncher-v${VER}.apk"
 mkdir -p "$OUT_DIR"
 
@@ -29,7 +29,7 @@ echo "== aapt2 link（先生成 R.java）=="
 $BT/aapt2 link -o base.apk -I "$AJ" \
     --manifest AndroidManifest.xml \
     --min-sdk-version 23 --target-sdk-version 35 \
-    --version-code 69 --version-name "$VER" \
+    --version-code 70 --version-name "$VER" \
     --java gen res.zip
 
 echo "== javac（统一壳 + 两个引擎全部源码 + R.java）=="
@@ -109,7 +109,7 @@ fi
 if [ -f "$KS_FILE" ]; then
     # apksig 的 chunk digest 线程数按 CPU 核数开，虚拟磁盘上并发 FileChannel 读会 EIO 卡死；
     # 限制 JVM 可见核数，输入输出仍可走 SIGN_TMPDIR（如 /dev/shm）。
-    JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=${SIGN_CPUS:-2}" \
+    JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=${SIGN_CPUS:-1}" \
     $BT/apksigner sign \
         --ks "$KS_FILE" --ks-pass "pass:$KS_PASS" \
         --key-pass "pass:${KEY_PASS:-$KS_PASS}" \
