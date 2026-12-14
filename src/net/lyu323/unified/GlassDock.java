@@ -6,18 +6,18 @@ package net.lyu323.unified;
  * 给「新手」的一句话：这个类只做一件事 —— 把任意一条横向 tab 栏包成
  * 一颗悬浮的玻璃胶囊，点哪个 tab 就切哪一页。
  *
- * v4.3.5 按用户要求删掉了这些（以前它们既挡内容又难维护）：
- *   · 水滴透镜类       —— 长按/拖动时冒出来的大圈（图91/92 里那个
- *                         带彩边、盖住「一键启动」的圈）
- *   · 抓屏放大逻辑     —— 为了「真放大」抓整屏像素，开销大且容易失败
- *   · 长按计时器 / 拖拽吸附 / 弹簧动画 / RGB 色散
- *   · 参数面板方法     —— 五个开关 + 四根滑杆
- *   · 偏好读写类       —— 整套本地开关存储
+ * v4.3.5 删掉的（挡内容又难维护）：会冒出胶囊盖住页面的大水滴圈、
+ * 抓整屏像素的放大逻辑、长按计时器 / 拖拽吸附 / 参数面板 / 偏好读写。
  *
- * 现在底栏的行为只有两种：
+ * v6.7.1 按 AndroidLiquidGlass 的层级规范恢复「按压透镜」，但换了做法：
+ *   · 透镜只在胶囊内部绘制（clipPath），不会冒出去盖住内容
+ *   · 高光 / 内阴影 / 色散 / 选中块缩放全绑同一个按压进度，阻尼弹簧驱动
+ *   · onDraw 零分配，不抓屏、不读后台像素、不引入 Compose 或 AGSL
+ *   · 触摸监听不消费事件，原点击逻辑完全不变
+ *
+ * 底栏行为仍是两种：
  *   ① 点 tab    → 切页（由传入的 tab 自己处理，本类不拦任何触摸）
  *   ② 点中间＋  → 打开快捷菜单（quickPlus）
- * 没有长按、没有弹窗、没有会从底栏冒出来盖住内容的东西。
  *
  * 保留的视觉（参照应用商店那种悬浮胶囊）：
  *   · 四周留白 + 28dp 圆角 + 半透明渐变，下面滚动的内容能透出来
@@ -34,6 +34,8 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import net.lyu323.unified.ui.LiquidGlass;
+import java.util.WeakHashMap;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -98,12 +100,8 @@ public final class GlassDock {
         slp.setMargins(dp(c, 14), dp(c, 6), dp(c, 14), dp(c, 12));
         shell.setPadding(dp(c, 7), dp(c, 6), dp(c, 7), dp(c, 6));
 
-        final GradientDrawable glass = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xE62A3C52, 0xE6162436});
-        glass.setCornerRadius(dp(c, 28));
-        glass.setStroke(dp(c, 1), 0x66B9E8FF);
-        shell.setBackground(glass);
+        // v6.7.1：与全局玻璃共用同一套中性灰 / 35% / 2px 深描边参数
+        shell.setBackground(LiquidGlass.container(c));
         shell.setElevation(dp(c, 10));
 
         if (inner != null) {
@@ -111,7 +109,8 @@ public final class GlassDock {
             if (inner instanceof LinearLayout) ((LinearLayout) inner).setClipChildren(false);
         }
 
-        buildReal(c, shell, inner, onPlus);
+        LiquidGlass.LiquidLayer layer = buildReal(c, shell, inner, onPlus);
+        if (layer != null) layer.setTabCount(items == null ? 4 : items.length);
 
         // 外层透明容器，保住 14dp 留白，同时不参与测量干扰
         final LinearLayout outer = new LinearLayout(c);
@@ -122,7 +121,7 @@ public final class GlassDock {
         return outer;
     }
 
-    private static void buildReal(final Context c, final LinearLayout shell,
+    private static LiquidGlass.LiquidLayer buildReal(final Context c, final LinearLayout shell,
                                   View inner, final View.OnClickListener onPlus) {
         final DockFrame dock = new DockFrame(c);
 
@@ -134,24 +133,7 @@ public final class GlassDock {
                     ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
-        // 顶部高光：玻璃胶囊上沿的反光
-        final View hi = new View(c);
-        final GradientDrawable hg = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x3AFFFFFF, 0x0AFFFFFF, 0x00000000});
-        hg.setCornerRadii(new float[]{dp(c,28),dp(c,28),dp(c,28),dp(c,28),0,0,0,0});
-        hi.setBackground(hg);
-        dock.addView(hi, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 18), Gravity.TOP));
-
-        // 底部一条极淡的冷光，让胶囊下沿不「沉」进背景
-        final View lo = new View(c);
-        final GradientDrawable lg = new GradientDrawable(
-                GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0x1A6EE6FF, 0x00000000});
-        lo.setBackground(lg);
-        dock.addView(lo, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 10), Gravity.BOTTOM));
+        // 高光与冷光改由 LiquidLayer 按按压进度绘制，避免两层静态 View 叠加抢对比度
 
         // 中间「＋」：只点击，不参与任何拖拽（本版已无拖拽）
         if (onPlus != null) {
@@ -180,6 +162,35 @@ public final class GlassDock {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         shell.setTag("glass_dock");
+        LiquidGlass.LiquidLayer layer = LiquidGlass.attach(c, dock);
+        if (layer != null) sLayers.put(dock, layer);
+        return layer;
+    }
+
+    private static final WeakHashMap<View, LiquidGlass.LiquidLayer> sLayers = new WeakHashMap<>();
+
+    /** 取某条 Dock 的按压透镜层；非玻璃模式返回 null。 */
+    public static LiquidGlass.LiquidLayer layer(View dockOrShell) {
+        if (dockOrShell == null) return null;
+        LiquidGlass.LiquidLayer l = sLayers.get(dockOrShell);
+        if (l != null) return l;
+        // 向下找（传入 shell / outer 时）
+        if (dockOrShell instanceof android.view.ViewGroup) {
+            android.view.ViewGroup vg = (android.view.ViewGroup) dockOrShell;
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                l = sLayers.get(vg.getChildAt(i));
+                if (l != null) return l;
+            }
+        }
+        // 向上找（传入某个 tab 根 View 时）
+        android.view.ViewParent p = dockOrShell.getParent();
+        int guard = 0;
+        while (p instanceof View && guard++ < 8) {
+            l = sLayers.get(p);
+            if (l != null) return l;
+            p = p.getParent();
+        }
+        return null;
     }
 
     /** 选中项那枚浅灰小胶囊，各控制台 switchPage 调用。 */

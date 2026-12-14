@@ -29,6 +29,7 @@
 | `ehang-io/nps`（npc） | GPL-3.0 | 避免把 GPL 的源码提供义务带进本 APK 交付包；仅在「未收拢清单」里登记官方仓库与面板参数 |
 | `fosrl/pangolin` | 自定义许可（GitHub 标 NOASSERTION） | 许可需自行确认，不注入、不静态链接 |
 | `fosrl/newt` | AGPL-3.0 | 强著佐权，客户端不注入，仅作自备服务端方案登记 |
+| `Kyant0/AndroidLiquidGlass`（backdrop） | Apache-2.0 | Compose Multiplatform + AGSL `RuntimeShader`，需高版本 API 与 Compose 运行时；本项目是纯 Java View（minSdk 23），**不引入其源码、二进制、shader 或依赖**，只在 `ui/LiquidGlass.java` 借鉴容器色 / 模糊与透镜尺寸 / 弹簧刚度 / 高光与色散随按压进度渐显的层级规范，用零分配自绘实现同等观感 |
 | `luckjiawei/frpc-desktop` | MIT | 桌面 Tauri GUI，Android 不能内置；只借鉴可视化配置与多版本管理交互 |
 | `koho/frpmgr` | Apache-2.0 | Windows 桌面 GUI，同上，只借鉴自启与配置管理交互 |
 | 各家 server 端 / `frps` | 同上表 | 本 App 只跑客户端，服务端由用户部署 |

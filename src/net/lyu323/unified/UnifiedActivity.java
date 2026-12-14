@@ -593,7 +593,8 @@ public class UnifiedActivity extends Activity {
         GradientDrawable rim = new GradientDrawable();
         rim.setColor(net.lyu323.unified.Theme.alpha(tint, (int) (a * 0.30f)));
         rim.setCornerRadius(rad);
-        rim.setStroke(2, net.lyu323.unified.Theme.alpha(edge, 0xE6));
+        rim.setStroke(net.lyu323.unified.ui.LiquidGlass.EDGE_PX,
+                net.lyu323.unified.Theme.alpha(edge, 0xE6));
         GradientDrawable body = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{net.lyu323.unified.Theme.alpha(tint, fogTop),
@@ -603,17 +604,17 @@ public class UnifiedActivity extends Activity {
         java.util.ArrayList<Drawable> layers = new java.util.ArrayList<Drawable>();
         layers.add(rim); layers.add(body);
         if (glow) {
-            int style = net.lyu323.unified.Theme.rim(c);
-            int c1 = style == 1 ? ACCENT : 0xFF9B86FF;
-            int c2 = style == 1 ? STATE_INFO : 0xFF7FB8FF;
-            int c3 = style == 1 ? STATE_WARN : 0xFFD9A6FF;
-            layers.add(glowSpot(c, c1, 0.06f, 0.16f, 82f, rad));
-            layers.add(glowSpot(c, c2, 0.96f, 0.08f, 70f, rad));
-            layers.add(glowSpot(c, c3, 0.10f, 0.94f, 64f, rad));
+            // v6.7.1：色散三色与光斑半径统一取液态玻璃层级规范
+            int[] cc = net.lyu323.unified.ui.LiquidGlass.chromaticColors(c);
+            float lens = net.lyu323.unified.ui.LiquidGlass.LENS_DP;
+            layers.add(glowSpot(c, cc[0], 0.06f, 0.16f, lens * 3.4f, rad));
+            layers.add(glowSpot(c, cc[1], 0.96f, 0.08f, lens * 2.9f, rad));
+            layers.add(glowSpot(c, cc[2], 0.10f, 0.94f, lens * 2.65f, rad));
         }
         GradientDrawable hi = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{net.lyu323.unified.Theme.alpha(tint, 0x70),
+                new int[]{net.lyu323.unified.Theme.alpha(tint,
+                                  net.lyu323.unified.ui.LiquidGlass.HIGHLIGHT_ALPHA),
                           net.lyu323.unified.Theme.alpha(tint, 0)});
         hi.setCornerRadius(Math.max(gdp(c, 6), rad - 4));
         layers.add(hi);
@@ -9815,15 +9816,23 @@ public class UnifiedActivity extends Activity {
         return ld;
     }
 
-    /** 轻按反馈：只在视觉层做 0.97 缩放，不改变任何业务逻辑。 */
-    private void loginPress(View v) {
+    /** 轻按反馈：v6.7.1 改阻尼弹簧回弹，与底栏同一层级规范，不碰业务逻辑。 */
+    private void loginPress(final View v) {
+        final net.lyu323.unified.ui.LiquidGlass.Spring sp =
+                new net.lyu323.unified.ui.LiquidGlass.Spring(
+                        net.lyu323.unified.ui.LiquidGlass.SPRING_STIFFNESS,
+                        net.lyu323.unified.ui.LiquidGlass.SPRING_DAMPING,
+                        new net.lyu323.unified.ui.LiquidGlass.OnUpdate() {
+            @Override public void onUpdate(float p) {
+                float s = 1f - 0.03f * p;
+                v.setScaleX(s); v.setScaleY(s);
+            }
+        });
         v.setOnTouchListener(new View.OnTouchListener() {
             @Override public boolean onTouch(View x, android.view.MotionEvent e) {
-                if (e.getAction() == android.view.MotionEvent.ACTION_DOWN)
-                    x.animate().scaleX(0.97f).scaleY(0.97f).setDuration(80).start();
+                if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) sp.to(1f);
                 else if (e.getAction() == android.view.MotionEvent.ACTION_UP
-                        || e.getAction() == android.view.MotionEvent.ACTION_CANCEL)
-                    x.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
+                        || e.getAction() == android.view.MotionEvent.ACTION_CANCEL) sp.to(0f);
                 return false;
             }
         });

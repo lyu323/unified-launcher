@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v6.7.0 静态自检：版本、注册表、内核矩阵、日志覆盖、凭据、签名门禁。"""
+"""v6.7.1 静态自检：版本、注册表、内核矩阵、日志覆盖、凭据、签名门禁。"""
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -9,9 +9,9 @@ checks = []
 def ck(name, ok, detail=''):
     checks.append((name, bool(ok), detail))
 
-V = '6.7.0'
+V = '6.7.1'
 m = read('AndroidManifest.xml')
-ck('版本号 · Manifest', 'versionName="%s"' % V in m and 'versionCode="83"' in m)
+ck('版本号 · Manifest', 'versionName="%s"' % V in m and 'versionCode="84"' in m)
 ck('版本号 · build.sh', 'VER="${VER:-%s}"' % V in read('build.sh'))
 ck('版本号 · README', V in read('README.md'))
 uas = ['src/net/lyu323/unified/mef/MefNet.java',
@@ -58,7 +58,7 @@ ck('注入前清重复条目', "zip -q -d" in wf)
 ck('发布脚本识别 100MB 上限', '95000000' in read('scripts/publish_release.sh') and 'releases/split' in read('scripts/publish_release.sh'))
 ck('固定证书重签与门禁', 'signing/verify_signature.sh' in wf and 'unified.jks.base64' in wf)
 
-cl = read('CHANGELOG.md').split('## v6.7.0')[1].split('## v6.6.3')[0]
+cl = read('CHANGELOG.md').split('## v6.7.1')[1].split('## v6.7.0')[0]
 ck('三段式日志', all(x in cl for x in ['### 更新', '### Bug 修复', '### 优化']))
 
 
@@ -114,6 +114,33 @@ ck('CI 体积上限', '480' in wf and 'du -sm inject/lib' in wf)
 ck('CI 清理新内核条目', "'lib/*/libburrow.so'" in wf and 'zip -q -d' in wf)
 ck('体积策略如实标注', '体积策略只注入 arm64' in km and '体积策略只注入 arm64' in sh)
 ck('未收拢清单按许可边界', '许可边界' in km and km.count('new External(') == 6)
+
+# ---- v6.7.1 液态玻璃层级规范 ----
+lg = read('src/net/lyu323/unified/ui/LiquidGlass.java')
+ck('署名与开源边界', all(x in lg for x in
+   ['Kyant0/AndroidLiquidGlass', 'Apache-2.0', '未引入', '零分配自绘']))
+ck('上游参数对齐', all(x in lg for x in
+   ['CONTAINER_ALPHA = 0.4f', 'BLUR_DP = 8f', 'LENS_DP = 24f',
+    'SPRING_STIFFNESS = 300f', 'TAB_SCALE = 1.2f', 'HIGHLIGHT_ALPHA = 0x70']))
+draw_body = lg.split('protected void onDraw', 1)[1].split('cv.restoreToCount(save);', 1)[0]
+ck('onDraw 零分配', 'new ' not in draw_body.replace('new float', ''))
+ck('效果随按压进度渐显', all(x in lg for x in
+   ['mPress', 'setPress(', 'setLensFraction(', 'chromatic aberration']))
+ck('弹簧数值积分', '半隐式欧拉' in lg and 'h.post(tick)' in lg)
+ck('胶囊内裁剪不盖内容', 'cv.clipPath(mClip)' in lg)
+gd = read('src/net/lyu323/unified/GlassDock.java')
+ck('底栏容器与透镜接入', 'LiquidGlass.container(c)' in gd and 'LiquidGlass.attach(c, dock)' in gd)
+ck('按压不消费触摸', 'return false;' in lg and 'setClickable(false)' in lg)
+nb = read('src/net/lyu323/unified/NavBar.java')
+ck('tab 与选中块接弹簧', 'LiquidGlass.bindPress' in nb and 'setLensFraction' in nb)
+ck('主玻璃参数收口', all(x in act for x in
+   ['LiquidGlass.EDGE_PX', 'LiquidGlass.chromaticColors(c)',
+    'LiquidGlass.LENS_DP', 'LiquidGlass.HIGHLIGHT_ALPHA']))
+ck('登录胶囊弹簧回弹', 'LiquidGlass.Spring' in act and 'loginPress' in act)
+ck('许可登记参考项目', 'Kyant0/AndroidLiquidGlass' in read('THIRD_PARTY.md')
+   and '不引入其源码' in read('THIRD_PARTY.md'))
+ck('发布说明三段式', all(x in read('RELEASE_NOTES.md') for x in
+   ['## 更新', '## 优化', '## Bug 修复', 'versionCode 84']))
 
 ok = sum(1 for _, v, _ in checks if v)
 for n, v, d in checks:

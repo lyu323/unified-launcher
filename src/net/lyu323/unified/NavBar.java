@@ -7,6 +7,8 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import net.lyu323.unified.ui.LiquidGlass;
+
 /**
  * 【v4.3.0】底部导航 = 液态玻璃 Dock（委托 {@link GlassDock} 实现）。
  *
@@ -105,11 +107,20 @@ public final class NavBar {
             roots[i] = item;
             out[i] = new Item(item, ic, lb, badge, ind);
         }
-        return GlassDock.wrap(c, row, roots, acts, onPlus, null);
+        LinearLayout dock = GlassDock.wrap(c, row, roots, acts, onPlus, null);
+        // v6.7.1：按压透镜 + 选中块弹簧缩放，全部不消费触摸事件
+        LiquidGlass.LiquidLayer layer = GlassDock.layer(dock);
+        for (int i = 0; i < roots.length; i++)
+            LiquidGlass.bindPress(roots[i], layer, i, roots.length);
+        return dock;
     }
 
     /** 刷新选中态：薄荷图标 + 浅灰小胶囊 + 顶部指示条。 */
     public static void select(Item[] items, int active) {
+        if (items != null && items.length > 0 && items[0] != null) {
+            LiquidGlass.LiquidLayer l = GlassDock.layer(items[0].root);
+            if (l != null) l.setLensFraction((active + 0.5f) / items.length);
+        }
         for (int i = 0; i < items.length; i++) {
             Item it = items[i];
             if (it == null) continue;
