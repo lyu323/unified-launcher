@@ -65,32 +65,73 @@ jobs:
             echo "::error::检测到现场生成证书"; exit 1
           fi
 
-      - name: 注入官方内核（CI 侧下载 · 固定证书重签）
+      - name: 补齐全部 frp 内核（官方源 · 固定证书重签）
         run: |
           V="${{ steps.ver.outputs.v }}"
           APK="releases/UnifiedLauncher-v${V}.apk"
           [ -f "$APK" ] || exit 0
-          mkdir -p inject/lib/arm64-v8a
-          # Cloudflare cloudflared（Apache-2.0）官方 arm64 静态二进制
+          mkdir -p inject/lib/{arm64-v8a,armeabi-v7a,x86_64}
+          ok=0
+          # ---- fatedier frp 官方（Apache-2.0）：给 SELF 自建引擎补齐 3 个 ABI ----
+          FRPV=$(curl -fsSL --retry 2 https://api.github.com/repos/fatedier/frp/releases/latest \
+            | python3 -c "import sys,json;print(json.load(sys.stdin)['tag_name'])" 2>/dev/null || true)
+          FRPV="${FRPV#v}"
+          echo "fatedier frp 官方版本 ${FRPV:-未取到}"
+          stage_frp() {  # $1=官方包名后缀 $2=目标 ABI
+            local pkg="frp_${FRPV}_${1}.tar.gz" out
+            [ -n "$FRPV" ] || return 0
+            curl -fsSL --retry 2 -o "/tmp/$pkg" \
+              "https://github.com/fatedier/frp/releases/download/v${FRPV}/$pkg" || return 0
+            rm -rf /tmp/frpx && mkdir /tmp/frpx
+            tar -xzf "/tmp/$pkg" -C /tmp/frpx 2>/dev/null || return 0
+            out=$(find /tmp/frpx -type f -name frpc -size +1M | head -1)
+            [ -n "$out" ] || return 0
+            cp "$out" "inject/lib/$2/libselffrpc.so" && echo "✓ SELF $2 <= $pkg" && ok=1
+          }
+          stage_frp android_arm64 arm64-v8a
+          stage_frp linux_arm armeabi-v7a
+          stage_frp linux_amd64 x86_64
+          # ---- OpenFrp 自发行 frpc：按官方脚本的 software feed + 白名单源 ----
+          FEED=""
+          for f in 'https://api.openfrp.net/commonQuery/get?key=software' \
+                   'https://ofapi.naids.com/commonQuery/get?key=software'; do
+            FEED=$(curl -fsSL --retry 2 "$f" 2>/dev/null || true)
+            [ -n "$FEED" ] && break
+          done
+          OFVER=$(printf '%s' "$FEED" | python3 -c \
+            "import sys,json;print(json.load(sys.stdin).get('data',{}).get('latest','').strip('/'))" 2>/dev/null || true)
+          echo "OpenFrp 官方资源目录 ${OFVER:-未取到}"
+          if [ -n "$OFVER" ]; then
+            printf '%s' "$FEED" | python3 -c \
+              "import sys,json;[print(s['value'].rstrip('/')) for s in json.load(sys.stdin).get('data',{}).get('source',[])]" \
+              > /tmp/ofs.txt 2>/dev/null || true
+            while read -r base; do
+              case "$base" in
+                *staticassets.naids.com*|*1dr.zyghit.cn*|*r.zyghit.cn*) ;;
+                *) continue ;;
+              esac
+              for flavor in android_arm64 linux_arm64; do
+                curl -fsSL --retry 2 -o /tmp/ofr.tar.gz "$base/$OFVER/frpc_${flavor}.tar.gz" || continue
+                rm -rf /tmp/ofr && mkdir /tmp/ofr
+                tar -xzf /tmp/ofr.tar.gz -C /tmp/ofr 2>/dev/null || continue
+                BIN=$(find /tmp/ofr -type f -name 'frpc*' -size +1M | head -1)
+                if [ -n "$BIN" ] && head -c 6 "$BIN" | grep -q 'ELF'; then
+                  cp "$BIN" inject/lib/arm64-v8a/libopenfrpc.so
+                  echo "✓ OFR arm64 <= $base/$OFVER/frpc_${flavor}.tar.gz"; ok=1; break 2
+                fi
+              done
+            done < /tmp/ofs.txt
+          fi
+          # ---- Cloudflare cloudflared（Apache-2.0）：CFD 引擎 ----
           curl -fsSL --retry 2 -o /tmp/cloudflared \
             https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64 || true
           if [ -s /tmp/cloudflared ] && file /tmp/cloudflared | grep -q ELF; then
             cp /tmp/cloudflared inject/lib/arm64-v8a/libcloudflared.so
-            echo "已取得 cloudflared arm64 内核"
+            echo "✓ CFD arm64 <= cloudflared-linux-arm64"; ok=1
           fi
-          # OpenFrp 自发行 frpc 资源（官方 /commonQuery/get?key=software 给出最新目录）
-          OFDIR=$(curl -fsSL --retry 2 'https://api.openfrp.net/commonQuery/get?key=software' \
-            | python3 -c "import sys,json;print(json.load(sys.stdin).get('data',{}).get('latest',''))" 2>/dev/null || true)
-          if [ -n "$OFDIR" ]; then
-            curl -fsSL --retry 2 -o /tmp/ofr.tar.gz \
-              "https://o.of.cd/client${OFDIR}frpc_linux_arm64.tar.gz" || true
-            if [ -s /tmp/ofr.tar.gz ]; then
-              mkdir -p /tmp/ofr && tar -xzf /tmp/ofr.tar.gz -C /tmp/ofr 2>/dev/null || true
-              BIN=$(find /tmp/ofr -type f -name 'frpc*' -size +1M | head -1)
-              [ -n "$BIN" ] && cp "$BIN" inject/lib/arm64-v8a/libopenfrpc.so
-            fi
-          fi
-          if [ -z "$(ls -A inject/lib/arm64-v8a)" ]; then echo "未取得可选内核，沿用原包"; exit 0; fi
+          echo "=== 注入清单 ==="
+          find inject/lib -type f -printf '%p %s bytes\n' | sort
+          [ "$ok" = 1 ] || { echo "未取得任何内核，沿用原包"; exit 0; }
           (cd inject && zip -q -9 -r "$OLDPWD/$APK" lib)
           BT=$(dirname "$(find "$ANDROID_HOME/build-tools" -name zipalign 2>/dev/null | head -1)")
           "$BT/zipalign" -f 4 "$APK" /tmp/aligned.apk && mv /tmp/aligned.apk "$APK"

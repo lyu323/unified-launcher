@@ -7,17 +7,18 @@ import java.io.FileOutputStream;
 
 /**
  * v6.6.0 自建 frp（gofrp）引擎。
- * 复用 APK 内已有的 fatedier 官方 libfrpc.so，按内核版本生成 TOML / INI，
+ * 使用随 APK 内置的 fatedier 官方 libselffrpc.so，按内核版本生成 TOML / INI，
  * 走 -c 配置文件启动；零账号、零新二进制，也能连自己的 frps。
  */
 public final class SelfFrp {
     private SelfFrp() {}
-    private static final String ENG = "SELF", KERNEL = "libfrpc.so";
+    private static final String ENG = "SELF";
+    private static String kernel(Context c) { return EngineRegistry.kernel(ENG); }
 
     public static boolean toml(Context c) {
         try {
             String v = net.lyu323.unified.KernelHub.exec(
-                    GenericKernel.kernelFile(c, KERNEL).getAbsolutePath(), "-v");
+                    GenericKernel.kernelFile(c, kernel(c)).getAbsolutePath(), "-v");
             String head = v.trim().split("\n")[0];
             return head.matches("(?s).*0\\.[6-9][0-9]*\\..*") || head.startsWith("0.6")
                     || head.startsWith("0.7") || head.startsWith("0.8") || head.startsWith("0.9");
@@ -72,7 +73,7 @@ public final class SelfFrp {
             File f = new File(c.getFilesDir(), configName(c));
             FileOutputStream o = new FileOutputStream(f);
             o.write(cfg.getBytes("UTF-8")); o.close();
-            GenericKernel.start(c, ENG, KERNEL,
+            GenericKernel.start(c, ENG, kernel(c),
                     new String[]{"-c", f.getAbsolutePath()},
                     c.getFilesDir().getAbsolutePath(), null);
             return "已请求启动自建 frp · " + configName(c);

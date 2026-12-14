@@ -7545,7 +7545,7 @@ public class UnifiedActivity extends Activity {
         for (String id : net.lyu323.unified.engine.EngineRegistry.ids()) {
             boolean k = net.lyu323.unified.engine.GenericKernel.exists(this, id);
             c.addView(kv(net.lyu323.unified.engine.EngineRegistry.label(id),
-                    k ? "内核已内置" : (id.equals("SELF") ? "复用 frp 内核" : "内核未内置")), lp(0, 4));
+                    k ? "内核已内置" : "内核未内置"), lp(0, 4));
         }
         TextView t = sub(net.lyu323.unified.engine.OpenFrpApi.ATTRIBUTION, 9);
         t.setSingleLine(false);

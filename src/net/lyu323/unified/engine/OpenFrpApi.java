@@ -21,7 +21,7 @@ public final class OpenFrpApi {
     private OpenFrpApi() {}
 
     public static final String BASE = "https://api.openfrp.net";
-    public static final String UA = "UnifiedLauncher/6.6.0 community-client contact@lyu323.local";
+    public static final String UA = "UnifiedLauncher/6.6.1 community-client contact@lyu323.local";
     /** 官方 OPENAPI 使用条款要求在项目明显位置标注。 */
     public static final String ATTRIBUTION =
             "此项目由社区开发，OpenFrp 官方不负责除节点问题以外的技术支持 · 使用 OpenFrp OPENAPI";

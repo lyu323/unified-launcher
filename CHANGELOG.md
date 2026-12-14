@@ -1,5 +1,21 @@
 # 更新日志
 
+## v6.6.1（补丁）
+
+### 更新
+- 补齐全部 frp 内核声明：CHM / MEF 三 ABI 魔改内核、SAK arm64 保持；SELF 改用独立官方内核 `libselffrpc.so`，OFR 用官方 `libopenfrpc.so`，CFD 用 `libcloudflared.so`
+- Release 工作流按官方源补齐内核：fatedier frp 官方 release 的 android_arm64 / linux_arm / linux_amd64 给 SELF 三 ABI；OpenFrp 自发行 frpc 按官方 software feed 的白名单源取 `frpc_android_arm64`；cloudflared 官方 arm64
+- 内核池按注册表自动识别新增的内核文件并探测版本、TOML 支持与魔改标记
+
+### Bug 修复
+- SELF 原先复用 `libfrpc.so`，而该二进制是 ChmlFrp 魔改内核，无法连接自建 frps，配置生成再正确也起不来
+- OpenFrp 内核下载源写错（旧 CDN 路径），CI 永远取不到内核
+- OFR 的 `-u / -p` 是 OpenFrp 自发行 frpc 的参数，官方 fatedier frpc 不支持，两者不能再混用同一内核
+
+### 优化
+- 每家引擎内核独立声明，`hasKernel` 与设置页「引擎清单」如实反映本机 ABI 是否内置
+- 注入后沿用固定证书重签并跑指纹门禁，签名与历史版本一致
+
 ## v6.6.0（大版本）
 
 ### 更新

@@ -42,7 +42,7 @@ public final class EngineRegistry {
               "https://www.mefrp.com", 0xFF9BBDE8, true),
         new E("SAK",  "Sakura Frp","SAK",  "libsakurafrpc.so", "api",  "访问密钥",
               "https://doc.natfrp.com/frpc/usage.html", 0xFFE0A45C, true),
-        new E("SELF", "自建 frp",  "SELF", "libfrpc.so",       "self", "服务器地址 / 端口 / token",
+        new E("SELF", "自建 frp",  "SELF", "libselffrpc.so",   "self", "服务器地址 / 端口 / token",
               "https://gofrp.org/docs/", 0xFF7FB3A6, false),
         new E("OFR",  "OpenFrp",   "OFR",  "libopenfrpc.so",   "api",  "Authorization / 用户密钥",
               "https://github.com/ZGIT-Network/OPENFRP-APIDOC", 0xFF9C8ADE, false),
@@ -83,7 +83,7 @@ public final class EngineRegistry {
     public static String kernel(String id) { return of(id).kernelSo; }
     public static String doc(String id) { return of(id).doc; }
 
-    /** 内核是否随 APK 装进 nativeLibraryDir；SELF 复用官方 frpc 内核。 */
+    /** 内核是否随 APK 装进 nativeLibraryDir；每家内核独立声明。 */
     public static boolean hasKernel(Context c, String id) {
         try {
             File f = new File(c.getApplicationInfo().nativeLibraryDir, of(id).kernelSo);
