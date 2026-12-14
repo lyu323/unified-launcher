@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 # 输出 APK 名与 --version-name 保持一致
-VER="${VER:-6.5.6}"
+VER="${VER:-6.5.7}"
 OUT_NAME="UnifiedLauncher-v${VER}.apk"
 mkdir -p "$OUT_DIR"
 
@@ -29,17 +29,19 @@ echo "== aapt2 link（先生成 R.java）=="
 $BT/aapt2 link -o base.apk -I "$AJ" \
     --manifest AndroidManifest.xml \
     --min-sdk-version 23 --target-sdk-version 35 \
-    --version-code 73 --version-name "$VER" \
+    --version-code 74 --version-name "$VER" \
     --java gen res.zip
 
 echo "== javac（统一壳 + 两个引擎全部源码 + R.java）=="
+# v6.5.7：QQ 互联官方 Android SDK 3.5.20 lite（纯 jar，随源码入库）
+SDK_JAR="$PWD/libs/open_sdk_lite.jar"
 $JH/bin/javac -encoding UTF-8 -source 8 -target 8 \
-    -bootclasspath "$AJ" -cp "$AJ" -d classes $(find src -name '*.java') $(find gen -name 'R.java')
+    -bootclasspath "$AJ" -cp "$AJ:$SDK_JAR" -d classes $(find src -name '*.java') $(find gen -name 'R.java')
 echo "classes: $(find classes -name '*.class' | wc -l)"
 
 echo "== d8 =="
 $JH/bin/java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 \
-    --lib "$AJ" --min-api 23 --output dexout $(find classes -name '*.class')
+    --lib "$AJ" --min-api 23 --output dexout $(find classes -name '*.class') "$SDK_JAR"
 ls -lh dexout/classes.dex
 
 WORK_ABS="$PWD/work.apk"
@@ -95,37 +97,29 @@ if [ -z "${KS_FILE:-}" ] || [ ! -f "$KS_FILE" ]; then
 fi
 KS_PASS="${KS_PASS:-chmlfrp2026}"
 KEY_PASS="${KEY_PASS:-$KS_PASS}"
-# apksig 的 v2 摘要走多线程 chunk digest，虚拟磁盘上 39MB 文件偶发 FileChannel read EIO，
-# 且会卡住不退出。对策：输入复制到独立目录 + 单核 + 超时 + 有限重试。
-SIGN_IN="aligned.apk"
-SIGN_OUT="$OUT_DIR/$OUT_NAME"
-# 实测：直接签工作区根目录的 aligned.apk 偶发 FileChannel read EIO，复制到独立目录后稳定。
-SIGN_WORK="${SIGN_TMPDIR:-$PWD/.sign_tmp}"
-mkdir -p "$SIGN_WORK"
-cp aligned.apk "$SIGN_WORK/unified-aligned.apk"
-SIGN_IN="$SIGN_WORK/unified-aligned.apk"
+# apksig 的 v2 摘要分块读的是「输出 APK」；工作区磁盘对 39MB 随机读偶发 EIO 且会卡死。
+# 实测把输出放内存盘最稳（输入仍读工作区 aligned.apk），签完再拷回 out/。
+SIGN_WORK="${SIGN_TMPDIR:-/dev/shm}"
+rm -f "$SIGN_WORK"/unified-out-*.apk
 SIGN_OUT="$OUT_DIR/$OUT_NAME"
 if [ -f "$KS_FILE" ]; then
-    # apksig 的 chunk digest 线程数按 CPU 核数开，限制 JVM 可见核数避免并发读放大。
     ok=0
-    for try in 1 2 3; do
-        rm -f "$SIGN_OUT"
-        cp aligned.apk "$SIGN_IN"
+    for try in 1 2 3 4 5; do
+        SOUT="$SIGN_WORK/unified-out-$try.apk"
+        rm -f "$SOUT"
         JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=${SIGN_CPUS:-1}" \
         timeout 240 $BT/apksigner sign \
             --ks "$KS_FILE" --ks-pass "pass:$KS_PASS" \
             --key-pass "pass:${KEY_PASS:-$KS_PASS}" \
             --v1-signing-enabled true --v2-signing-enabled true \
-            --out "$SIGN_OUT" "$SIGN_IN" && { ok=1; break; }
-        echo "  签名第 $try 次失败（EIO / 超时），重复制输入后重试"
+            --out "$SOUT" aligned.apk && { cp "$SOUT" "$SIGN_OUT"; ok=1; break; }
+        echo "  签名第 $try 次失败（EIO / 超时），换新输出文件重试"
+        rm -f "$SOUT"
     done
-    [ "$ok" = "1" ] || { echo "✗ 签名三次失败，禁止发布"; exit 1; }
-    if [ "$SIGN_OUT" != "$OUT_DIR/$OUT_NAME" ]; then
-        cp "$SIGN_OUT" "$OUT_DIR/$OUT_NAME"
-        rm -f "$SIGN_IN" "$SIGN_OUT"
-    fi
+    [ "$ok" = "1" ] || { echo "✗ 签名重试耗尽，禁止发布"; exit 1; }
+    rm -f "$SIGN_WORK"/unified-out-*.apk
     echo "== verify =="
-    $BT/apksigner verify --verbose "$OUT_DIR/$OUT_NAME"
+    $BT/apksigner verify --verbose "$SIGN_OUT"
 else
     echo "✗ 签名失败：未产出已签名 APK，禁止发布"; exit 1
 fi

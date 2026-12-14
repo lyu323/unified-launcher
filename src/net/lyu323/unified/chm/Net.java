@@ -27,7 +27,8 @@ public final class Net {
     };
     public static final String AUTHORIZE = "https://account-api.qzhua.net/oauth2/authorize";
     public static final String TOKEN_URL = "https://account-api.qzhua.net/oauth2/token";
-    public static final String CLIENT_ID = "019f548df473745dad7f7a0789f6625b";
+    // v6.5.7：控制台「我的客户端 → 统一隧道启动器」实际审批通过的 ID
+    public static final String CLIENT_ID = "01a26f64d3977112825274c6b930e4cc";
     public static final String REDIRECT_URI = "chmlfrp://oauth/callback";
     public static final String SCOPE = "openid profile email phone offline_access chmlfrp_api";
 

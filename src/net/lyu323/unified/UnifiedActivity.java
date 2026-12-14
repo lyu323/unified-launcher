@@ -249,6 +249,8 @@ public class UnifiedActivity extends Activity {
             importWebHtml(data.getData());
         if (req == REQ_WEB_FILES && res == RESULT_OK && data != null)
             importWebFiles(data);
+        try { net.lyu323.unified.qq.QQSdkLogin.onActivityResult(req, res, data); }
+        catch (Throwable ignored) {}
     }
     @Override protected void onResume() {
         super.onResume();
@@ -3363,8 +3365,10 @@ public class UnifiedActivity extends Activity {
 
     // ================================================================ QQ 互联登录
     /** 打开官方授权页；APP Key 不进 APK，客户端流程只需 APP ID 与登记的回调地址。 */
+    /** v6.5.7：走 QQ 互联官方 Android SDK，授权结果由 AuthActivity → onActivityResult 送回。 */
     private void qqLogin() {
-        net.lyu323.unified.qq.QQLogin.setListener(new net.lyu323.unified.qq.QQLogin.Callback() {
+        boolean ok = net.lyu323.unified.qq.QQSdkLogin.start(this,
+                new net.lyu323.unified.qq.QQLogin.Callback() {
             @Override public void onDone(final boolean ok, final String msg) {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
@@ -3375,20 +3379,30 @@ public class UnifiedActivity extends Activity {
                 });
             }
         });
-        logEx("QQ", "I", "打开 QQ 互联授权页（App 内） · APP ID "
-                + net.lyu323.unified.qq.QQLogin.APP_ID + " · 回调 "
-                + net.lyu323.unified.qq.QQLogin.redirect(this));
-        try {
-            startActivity(new Intent(this, net.lyu323.unified.qq.QQLoginActivity.class));
-        } catch (Throwable t) { toast("无法打开授权页：" + t.getMessage()); return; }
-        toast("在页内完成 QQ 授权即可，无需手动切回");
+        logEx("QQ", "I", "发起 QQ SDK 授权 · APP ID "
+                + net.lyu323.unified.qq.QQLogin.APP_ID + " · SDK 3.5.20");
+        if (!ok) toast("无法发起 QQ 授权，看运行日志");
     }
 
     private void qqLogout() {
-        net.lyu323.unified.qq.QQLogin.logout(this);
+        net.lyu323.unified.qq.QQSdkLogin.logout(this);
         logEx("QQ", "I", "已退出 QQ 互联登录");
         toast("已退出 QQ 登录");
         renderUser();
+    }
+
+    /** SDK 模式不依赖 H5 回调地址；这里给出可核对的真实接入信息。 */
+    private void qqSdkInfo() {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(18), dp(10), dp(18), dp(4));
+        b.addView(sub("QQ 互联官方 Android SDK 3.5.20（open_sdk_lite.jar，随源码入库）", 11), lp(0, 0));
+        b.addView(sub("APP ID " + net.lyu323.unified.qq.QQLogin.APP_ID
+                + "  ·  回跳 scheme tencent" + net.lyu323.unified.qq.QQLogin.APP_ID, 11), lp(0, 8));
+        b.addView(sub("授权在手Q 中完成，结果经 AuthActivity → onActivityResult 回到本 App；"
+                + "APP Key 只用于服务端换 token，不进 APK。", 11), lp(0, 8));
+        niceBuilder().setTitle("QQ 互联 · 接入信息").setView(b)
+            .setPositiveButton("知道了", null).show();
     }
 
     /** 回调地址必须与 QQ 互联控制台「基本信息」里登记的完全一致，否则授权页会拒绝。 */
@@ -3437,14 +3451,14 @@ public class UnifiedActivity extends Activity {
         c.addView(sub(net.lyu323.unified.qq.QQLogin.statusLine(this), 11), lp(0, 8));
         c.addView(syncStateRow(on
                 ? "已授权  ·  资料来自 /oauth2.0/me 与 get_user_info"
-                : "未授权  ·  点「QQ 授权登录」在浏览器完成，回跳自动写入",
+                : "未授权  ·  点「QQ 授权登录」由官方 SDK 拉起手Q 完成",
                 on ? STATE_OK : MUTED), lp(0, 8));
         LinearLayout r = row(null);
         r.addView(btn("重新授权", false, new View.OnClickListener() {
             @Override public void onClick(View v) { qqLogin(); }
         }), lpw());
-        r.addView(btn("回调地址", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { qqRedirectDialog(); }
+        r.addView(btn("SDK 信息", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { qqSdkInfo(); }
         }), lpw());
         c.addView(r, new LinearLayout.LayoutParams(MATCH, WRAP));
         c.addView(mefActionRow(on ? "刷新资料" : "QQ 授权登录", new View.OnClickListener() {
@@ -8853,13 +8867,13 @@ public class UnifiedActivity extends Activity {
         }), lp(0, 8));
 
         b.addView(loginHair(14), new LinearLayout.LayoutParams(MATCH, 1));
-        b.addView(loginGroupLabel("QQ · QQ 互联", 0xFF12B7F5, "1 种方式"), lp(0, 14));
-        b.addView(loginPrimary("QQ 授权登录", "在 QQ / 浏览器完成授权，回跳自动写入 openid 与 unionid",
+        b.addView(loginGroupLabel("QQ · QQ 互联", 0xFF12B7F5, "官方 SDK"), lp(0, 14));
+        b.addView(loginPrimary("QQ 授权登录", "官方 SDK 拉起手Q 授权，完成即回到 App 写入 openid / unionid",
                 new View.OnClickListener() {
             @Override public void onClick(View v) { qqLogin(); }
         }), lp(0, 8));
-        b.addView(loginSoftRow(new String[]{"回调地址", "退出 QQ"}, new View.OnClickListener[]{
-            new View.OnClickListener() { @Override public void onClick(View v) { qqRedirectDialog(); } },
+        b.addView(loginSoftRow(new String[]{"SDK 信息", "退出 QQ"}, new View.OnClickListener[]{
+            new View.OnClickListener() { @Override public void onClick(View v) { qqSdkInfo(); } },
             new View.OnClickListener() { @Override public void onClick(View v) { qqLogout(); } }
         }), lp(0, 8));
 

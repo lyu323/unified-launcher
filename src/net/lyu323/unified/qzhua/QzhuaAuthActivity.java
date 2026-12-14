@@ -56,6 +56,11 @@ public class QzhuaAuthActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
                 if (url == null) return false;
                 if (isCallback(url)) { forward(url); return true; }
+                if (isError(url)) {
+                    Toast.makeText(QzhuaAuthActivity.this,
+                            "授权服务器返回 400：核对客户端 ID 与回调地址", Toast.LENGTH_LONG).show();
+                    return false;
+                }
                 return false;
             }
         });
@@ -73,6 +78,11 @@ public class QzhuaAuthActivity extends Activity {
         String s = u.getScheme();
         return ("chmlfrp".equals(s) || "chmlerp".equals(s))
                 && "oauth".equals(u.getHost()) && u.getQueryParameter("code") != null;
+    }
+
+    private boolean isError(String url) {
+        Uri u = Uri.parse(url);
+        return "/error".equals(u.getPath()) || url.contains("Whitelabel Error");
     }
 
     private void forward(String url) {

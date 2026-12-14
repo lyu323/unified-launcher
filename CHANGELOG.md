@@ -1,5 +1,23 @@
 # 更新日志
 
+## v6.5.7（补丁）
+
+### 更新
+- QQ 登录改接 QQ 互联官方 Android SDK 3.5.20（open_sdk_lite.jar 随源码入库）：`Tencent.createInstance` → `login` → `AuthActivity`（scheme tencent1906686916）→ `onActivityResult` 把 token 直接送回 App
+- SDK 回调写入 access_token / openid / unionid / 昵称，沿用原有资料拉取链；QQ 卡显示真实状态
+- 新增「SDK 信息」入口展示 APP ID、回跳 scheme 与 APP Key 不进包的说明；「回调地址」设置不再作为主路径
+
+### Bug 修复
+- QQ 登录后跳到 wiki.connect.qq.com 不回 App：官方明确「APP 内嵌的 H5 场景使用 QQ 登录，互联本身不支持」，一键登录会拉起手Q 而结果留在外部浏览器。移除 App 内 WebView 授权容器，改走官方 SDK 移动应用路径
+- CHM 授权页 Whitelabel Error Page / Bad Request 400：代码里的 client_id 是 `019f548d…`，控制台实际审批通过的是 `01a26f64d3977112825274c6b930e4cc`，授权服务器直接拒绝请求；现已与「我的客户端 → 统一隧道启动器」一致
+- 客户端 ID 不对照样影响换 token 与 refresh 续期：三处调用统一改用审批通过 ID，永久登录链才真正闭合
+- 授权页出现 /error 或 Whitelabel 错误页时给可读提示，不再只留一屏英文
+
+### 优化
+- SDK jar 进 javac classpath 与 d8 输入；用反射精确取 `login(Activity, String, IUiListener)` 重载，避开 SDK 内 android.support.v4.app.Fragment 签名
+- QQLoginActivity 简化为纯自定义 scheme 兜底回跳，不再开授权页
+- 出包签名确认 EIO 来自 apksig 分块读「输出 APK」：输出改放内存盘、签完拷回 out/，消除反复卡死
+
 ## v6.5.6（补丁）
 
 ### 更新

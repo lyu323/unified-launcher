@@ -117,10 +117,41 @@ public final class QQLogin {
         e.putLong("expires_at", sec > 0 ? System.currentTimeMillis() + sec * 1000L : 0);
         e.remove("state");
         e.commit();
+        fetchProfile(c, cb);
+    }
+
+    /**
+     * v6.5.7：官方 Android SDK 的登录回调直接给 JSONObject，
+     * 不用再走浏览器 fragment。写入同一份登录态后复用资料拉取链。
+     */
+    public static void saveFromSdk(Context c, JSONObject o, Callback cb) {
+        String access = o == null ? "" : o.optString("access_token", "");
+        if (access.length() == 0) {
+            if (cb != null) cb.onDone(false, "SDK 未返回 access_token");
+            return;
+        }
+        long sec = 0;
+        try { sec = Long.parseLong(o.optString("expires_in", "0")); } catch (Exception ignored) {}
+        if (sec == 0) {
+            long et = o.optLong("expires_time", 0);
+            if (et > 0) sec = (et - System.currentTimeMillis()) / 1000L;
+        }
+        SharedPreferences.Editor e = sp(c).edit();
+        e.putString("access_token", access);
+        e.putLong("expires_at", sec > 0 ? System.currentTimeMillis() + sec * 1000L : 0);
+        String oid = o.optString("openid", "");
+        String uid = o.optString("unionid", "");
+        if (oid.length() > 0) e.putString("openid", oid);
+        if (uid.length() > 0) e.putString("unionid", uid);
+        e.remove("state").commit();
+        fetchProfile(c, cb);
+    }
+
+    /** 后台拿 openid / unionid / 昵称，Activity 立刻 finish 也不影响。 */
+    private static void fetchProfile(final Context c, Callback cb) {
         final Callback f = cb != null ? cb : new Callback() {
             @Override public void onDone(boolean ok, String msg) {}
         };
-        // 网络请求放后台，Activity 立刻 finish 也不影响
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
@@ -132,6 +163,8 @@ public final class QQLogin {
                     JSONObject o = new JSONObject(json);
                     String oid = o.optString("openid", "");
                     String uid = o.optString("unionid", "");
+                    if (oid.length() == 0) oid = openId(c);
+                    if (uid.length() == 0) uid = unionId(c);
                     String nick = "";
                     if (oid.length() > 0) {
                         String ui = httpGet(USER_INFO + "?access_token="
