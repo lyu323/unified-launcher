@@ -150,15 +150,9 @@ jobs:
               gz)  gunzip -c /tmp/sh.pkg > /tmp/shx/bin 2>/dev/null || return 0 ;;
               tar) tar -xzf /tmp/sh.pkg -C /tmp/shx 2>/dev/null || return 0 ;;
             esac
-            bin=$(python3 - <<'PY'
-import glob, os
-for p in sorted(glob.glob('/tmp/shx/**/*', recursive=True)):
-    if os.path.isfile(p) and os.path.getsize(p) > 100000:
-        with open(p, 'rb') as f:
-            if f.read(4) == b'\x7fELF':
-                print(p); break
-PY
-            )
+            bin=$(find /tmp/shx -type f -size +100k | while read -r f; do
+              if [ "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" = "7f454c46" ]; then echo "$f"; break; fi
+            done | head -1)
             [ -n "$bin" ] || return 0
             cp "$bin" "inject/lib/$abi/$so" && echo "✓ $so <= $(basename "$url")" && ok=1
           }
