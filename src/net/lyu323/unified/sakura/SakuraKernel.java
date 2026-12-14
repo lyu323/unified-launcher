@@ -25,6 +25,16 @@ public final class SakuraKernel {
     private static volatile boolean want;
     private static volatile String lastReason = "";
     private static final ArrayList<String> logBuf = new ArrayList<String>();
+    private static volatile Context appCtx;
+    /** v6.5.4：内核输出同步落盘，运行日志页才能看到全部隧道级明细。 */
+    public static final String LOG_FILE = "runtime_sak.log";
+
+    /** 前台服务自检用：守护线程是否还活着。 */
+    public static boolean guardAlive() {
+        Thread g = guard;
+        return g != null && g.isAlive() && want;
+    }
+    public static boolean isWanted() { return want; }
 
     public static File file(Context c) {
         return new File(c.getApplicationInfo().nativeLibraryDir, NAME);
@@ -46,6 +56,7 @@ public final class SakuraKernel {
         if (ids.length() == 0) { lastReason = "没有可启动的隧道 ID"; return; }
         if (isRunning()) { lastReason = "樱花内核已在运行中"; return; }
         want = true;
+        appCtx = c.getApplicationContext();
         lastReason = "";
         SakuraStore.setRunning(c, true);
         append("启动请求 · -f 密钥:" + ids);
@@ -108,7 +119,13 @@ public final class SakuraKernel {
         if (t.length() == 0) return "";
         if (t.contains("访问密钥无效")) return "访问密钥无效：到官网用户信息页重新复制";
         if (t.contains("Token length error")) return "访问密钥长度不正确，请复制完整密钥";
-        if (t.contains("隧道启动成功")) return "隧道启动成功";
+        if (t.contains("隧道启动成功") || t.toLowerCase().contains("start proxy success"))
+            return "隧道启动成功 · 官方已建立代理";
+        if (t.toLowerCase().contains("try to reconnect to server"))
+            return "与节点断开，内核正在自动重连（不需手动重启）";
+        if (t.toLowerCase().contains("login to server success")) return "已连接节点 · 鉴权通过";
+        if (t.toLowerCase().contains("proxy added") || t.contains("代理已添加"))
+            return "官方已下发隧道配置";
         if (t.contains("连接节点成功")) return "已连接节点";
         if (t.contains("检查更新")) return "正在检查内核更新";
         if (t.contains("无法连接") || t.contains("connection refused"))
@@ -117,10 +134,42 @@ public final class SakuraKernel {
         return t;
     }
 
-    private static synchronized void append(String s) {
+    public static synchronized void append(String s) {
         if (s == null || s.length() == 0) return;
         logBuf.add(s);
         while (logBuf.size() > 200) logBuf.remove(0);
+        writeDisk(s);
+    }
+
+    private static void writeDisk(String line) {
+        Context c = appCtx;
+        if (c == null) return;
+        try {
+            String ts = new java.text.SimpleDateFormat("yyyy/MM/dd HH:mm:ss", java.util.Locale.getDefault())
+                    .format(new java.util.Date());
+            java.io.FileOutputStream os = new java.io.FileOutputStream(
+                    new java.io.File(c.getFilesDir(), LOG_FILE), true);
+            os.write((ts + "  I  樱花内核  " + line + "\n").getBytes("UTF-8"));
+            os.close();
+        } catch (Throwable ignored) {}
+    }
+
+    /** 日志页打开前把落盘文件裁到最近 800 行，避免无限增长。 */
+    public static synchronized void trimDisk(Context c) {
+        try {
+            java.io.File f = new java.io.File(c.getFilesDir(), LOG_FILE);
+            if (!f.isFile() || f.length() < 400000L) return;
+            java.util.ArrayList<String> ls = new java.util.ArrayList<String>();
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
+            String l;
+            while ((l = r.readLine()) != null) ls.add(l);
+            r.close();
+            int from = Math.max(0, ls.size() - 800);
+            java.io.FileOutputStream os = new java.io.FileOutputStream(f, false);
+            for (int i = from; i < ls.size(); i++)
+                os.write((ls.get(i) + "\n").getBytes("UTF-8"));
+            os.close();
+        } catch (Throwable ignored) {}
     }
     public static synchronized String log() {
         StringBuilder b = new StringBuilder();

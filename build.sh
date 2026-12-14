@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 # 输出 APK 名与 --version-name 保持一致
-VER="${VER:-6.5.3}"
+VER="${VER:-6.5.4}"
 OUT_NAME="UnifiedLauncher-v${VER}.apk"
 mkdir -p "$OUT_DIR"
 
@@ -29,7 +29,7 @@ echo "== aapt2 link（先生成 R.java）=="
 $BT/aapt2 link -o base.apk -I "$AJ" \
     --manifest AndroidManifest.xml \
     --min-sdk-version 23 --target-sdk-version 35 \
-    --version-code 70 --version-name "$VER" \
+    --version-code 71 --version-name "$VER" \
     --java gen res.zip
 
 echo "== javac（统一壳 + 两个引擎全部源码 + R.java）=="
@@ -95,9 +95,9 @@ if [ -z "${KS_FILE:-}" ] || [ ! -f "$KS_FILE" ]; then
 fi
 KS_PASS="${KS_PASS:-chmlfrp2026}"
 KEY_PASS="${KEY_PASS:-$KS_PASS}"
-# v4.0.1：某些虚拟磁盘对 90MB APK 的并发 FileChannel 读会返回 EIO
-# （apksig 的 v2 摘要走多线程 chunk digest）。设 SIGN_TMPDIR 指向内存盘，
-# 可把输入/输出临时放到 tmpfs 上签名，签完再拷回 OUT_DIR。
+# apksig 的 v2 摘要走多线程 chunk digest，虚拟磁盘上并发 FileChannel 读会 EIO。
+# 默认直接签工作区磁盘上的 aligned.apk（实测最稳）；显式传 SIGN_TMPDIR 才启用临时目录。
+# v6.5.4：/dev/shm 上的 39MB 输入偶发 read EIO，即使单线程也会卡住，故不再推荐 tmpfs。
 SIGN_IN="aligned.apk"
 SIGN_OUT="$OUT_DIR/$OUT_NAME"
 if [ -n "${SIGN_TMPDIR:-}" ] && [ -d "$SIGN_TMPDIR" ]; then
@@ -107,8 +107,7 @@ if [ -n "${SIGN_TMPDIR:-}" ] && [ -d "$SIGN_TMPDIR" ]; then
     SIGN_OUT="$OUT_DIR/$OUT_NAME"
 fi
 if [ -f "$KS_FILE" ]; then
-    # apksig 的 chunk digest 线程数按 CPU 核数开，虚拟磁盘上并发 FileChannel 读会 EIO 卡死；
-    # 限制 JVM 可见核数，输入输出仍可走 SIGN_TMPDIR（如 /dev/shm）。
+    # apksig 的 chunk digest 线程数按 CPU 核数开，限制 JVM 可见核数避免并发读放大。
     JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=${SIGN_CPUS:-1}" \
     $BT/apksigner sign \
         --ks "$KS_FILE" --ks-pass "pass:$KS_PASS" \

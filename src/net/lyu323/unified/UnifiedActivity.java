@@ -408,6 +408,7 @@ public class UnifiedActivity extends Activity {
     // v6.5.3：adjustResize 下 bottom-gravity 的 Dock 会被顶到键盘上沿压住搜索框
     private View fadeV;
     private boolean imeOn;
+    private int logEpoch;
     private static Bitmap sBlurSnap;
     private static View sGlassScrim;
 
@@ -1168,8 +1169,9 @@ public class UnifiedActivity extends Activity {
                 card.addView(nt, lp(0, 3));
             }
         }
-        if ("本机运行中".equals(c.local) && !"在线".equals(off)) {
-            TextView warn = sub("◌ 官网状态可能延迟 1-2 分钟（本机已启动）· 以实时流量为准  ·  点此强制回查", 11);
+        if (("本机运行中".equals(c.local) || c.local.contains("本机连接中"))
+                && !"在线".equals(off)) {
+            TextView warn = sub("◌ 本机已启动，官网在线状态可能延迟 1-2 分钟  ·  点此强制回查", 11);
             warn.setTextColor(MUTED);
             warn.setSingleLine(false);
             warn.setPadding(dp(11), dp(9), dp(11), dp(9));
@@ -3225,13 +3227,14 @@ public class UnifiedActivity extends Activity {
         if (m.length() > 0) c.addView(sub(m, 12), lp(0, 4));
         c.addView(sub(on ? (q.length() > 0 ? q : "已保存访问密钥，点「刷新数据」同步官方资料")
                 : "粘贴官网访问密钥后显示账号资料、套餐与隧道额度", 12), lp(0, 8));
-        c.addView(sub(net.lyu323.unified.sakura.SakuraKernel.diag(this), 10), lp(0, 6));
+        c.addView(sub(sakuraStatusLine(), 10), lp(0, 6));
+        c.addView(sub("与 CHM / MEF 一样：点隧道卡片的「启动」即可，连接由前台服务托管", 10), lp(0, 3));
         LinearLayout r0 = row(null);
         r0.addView(btn("隧道 ID", false, new View.OnClickListener() {
             @Override public void onClick(View v) { sakuraTargetsDialog(); }
         }), lpw());
-        r0.addView(btn("内核日志", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { sakuraLogDialog(); }
+        r0.addView(btn("运行日志", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { showPage(2, true); renderLog(); }
         }), lpw());
         c.addView(r0, new LinearLayout.LayoutParams(MATCH, WRAP));
         LinearLayout r0b = row(null);
@@ -3243,10 +3246,14 @@ public class UnifiedActivity extends Activity {
         }), lpw());
         c.addView(r0b, new LinearLayout.LayoutParams(MATCH, WRAP));
         LinearLayout r1 = row(null);
-        r1.addView(btn(net.lyu323.unified.sakura.SakuraKernel.isRunning() ? "停止内核" : "启动内核", true,
-                new View.OnClickListener() {
+        boolean up = net.lyu323.unified.sakura.SakuraStore.running(this);
+        r1.addView(btn(up ? "停止全部" : "启动全部", true, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (net.lyu323.unified.sakura.SakuraKernel.isRunning()) sakuraStop(); else sakuraStart();
+                if (net.lyu323.unified.sakura.SakuraStore.running(UnifiedActivity.this)) sakuraStop();
+                else {
+                    net.lyu323.unified.sakura.SakuraStore.setTargets(UnifiedActivity.this, "");
+                    sakuraStart();
+                }
             }
         }), lpw());
         r1.addView(btn("刷新数据", false, new View.OnClickListener() {
@@ -3259,6 +3266,22 @@ public class UnifiedActivity extends Activity {
             @Override public void onClick(View v) { openUrl("https://www.natfrp.com"); }
         }), new LinearLayout.LayoutParams(MATCH, WRAP));
         return c;
+    }
+
+    /** 用户中心只报「连接 / 目标 / 最近一条」，不再把内核实现细节摆到界面上。 */
+    private String sakuraStatusLine() {
+        boolean up = net.lyu323.unified.sakura.SakuraStore.running(this);
+        String tg = net.lyu323.unified.sakura.SakuraStore.targets(this);
+        int n = tg.length() == 0 ? sakCards().size() : tg.split(",").length;
+        java.util.ArrayList<String> ls = new java.util.ArrayList<String>();
+        for (String x : net.lyu323.unified.sakura.SakuraKernel.log().split("\n")) {
+            if (x.trim().length() > 0) ls.add(x.trim());
+        }
+        String last = ls.isEmpty() ? "暂无内核输出" : ls.get(ls.size() - 1);
+        if (last.length() > 60) last = last.substring(0, 60) + "…";
+        return "连接 " + (up ? (net.lyu323.unified.sakura.SakuraKernel.isRunning()
+                    ? "运行中" : "重连中") : "未运行")
+                + "  ·  目标 " + n + " 条  ·  " + last;
     }
 
     private void sakuraTokenDialog() {
@@ -3375,8 +3398,7 @@ public class UnifiedActivity extends Activity {
             c.src = "SAK"; c.id = r[0]; c.name = r[1]; c.type = r[2];
             c.node = r[3]; c.extra = r[4]; c.domain = r[5];
             c.official = r[6].contains("在线") || r[6].contains("1") ? "在线" : "离线";
-            c.local = "官方 " + c.official + "  ·  本机 "
-                    + (net.lyu323.unified.sakura.SakuraKernel.isRunning() ? "运行中" : "未运行");
+            c.local = net.lyu323.unified.sakura.SakuraKernel.isRunning() ? "本机运行中" : "";
             c.running = net.lyu323.unified.sakura.SakuraKernel.isRunning()
                     && (targets.length() == 0 || ("," + targets + ",").contains("," + c.id + ","));
             fresh.add(c);
@@ -3407,8 +3429,10 @@ public class UnifiedActivity extends Activity {
         renderNodeStats(); renderNodeCards();
     }
 
+    /** v6.5.4：和 CHM / MEF 一样，启动动作由前台服务承载，用户不需要管「内核」。 */
     private void sakuraStart() {
         String tok = net.lyu323.unified.sakura.SakuraStore.token(this);
+        if (tok.length() < 8) { toast("请先粘贴樱花访问密钥"); showPage(4, true); return; }
         String ids = net.lyu323.unified.sakura.SakuraStore.targets(this);
         if (ids.length() == 0) {
             StringBuilder b = new StringBuilder();
@@ -3419,38 +3443,48 @@ public class UnifiedActivity extends Activity {
             }
             ids = b.toString();
         }
-        if (ids.length() == 0) { toast("先在设置里粘贴密钥并刷新官方数据"); return; }
-        net.lyu323.unified.sakura.SakuraKernel.start(this, tok, ids);
-        logEx("樱花", "I", "启动请求 · -f 密钥:" + ids + " · "
-                + net.lyu323.unified.sakura.SakuraKernel.reason());
-        toast(net.lyu323.unified.sakura.SakuraKernel.reason().length() > 0
-                ? net.lyu323.unified.sakura.SakuraKernel.reason() : "已请求启动樱花内核");
+        if (ids.length() == 0) { toast("先在「我的 → SAK」刷新官方数据"); return; }
+        net.lyu323.unified.sakura.SakuraStore.setTargets(this, ids);
+        net.lyu323.unified.sakura.SakuraService.startTunnels(this, ids);
+        logEx("樱花", "I", "启动请求 · 前台服务 · 目标 " + ids
+                + " 条隧道 · " + net.lyu323.unified.sakura.SakuraKernel.diag(this));
+        toast("已请求启动 " + ids.split(",").length + " 条樱花隧道");
         new android.os.Handler().postDelayed(new Runnable() {
             @Override public void run() {
                 syncSakuraLocalStates(); renderUser(); renderTunnelCards();
+                pullSakuraRemote();   // 官方在线状态常延迟，启动后主动回查一次
             }
-        }, 900);
+        }, 3500);
+        new android.os.Handler().postDelayed(new Runnable() {
+            @Override public void run() { pullSakuraRemote(); renderTunnelCards(); }
+        }, 9000);
     }
 
     private void sakuraStop() {
+        net.lyu323.unified.sakura.SakuraService.stopTunnels(this);
         net.lyu323.unified.sakura.SakuraKernel.stop(this);
-        logEx("樱花", "I", "已请求停止樱花内核");
+        logEx("樱花", "I", "已请求停止全部樱花隧道");
         toast("已停止");
         syncSakuraLocalStates(); renderUser(); renderTunnelCards();
     }
 
-    /** 把樱花内核的真实运行状态回写到 SAK 卡片，返回是否有变化（供签名短路）。 */
+    /**
+     * v6.5.4：把樱花前台服务的真实状态回写到 SAK 卡片。
+     * 用户没点停止之前，即使内核正在 30 秒重连窗口，也保持「连接中」而不是闪成未运行；
+     * c.local 只放本机短语，状态行自己拼「官方 X · 本机 Y」，不再重复两遍。
+     */
     private boolean syncSakuraLocalStates() {
-        boolean run = net.lyu323.unified.sakura.SakuraKernel.isRunning();
+        boolean wanted = net.lyu323.unified.sakura.SakuraStore.running(this);
+        boolean proc = net.lyu323.unified.sakura.SakuraKernel.isRunning();
         String tg = net.lyu323.unified.sakura.SakuraStore.targets(this);
         boolean changed = false;
         for (int i = 0; i < cards.size(); i++) {
             Card c = cards.get(i);
             if (!"SAK".equals(c.src)) continue;
-            boolean on = run && (tg.length() == 0
-                    || ("," + tg + ",").contains("," + c.id + ","));
-            String local = "官方 " + (c.official.contains("在线") ? "在线" : "离线")
-                    + "  ·  本机 " + (on ? "运行中" : "未运行");
+            boolean covered = tg.length() == 0
+                    || ("," + tg + ",").contains("," + c.id + ",");
+            boolean on = wanted && covered;
+            String local = !on ? "" : proc ? "本机运行中" : "本机连接中 · SAK";
             if (c.running != on || !local.equals(c.local)) {
                 c.running = on; c.local = local; changed = true;
             }
@@ -3469,7 +3503,7 @@ public class UnifiedActivity extends Activity {
         hd.setPadding(dp(13), dp(3), dp(13), dp(7));
         inner.addView(hd, new LinearLayout.LayoutParams(MATCH, WRAP));
         final String[] items = {"查看详情", "复制访问地址", "设为启动目标",
-                "启动内核", "停止内核", "打开官网"};
+                "启动这条", "停止这条", "打开官网"};
         final Runnable[] acts = {
             new Runnable() { @Override public void run() { tunnelDetail(c); } },
             new Runnable() { @Override public void run() {
@@ -3478,7 +3512,7 @@ public class UnifiedActivity extends Activity {
             new Runnable() { @Override public void run() {
                 net.lyu323.unified.sakura.SakuraStore.setTargets(UnifiedActivity.this, c.id);
                 toast("已设为启动目标 #" + c.id); } },
-            new Runnable() { @Override public void run() { sakuraStart(); } },
+            new Runnable() { @Override public void run() { startSakuraFor(c); } },
             new Runnable() { @Override public void run() { sakuraStop(); } },
             new Runnable() { @Override public void run() { openUrl("https://www.natfrp.com"); } }
         };
@@ -6296,7 +6330,8 @@ public class UnifiedActivity extends Activity {
 
     private String readLogText() {
         StringBuilder b = new StringBuilder();
-        String[] files = {"runtime.log", "runtime_chm.log", "runtime_mef.log"};
+        String[] files = {"runtime.log", "runtime_chm.log", "runtime_mef.log",
+                net.lyu323.unified.sakura.SakuraKernel.LOG_FILE};
         for (int k = 0; k < files.length; k++) {
             java.io.File f = new java.io.File(getFilesDir(), files[k]);
             if (!f.exists()) continue;
@@ -6311,7 +6346,8 @@ public class UnifiedActivity extends Activity {
     }
     private java.util.List<String> logLines() {
         java.util.ArrayList<String> raw = new java.util.ArrayList<String>();
-        String[] files = {"runtime.log", "runtime_chm.log", "runtime_mef.log"};
+        String[] files = {"runtime.log", "runtime_chm.log", "runtime_mef.log",
+                net.lyu323.unified.sakura.SakuraKernel.LOG_FILE};
         for (int k = 0; k < files.length; k++) {
             java.io.File f = new java.io.File(getFilesDir(), files[k]);
             if (!f.exists()) continue;
@@ -6336,7 +6372,8 @@ public class UnifiedActivity extends Activity {
                 return today + " 00:00:00";
             }
         });
-        int from = Math.max(0, raw.size() - 80);
+        int cap = sp.getBoolean("logDetail", true) ? 600 : 80;
+        int from = Math.max(0, raw.size() - cap);
         return new java.util.ArrayList<String>(raw.subList(from, raw.size()));
     }
     private String levelOf(String s) {
@@ -6353,6 +6390,13 @@ public class UnifiedActivity extends Activity {
     }
     private static boolean isKnownTag(String t) {
         String l = t.toLowerCase();
+        // v6.5.4：logEx 的业务标签是中文短词，之前一律被判「本机守护进程」，日志页看不到来源
+        String[] tags = {"樱花", "隧道", "节点", "配置", "内核", "网站", "绑定", "系统", "网络",
+                "启动器", "登录", "主题", "置顶", "流量趋势", "功能", "社区", "面板", "权限",
+                "设置", "校准", "隐私", "核心", "状态", "保活", "站点", "樱花内核", "MEF同步",
+                "MEF登录", "MEF配置", "MEF编辑", "MEF签到", "MEF", "日志"};
+        for (String k : tags) if (t.contains(k)) return true;
+        if (t.length() >= 2 && t.length() <= 8 && t.matches("[\u4e00-\u9fa5A-Za-z]+")) return true;
         return l.contains("service") || l.contains("daemon") || l.contains("frpc")
                 || t.contains("\u5b88\u62a4") || t.equals("APP")
                 || l.contains("chm") || l.contains("oauth")
@@ -6429,6 +6473,7 @@ public class UnifiedActivity extends Activity {
     }
 
     private void flushLogPulse() {
+        try { net.lyu323.unified.sakura.SakuraKernel.trimDisk(this); } catch (Throwable ignored) {}
         try {
             String ts = new java.text.SimpleDateFormat("yyyy/MM/dd HH:mm:ss", java.util.Locale.getDefault())
                     .format(new java.util.Date());
@@ -6442,61 +6487,99 @@ public class UnifiedActivity extends Activity {
 
     private void renderLog() { flushLogPulse();
         if (eventListV == null) return;
+        final int epoch = ++logEpoch;
+        finishRefresh();
         eventListV.removeAllViews();
-        java.util.List<String> lines = logLines();
+        final java.util.List<String> lines = logLines();
+        final boolean detail = sp.getBoolean("logDetail", true);
+        // 顶部模式切换：默认详细，把所有引擎与隧道级日志都摆出来
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(12), dp(10), dp(12), dp(10));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(SOFT); bg.setCornerRadius(dp(12)); bg.setStroke(1, LINE);
+        bar.setBackground(bg);
+        TextView info = sub((detail ? "详细 · 共 " + lines.size() + " 条 · 全部引擎"
+                : "简洁 · 最近 60 条") + "  ·  内核输出已并入", 10);
+        info.setTextColor(MUTED);
+        bar.addView(info, new LinearLayout.LayoutParams(0, WRAP, 1));
+        TextView sw = sub(detail ? "切简洁" : "看全部", 11);
+        sw.setTextColor(ACCENT); sw.setTypeface(Typeface.DEFAULT_BOLD);
+        sw.setPadding(dp(10), dp(4), dp(2), dp(4));
+        bar.addView(sw, new LinearLayout.LayoutParams(WRAP, WRAP));
+        sw.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                sp.edit().putBoolean("logDetail", !sp.getBoolean("logDetail", true)).commit();
+                renderLog();
+            }
+        });
+        eventListV.addView(bar, lp(0, 4));
         if (lines.isEmpty()) {
-            eventListV.addView(sub("\u6682\u65e0\u8fd0\u884c\u65e5\u5fd7\uff0c\u542f\u52a8\u4e00\u6b21\u96a7\u9053\u540e\u4f1a\u5728\u8fd9\u91cc\u8bb0\u5f55", 11), lp(0, 4));
+            eventListV.addView(sub("暂无运行日志，启动一次隧道后会在这里记录", 11), lp(0, 4));
             finishRefresh();
             return;
         }
-        int first = Math.max(0, lines.size() - 60);
-        for (int i = lines.size() - 1; i >= first; i--) {
-            LogLine l = parseLine(lines.get(i));
-            LinearLayout c = new LinearLayout(this);
-            c.setOrientation(LinearLayout.VERTICAL);
-            c.setPadding(dp(11), dp(8), dp(11), dp(8));
-            GradientDrawable g = new GradientDrawable();
-            g.setColor(CARD); g.setCornerRadius(dp(12)); g.setStroke(1, LINE);
-            c.setBackground(g);
-
-            LinearLayout head = row(null);
-            head.setGravity(Gravity.CENTER_VERTICAL);
-            TextView tv = title(l.tag, 11, true);
-            tv.setSingleLine(true);
-            tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            head.addView(tv, new LinearLayout.LayoutParams(0, WRAP, 1));
-            head.addView(sub(l.time, 9), new LinearLayout.LayoutParams(WRAP, WRAP));
-            TextView chipV = chip(l.level);
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(WRAP, WRAP);
-            cp.leftMargin = dp(7); head.addView(chipV, cp);
-            c.addView(head, new LinearLayout.LayoutParams(MATCH, WRAP));
-
-            TextView body = title(l.msg, 11, false);
-            body.setMaxLines(6);
-            body.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            body.setLineSpacing(dp(2), 1f);
-            body.setTextColor(TEXT);
-            c.addView(body, lp(0, 5));
-            if (l.parts != null) {
-                for (int q = 1; q < l.parts.length; q++) {
-                    String seg = l.parts[q].trim();
-                    if (seg.length() == 0) continue;
-                    boolean reason = seg.startsWith("\u539f\u56e0") || seg.startsWith("\u6821\u9a8c");
-                    TextView ex = sub(seg, 10);
-                    ex.setTextColor(reason ? 0xFFB05A6E : 0xFF6B7E93);
-                    ex.setLineSpacing(dp(2), 1f);
-                    GradientDrawable eg = new GradientDrawable();
-                    eg.setColor(reason ? PINK : SOFT);
-                    eg.setCornerRadius(dp(7));
-                    ex.setBackground(eg);
-                    ex.setPadding(dp(7), dp(5), dp(7), dp(5));
-                    c.addView(ex, lp(0, 4));
-                }
+        final int limit = detail ? 240 : 60;
+        final int[] idx = {lines.size() - 1};
+        final int last = Math.max(0, lines.size() - limit);
+        final Runnable[] batch = new Runnable[1];
+        batch[0] = new Runnable() {
+            @Override public void run() {
+                if (epoch != logEpoch || eventListV == null) return;
+                int end = Math.max(last, idx[0] - 39);
+                for (; idx[0] >= end; idx[0]--) addLogCard(parseLine(lines.get(idx[0])));
+                if (idx[0] >= last) h.postDelayed(batch[0], 16);
+                else finishRefresh();
             }
-            eventListV.addView(c, lp(0, 6));
-        }
-        finishRefresh();
+        };
+        batch[0].run();
     }
+
+    /** 单张日志卡：时间 / 级别 / 来源 / 正文 / 结构化原因建议。 */
+    private void addLogCard(LogLine l) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(11), dp(8), dp(11), dp(8));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(CARD); g.setCornerRadius(dp(12)); g.setStroke(1, LINE);
+        c.setBackground(g);
+        LinearLayout head = row(null);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView tv = title(l.tag, 11, true);
+        tv.setSingleLine(true);
+        tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        head.addView(tv, new LinearLayout.LayoutParams(0, WRAP, 1));
+        head.addView(sub(l.time, 9), new LinearLayout.LayoutParams(WRAP, WRAP));
+        TextView chipV = chip(l.level);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(WRAP, WRAP);
+        cp.leftMargin = dp(7); head.addView(chipV, cp);
+        c.addView(head, new LinearLayout.LayoutParams(MATCH, WRAP));
+        TextView body = title(l.msg, 11, false);
+        body.setMaxLines(6);
+        body.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        body.setLineSpacing(dp(2), 1f);
+        body.setTextColor(TEXT);
+        c.addView(body, lp(0, 5));
+        if (l.parts != null) {
+            for (int q = 1; q < l.parts.length; q++) {
+                String seg = l.parts[q].trim();
+                if (seg.length() == 0) continue;
+                boolean reason = seg.startsWith("原因") || seg.startsWith("校验");
+                TextView ex = sub(seg, 10);
+                ex.setTextColor(reason ? 0xFFB05A6E : 0xFF6B7E93);
+                ex.setLineSpacing(dp(2), 1f);
+                GradientDrawable eg = new GradientDrawable();
+                eg.setColor(reason ? PINK : SOFT);
+                eg.setCornerRadius(dp(7));
+                ex.setBackground(eg);
+                ex.setPadding(dp(7), dp(5), dp(7), dp(5));
+                c.addView(ex, lp(0, 4));
+            }
+        }
+        eventListV.addView(c, lp(0, 6));
+    }
+
     private String timeOf(String s) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,2}:\\d{2}(?::\\d{2})?)").matcher(s);
         if (m.find()) return m.group(1);
@@ -6504,7 +6587,8 @@ public class UnifiedActivity extends Activity {
     }
 
     private void clearLog() {
-        String[] fs = {"runtime.log", "runtime_chm.log"};
+        String[] fs = {"runtime.log", "runtime_chm.log", "runtime_mef.log",
+                net.lyu323.unified.sakura.SakuraKernel.LOG_FILE};
         for (int i = 0; i < fs.length; i++)
             try { new java.io.File(getFilesDir(), fs[i]).delete(); } catch (Throwable ignored) {}
         logEx("系统", "I", "日志已清空（含内核日志）"); renderLog();
@@ -8579,7 +8663,7 @@ public class UnifiedActivity extends Activity {
     private void loginDialog() {
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
-        b.setPadding(dp(20), dp(6), dp(20), dp(4));
+        b.setPadding(dp(20), dp(8), dp(20), dp(8));
 
         // 标题区收进自定义布局：字号、字重、说明与分隔线完全可控，不再吃系统 Title 的样式
         TextView h = title("账号登录", 19, true);
@@ -8635,7 +8719,11 @@ public class UnifiedActivity extends Activity {
         cancel.setText("取消"); cancel.setTextSize(13);
         cancel.setTypeface(Typeface.DEFAULT_BOLD);
         cancel.setTextColor(ACCENT);
-        cancel.setPadding(dp(16), dp(7), dp(4), dp(7));
+        cancel.setPadding(dp(18), dp(8), dp(6), dp(8));
+        GradientDrawable cg = new GradientDrawable();
+        cg.setColor(net.lyu323.unified.Theme.alpha(ACCENT, 0x14));
+        cg.setCornerRadius(dp(11));
+        cancel.setBackground(cg);
         foot.addView(cancel);
         b.addView(foot, new LinearLayout.LayoutParams(MATCH, WRAP));
 
@@ -8682,7 +8770,7 @@ public class UnifiedActivity extends Activity {
         t.setPadding(dp(9), 0, 0, 0);
         r.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1));
         TextView tailV = sub(tail, 10);
-        tailV.setTextColor(net.lyu323.unified.Theme.alpha(MUTED, 0xB0));
+        tailV.setTextColor(net.lyu323.unified.Theme.alpha(MUTED, 0x90));
         r.addView(tailV, new LinearLayout.LayoutParams(WRAP, WRAP));
         return r;
     }
@@ -8738,13 +8826,11 @@ public class UnifiedActivity extends Activity {
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             t.setPadding(dp(6), dp(9), dp(6), dp(9));
             int lm = net.lyu323.unified.Theme.navMaterial(this);
-            if (lm != 0) {
-                t.setBackground(glassDrawable(this, 12f, lm == 2,
-                        (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f), 14));
-            } else {
+            if (lm != 0) t.setBackground(loginSoftGlass(this, lm == 2));
+            else {
                 GradientDrawable g = new GradientDrawable();
-                g.setColor(SOFT); g.setCornerRadius(dp(12));
-                g.setStroke(1, net.lyu323.unified.Theme.alpha(LINE, 0x80));
+                g.setColor(SOFT); g.setCornerRadius(dp(13));
+                g.setStroke(1, net.lyu323.unified.Theme.alpha(LINE, 0x70));
                 t.setBackground(g);
             }
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(38), 1);
@@ -8754,6 +8840,28 @@ public class UnifiedActivity extends Activity {
             loginPress(t);
         }
         return r;
+    }
+
+    /** 次要胶囊的轻玻璃：1px 淡边 + 顶部高光，和主方式卡的 2px 轮廓拉开层级。 */
+    private static Drawable loginSoftGlass(Context c, boolean glow) {
+        boolean dark = net.lyu323.unified.Theme.of(c).darkSkin;
+        int tint = dark ? 0xFF1C222B : 0xFFE9ECF1;
+        int edge = dark ? 0xFFDDE6F4 : 0xFF8592A6;
+        int a = (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(c) / 100f);
+        GradientDrawable body = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{net.lyu323.unified.Theme.alpha(tint, Math.min(255, a + 6)),
+                          net.lyu323.unified.Theme.alpha(tint, Math.max(0, a - 4))});
+        body.setCornerRadius(gdp(c, 13));
+        body.setStroke(1, net.lyu323.unified.Theme.alpha(edge, 0x70));
+        GradientDrawable hi = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{net.lyu323.unified.Theme.alpha(0xFFFFFFFF, 0x3A),
+                          net.lyu323.unified.Theme.alpha(0xFFFFFFFF, 0)});
+        hi.setCornerRadius(gdp(c, 11));
+        LayerDrawable ld = new LayerDrawable(new Drawable[]{body, hi});
+        ld.setLayerInset(1, 2, 2, 2, gdp(c, 8));
+        return ld;
     }
 
     /** 轻按反馈：只在视觉层做 0.97 缩放，不改变任何业务逻辑。 */
@@ -9557,27 +9665,30 @@ public class UnifiedActivity extends Activity {
         else stopChm(c);
     }
 
-    /** v6.5.3：SAK 卡片的「启动」不再误落到 CHM 的 token 校验上。 */
+    /** v6.5.4：SAK 卡片「启动」= 设目标 + 拉起前台服务，和另外两引擎的体感一致。 */
     private void startSakuraFor(final Card c) {
         String tok = net.lyu323.unified.sakura.SakuraStore.token(this);
         if (tok.length() < 8) {
             toast("请先在「我的 → SAK」粘贴樱花访问密钥"); showPage(4, true); return;
         }
         String old = net.lyu323.unified.sakura.SakuraStore.targets(this);
+        boolean wanted = net.lyu323.unified.sakura.SakuraStore.running(this);
         boolean covered = old.length() == 0
                 || ("," + old + ",").contains("," + c.id + ",");
-        if (net.lyu323.unified.sakura.SakuraKernel.isRunning() && covered) {
+        if (wanted && covered && old.length() > 0) {
             syncSakuraLocalStates(); toast("该隧道已在运行中"); return;
         }
         net.lyu323.unified.sakura.SakuraStore.setTargets(this, c.id);
-        if (net.lyu323.unified.sakura.SakuraKernel.isRunning()) {
-            sakuraStop();
+        if (wanted) {
+            net.lyu323.unified.sakura.SakuraService.stopTunnels(this);
+            net.lyu323.unified.sakura.SakuraKernel.stop(this);
             new android.os.Handler().postDelayed(new Runnable() {
                 @Override public void run() { sakuraStart(); }
-            }, 400);
+            }, 600);
         } else sakuraStart();
-        logEx("樱花", "I", "从隧道卡片启动 #" + c.id + " · " + c.name);
-        toast("已请求启动樱花隧道 #" + c.id);
+        logEx("隧道", "I", "樱花 启动请求 · #" + c.id + " " + c.name
+                + " · 本地 " + (c.extra.length() > 0 ? c.extra : "—") + " · 地址 " + c.domain);
+        toast("已请求启动 #" + c.id);
     }
 
     /** 第十四步：多隧道。本机维护「已启动集合」，按节点分组拉官方配置；
