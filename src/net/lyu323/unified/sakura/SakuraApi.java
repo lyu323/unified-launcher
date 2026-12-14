@@ -119,6 +119,70 @@ public final class SakuraApi {
         return SakuraNet.get("/tunnel/traffic?id=" + java.net.URLEncoder.encode(tunnelId, "UTF-8"), token);
     }
 
+    /**
+     * GET /user/traffic_history：官方每日流量历史。
+     * 文档返回 [[时间段, 流量消耗, 流量剩余], ...]，type=day 时时间段为日期。
+     */
+    public static JSONArray trafficHistory(String token, String type) throws Exception {
+        String s = SakuraNet.get("/user/traffic_history?type="
+                + java.net.URLEncoder.encode(type, "UTF-8"), token);
+        try { return new JSONArray(s); } catch (Throwable ignored) {}
+        JSONArray a = arrayOf(s, "data", "history", "list");
+        return a;
+    }
+
+    /** 把官方三元组解析成 日期 → [消耗, 剩余]；非 day 粒度丢弃，避免污染日期轴。 */
+    public static java.util.LinkedHashMap<String, long[]> parseTrafficHistory(String raw) {
+        java.util.LinkedHashMap<String, long[]> out = new java.util.LinkedHashMap<String, long[]>();
+        if (raw == null || raw.length() == 0) return out;
+        try {
+            JSONArray a = new JSONArray(raw);
+            for (int i = 0; i < a.length(); i++) {
+                JSONArray p = a.optJSONArray(i);
+                if (p == null || p.length() < 2) continue;
+                String day = p.optString(0, "");
+                // 只认 YYYY-MM-DD（官方 day 粒度），week/month 形式不进每日趋势
+                if (!day.matches("\\d{4}-\\d{2}-\\d{2}.*")) continue;
+                String key = day.substring(0, 10);
+                long used = 0, left = 0;
+                try { used = Long.parseLong(String.valueOf(p.opt(1))); }
+                catch (Throwable ignored) { try { used = (long) p.optDouble(1, 0); } catch (Throwable ignored2) {} }
+                if (p.length() > 2) try { left = Long.parseLong(String.valueOf(p.opt(2))); }
+                catch (Throwable ignored) { try { left = (long) p.optDouble(2, 0); } catch (Throwable ignored2) {} }
+                out.put(key, new long[]{Math.max(0, used), Math.max(0, left)});
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    /**
+     * GET /tunnel/traffic 返回 Timestamp[Traffic] 对象（Unix 秒 → 流量字节）。
+     * 当 /user/traffic_history 无可用日粒度数据时，按天聚合作为每日趋势兜底。
+     */
+    public static java.util.LinkedHashMap<String, long[]> parseTunnelTraffic(String raw) {
+        java.util.LinkedHashMap<String, long[]> out = new java.util.LinkedHashMap<String, long[]>();
+        if (raw == null || raw.length() == 0) return out;
+        try {
+            JSONObject o = new JSONObject(raw);
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA);
+            Iterator<String> it = o.keys();
+            while (it.hasNext()) {
+                String ts = it.next();
+                long sec;
+                try { sec = Long.parseLong(ts); } catch (Throwable t) { continue; }
+                if (sec < 1000000000L && sec > 0) sec *= 1000L;  // 兼容毫秒/秒两种写法
+                long bytes = 0;
+                try { bytes = (long) o.optDouble(ts, 0); } catch (Throwable ignored) {}
+                if (bytes <= 0) continue;
+                String day = f.format(new java.util.Date(sec));
+                long[] v = out.get(day);
+                if (v == null) out.put(day, new long[]{bytes, 0});
+                else v[0] += bytes;
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
     /** GET /system/clients：官方客户端软件信息，用于核对内置内核版本。 */
     public static JSONObject systemClients() throws Exception {
         return new JSONObject(SakuraNet.get("/system/clients", null));

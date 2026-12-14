@@ -279,6 +279,19 @@ public final class QQLogin {
         } finally { if (c != null) try { c.disconnect(); } catch (Throwable ignored) {} }
     }
 
+    /** v6.5.11：卡面只要 QQ 号（官方 openid）、登录时间、过期时间。 */
+    public static String shortLine(Context c) {
+        String oid = openId(c);
+        return oid.length() > 0 ? "QQ 号 " + mask(oid) + "  ·  openid" : "QQ 号 —（官方返回 openid）";
+    }
+    public static String timeLine(Context c) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault());
+        long at = loginAt(c), exp = expiresAt(c);
+        String login = at > 0 ? f.format(new java.util.Date(at)) : "—";
+        String until = exp == 0 ? "长期有效" : f.format(new java.util.Date(exp));
+        return "登录 " + login + "  ·  有效至 " + until;
+    }
+
     public static String statusLine(Context c) {
         if (!logged(c)) return "未授权  ·  APP ID " + APP_ID;
         String nick = nickname(c);

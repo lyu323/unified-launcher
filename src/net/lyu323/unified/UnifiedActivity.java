@@ -125,6 +125,7 @@ public class UnifiedActivity extends Activity {
     private final java.util.LinkedHashMap<String, long[]> dailyFlow = new java.util.LinkedHashMap<String, long[]>();
     /** ME Frp 官方 /auth/user/trafficStats 的每日流量，与 CHM 分色展示。 */
     private final java.util.LinkedHashMap<String, long[]> mefDailyFlow = new java.util.LinkedHashMap<String, long[]>();
+    private final java.util.LinkedHashMap<String, long[]> sakDailyFlow = new java.util.LinkedHashMap<String, long[]>();
     private TextView setWifiV, setBatteryV;
     private LinearLayout setBoxV;
     private boolean autoBootDone = false;
@@ -2549,8 +2550,7 @@ public class UnifiedActivity extends Activity {
         renderUser();
         renderTrend();
         renderSecurity();
-        pullDailyFlow();
-        pullMefDailyFlow();
+        pullAllDailyFlow();
     }
 
     // ================================================================ 每日用量趋势（图4，真实数据）
@@ -2580,7 +2580,7 @@ public class UnifiedActivity extends Activity {
                     try { if (trendPopup != null) trendPopup.dismiss(); } catch (Throwable ignored) {}
                     trendDays = opts[idx];
                     renderTrend();
-                    pullMefDailyFlow();
+                    pullAllDailyFlow();
                 }
             });
             box.addView(t, new LinearLayout.LayoutParams(MATCH, WRAP));
@@ -2601,6 +2601,116 @@ public class UnifiedActivity extends Activity {
         try { pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, loc[1] + anchor.getHeight() + dp(2)); }
         catch (Throwable t) { toast("\u65e0\u6cd5\u5c55\u5f00\uff1a" + t.getMessage()); return; }
         trendPopup = pw;
+    }
+
+    /**
+     * v6.5.11：每日用量引擎注册表。
+     * 以后接入新引擎只需：① 这里加一行 ② 加一个 dailyFlow map ③ 加一个 pull 方法，
+     * 图例、累计、柱状图、明细、空态、登录态提示全部自动带上，不再漏引擎。
+     */
+    private static final String[] TREND_ENGINES = {"CHM", "MEF", "SAK"};
+    private static final String[] TREND_LABELS = {"ChmlFrp", "ME Frp", "Sakura Frp"};
+    private static final String[] TREND_SHORT = {"CHM", "ME", "SAK"};
+    private java.util.LinkedHashMap<String, long[]> trendSeries(String eng) {
+        if ("MEF".equals(eng)) return mefDailyFlow;
+        if ("SAK".equals(eng)) return sakDailyFlow;
+        return dailyFlow;
+    }
+    /** 引擎专属色：粉(主题)、蓝、暖橙；后续新引擎自动取备用紫。 */
+    private int trendColor(String eng) {
+        if ("MEF".equals(eng)) return 0xFF9BBDE8;
+        if ("SAK".equals(eng)) return 0xFFE0A45C;
+        if (!"CHM".equals(eng)) return 0xFFB39DDB;
+        return ACCENT;
+    }
+    /** CHM/MEF 的 [入,出] 求和；SAK 官方三元组是 [消耗,剩余]，只取消耗。 */
+    private long trendValue(String eng, String day) {
+        long[] v = trendSeries(eng).get(day);
+        if (v == null) return 0;
+        if ("SAK".equals(eng)) return Math.max(0, v[0]);
+        return totalOf(v);
+    }
+    private boolean trendLogged(String eng) {
+        try {
+            if ("CHM".equals(eng)) return token().length() > 0;
+            if ("MEF".equals(eng)) return net.lyu323.unified.mef.MefStore.logged(this);
+            if ("SAK".equals(eng)) return net.lyu323.unified.sakura.SakuraStore.logged(this);
+        } catch (Throwable ignored) {}
+        return false;
+    }
+    /** 统一入口：任何新引擎的拉取方法挂这里即可。 */
+    private void pullAllDailyFlow() {
+        try { pullDailyFlow(); } catch (Throwable ignored) {}
+        try { pullMefDailyFlow(); } catch (Throwable ignored) {}
+        try { pullSakuraDailyFlow(); } catch (Throwable ignored) {}
+    }
+    /** 官方 GET /user/traffic_history?type=day → [[日期, 消耗, 剩余], ...]；失败回放本机缓存。 */
+    private void pullSakuraDailyFlow() {
+        final String t = net.lyu323.unified.sakura.SakuraStore.token(this);
+        if (t.length() == 0) {
+            applySakFlow(net.lyu323.unified.sakura.SakuraApi.parseTrafficHistory(
+                    net.lyu323.unified.sakura.SakuraStore.sp(this)
+                            .getString(net.lyu323.unified.sakura.SakuraStore.K_TRAFFIC, "")), "本机缓存");
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String body = "", note = "官方 /user/traffic_history?type=day";
+                try {
+                    body = net.lyu323.unified.sakura.SakuraApi.trafficHistory(t, "day").toString();
+                    net.lyu323.unified.sakura.SakuraStore.sp(UnifiedActivity.this).edit()
+                            .putString(net.lyu323.unified.sakura.SakuraStore.K_TRAFFIC, body).commit();
+                } catch (final Throwable e) {
+                    body = net.lyu323.unified.sakura.SakuraStore.sp(UnifiedActivity.this)
+                            .getString(net.lyu323.unified.sakura.SakuraStore.K_TRAFFIC, "");
+                    note = "官方接口失败，回放本机缓存：" + e.getMessage();
+                }
+                java.util.LinkedHashMap<String, long[]> got =
+                        net.lyu323.unified.sakura.SakuraApi.parseTrafficHistory(body);
+                // 官方 /user/traffic_history 无日粒度数据时，按隧道 Timestamp[Traffic] 聚合兜底
+                if (got.isEmpty()) got = sakuraTunnelTrafficFallback(t);
+                final java.util.LinkedHashMap<String, long[]> map = got;
+                final String src = note;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { applySakFlow(map, src); }
+                });
+            }
+        }, "sak-traffic").start();
+    }
+    /** 逐隧道拉官方 Timestamp[Traffic]，按天合并；最多 10 条，避免请求风暴。 */
+    private java.util.LinkedHashMap<String, long[]> sakuraTunnelTrafficFallback(String token) {
+        java.util.LinkedHashMap<String, long[]> out = new java.util.LinkedHashMap<String, long[]>();
+        try {
+            org.json.JSONArray ts = new org.json.JSONArray(
+                    net.lyu323.unified.sakura.SakuraStore.sp(this)
+                            .getString("tunnels_cache", "[]"));
+            int n = Math.min(ts.length(), 10);
+            for (int i = 0; i < n; i++) {
+                org.json.JSONObject o = ts.optJSONObject(i);
+                if (o == null) continue;
+                String id = net.lyu323.unified.sakura.SakuraApi.tunnelRow(o)[0];
+                if (id.length() == 0) continue;
+                try {
+                    java.util.LinkedHashMap<String, long[]> m =
+                            net.lyu323.unified.sakura.SakuraApi.parseTunnelTraffic(
+                                    net.lyu323.unified.sakura.SakuraApi.traffic(token, id));
+                    for (java.util.Map.Entry<String, long[]> e : m.entrySet()) {
+                        long[] v = out.get(e.getKey());
+                        if (v == null) out.put(e.getKey(), new long[]{e.getValue()[0], 0});
+                        else v[0] += e.getValue()[0];
+                    }
+                } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
+    private void applySakFlow(java.util.LinkedHashMap<String, long[]> map, String src) {
+        sakDailyFlow.clear(); sakDailyFlow.putAll(map);
+        logDiag("I", "流量趋势", "Sakura Frp 每日流量就绪 · " + map.size() + " 天 · 来源 " + src,
+                map.isEmpty() ? "官方未返回 day 粒度的流量历史" : "已与其余引擎按日期合并展示",
+                "每日用量趋势随引擎注册自动纳入 SAK");
+        renderTrend();
     }
 
     private void renderTrend() {
@@ -2628,72 +2738,90 @@ public class UnifiedActivity extends Activity {
         head.addView(sw, new LinearLayout.LayoutParams(WRAP, WRAP));
         c.addView(head, new LinearLayout.LayoutParams(MATCH, WRAP));
 
-        // 双引擎日期并集，按日期排序
+        // 全引擎日期并集，按日期排序
         java.util.TreeSet<String> all = new java.util.TreeSet<String>();
-        all.addAll(dailyFlow.keySet()); all.addAll(mefDailyFlow.keySet());
+        for (int e = 0; e < TREND_ENGINES.length; e++)
+            all.addAll(trendSeries(TREND_ENGINES[e]).keySet());
         java.util.ArrayList<String> keys = new java.util.ArrayList<String>(all);
         int from = Math.max(0, keys.size() - trendDays);
         java.util.List<String> use = keys.subList(from, keys.size());
-        long sumChm = 0, sumMef = 0, max = 1;
+        long[] sums = new long[TREND_ENGINES.length];
+        long max = 1;
         for (int i = 0; i < use.size(); i++) {
             String k = use.get(i);
-            long a = totalOf(dailyFlow.get(k)), b = totalOf(mefDailyFlow.get(k));
-            sumChm += a; sumMef += b;
-            if (a + b > max) max = a + b;
+            long tot = 0;
+            for (int e = 0; e < TREND_ENGINES.length; e++) {
+                long v = trendValue(TREND_ENGINES[e], k);
+                sums[e] += v; tot += v;
+            }
+            if (tot > max) max = tot;
         }
-        c.addView(sub("\u8fd1 " + trendDays + " \u5929\u7d2f\u8ba1\uff1aCHM " + humanBytes(String.valueOf(sumChm))
-                + "  \u00b7  ME " + humanBytes(String.valueOf(sumMef))
-                + "  \u00b7  \u5408\u8ba1 " + humanBytes(String.valueOf(sumChm + sumMef)), 11), lp(0, 10));
+        StringBuilder sumTxt = new StringBuilder("\u8fd1 " + trendDays + " \u5929\u7d2f\u8ba1\uff1a");
+        long grand = 0;
+        for (int e = 0; e < TREND_ENGINES.length; e++) {
+            grand += sums[e];
+            if (e > 0) sumTxt.append("  \u00b7  ");
+            sumTxt.append(TREND_SHORT[e]).append(' ').append(humanBytes(String.valueOf(sums[e])));
+        }
+        sumTxt.append("  \u00b7  \u5408\u8ba1 ").append(humanBytes(String.valueOf(grand)));
+        c.addView(sub(sumTxt.toString(), 11), lp(0, 10));
         c.addView(trendLegend(), lp(0, 8));
         if (!use.isEmpty()) c.addView(trendChart(use, max), lp(0, 12));
 
-        boolean chmLogged = false, mefLogged = false;
-        try { chmLogged = token().length() > 0; } catch (Throwable ignored) {}
-        try { mefLogged = net.lyu323.unified.mef.MefStore.logged(this); } catch (Throwable ignored) {}
+        boolean anyLogged = false;
+        for (int e = 0; e < TREND_ENGINES.length; e++)
+            if (trendLogged(TREND_ENGINES[e])) anyLogged = true;
         if (use.isEmpty()) {
-            String why = !chmLogged && !mefLogged
-                    ? "\u767b\u5f55 ChmlFrp \u6216 ME Frp \u540e\u5c55\u793a\u8fd1 " + trendDays + " \u5929\u7684\u6d41\u91cf\u8d70\u52bf"
-                    : "\u4e24\u8fb9\u5b98\u65b9\u90fd\u8fd8\u672a\u8fd4\u56de\u6bcf\u65e5\u6d41\u91cf\u8bb0\u5f55\uff0c\u6709\u6570\u636e\u540e\u4f1a\u81ea\u52a8\u7ed8\u5236";
+            String why = !anyLogged
+                    ? "\u767b\u5f55\u4efb\u4e00\u5f15\u64ce\u540e\u5c55\u793a\u8fd1 " + trendDays + " \u5929\u7684\u6d41\u91cf\u8d70\u52bf"
+                    : "\u5b98\u65b9\u8fd8\u672a\u8fd4\u56de\u6bcf\u65e5\u6d41\u91cf\u8bb0\u5f55\uff0c\u6709\u6570\u636e\u540e\u4f1a\u81ea\u52a8\u7ed8\u5236";
             c.addView(sub(why, 11), lp(0, 8));
-            if (!chmLogged || !mefLogged) c.addView(btn("\u53bb\u767b\u5f55", true, new View.OnClickListener() {
+            if (!anyLogged) c.addView(btn("\u53bb\u767b\u5f55", true, new View.OnClickListener() {
                 @Override public void onClick(View v) { loginDialog(); }
             }), lp(0, 10));
             trendBoxV.addView(c, lp(0, 0));
             return;
         }
         for (int i = 0; i < use.size(); i++) {
-            String k = use.get(i);
-            long a = totalOf(dailyFlow.get(k)), b = totalOf(mefDailyFlow.get(k));
+            final String k = use.get(i);
             LinearLayout line = row(null);
             line.setGravity(Gravity.CENTER_VERTICAL);
-            TextView d = sub(k, 11);
-            line.addView(d, new LinearLayout.LayoutParams(0, WRAP, 1));
-            // 双色条：粉色 = CHM，蓝色 = ME，长度按当天合计相对近 N 天最大值
+            line.addView(sub(k, 11), new LinearLayout.LayoutParams(0, WRAP, 1));
             LinearLayout bars = new LinearLayout(this);
             bars.setOrientation(LinearLayout.HORIZONTAL);
             bars.setGravity(Gravity.CENTER_VERTICAL);
-            int wa = (int) (dp(96) * a / (double) max), wb = (int) (dp(96) * b / (double) max);
-            if (a > 0 && wa < dp(3)) wa = dp(3);
-            if (b > 0 && wb < dp(3)) wb = dp(3);
-            if (wa > 0) bars.addView(trendBar(wa, ACCENT), new LinearLayout.LayoutParams(wa, dp(7)));
-            if (wb > 0) {
-                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(wb, dp(7));
-                bp.leftMargin = dp(2);
-                bars.addView(trendBar(wb, 0xFF9BBDE8), bp);
+            long tot = 0;
+            for (int e = 0; e < TREND_ENGINES.length; e++) {
+                long v = trendValue(TREND_ENGINES[e], k);
+                tot += v;
+                int w = (int) (dp(96) * v / (double) max);
+                if (v > 0 && w < dp(3)) w = dp(3);
+                if (w <= 0) continue;
+                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(w, dp(7));
+                if (bars.getChildCount() > 0) bp.leftMargin = dp(2);
+                bars.addView(trendBar(w, trendColor(TREND_ENGINES[e])), bp);
             }
             line.addView(bars, new LinearLayout.LayoutParams(dp(100), dp(7)));
-            TextView n = sub(humanBytes(String.valueOf(a + b)), 10);
+            TextView n = sub(humanBytes(String.valueOf(tot)), 10);
             LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(WRAP, WRAP);
             np.leftMargin = dp(8);
             line.addView(n, np);
             c.addView(line, new LinearLayout.LayoutParams(MATCH, WRAP));
-            if (a > 0 && b > 0)
-                c.addView(sub("CHM " + humanBytes(String.valueOf(a)) + "  \u00b7  ME " + humanBytes(String.valueOf(b)), 9), lp(0, 1));
+            StringBuilder dt = new StringBuilder();
+            int hits = 0;
+            for (int e = 0; e < TREND_ENGINES.length; e++) {
+                long v = trendValue(TREND_ENGINES[e], k);
+                if (v <= 0) continue;
+                if (hits > 0) dt.append("  \u00b7  ");
+                dt.append(TREND_SHORT[e]).append(' ').append(humanBytes(String.valueOf(v)));
+                hits++;
+            }
+            if (hits >= 2) c.addView(sub(dt.toString(), 9), lp(0, 1));
         }
         trendBoxV.addView(c, lp(0, 0));
     }
 
-    /** 真·堆叠柱状图：粉=CHM，蓝=ME；点击柱子看当天双引擎明细。宽屏可横向滑动。 */
+    /** 注册式堆叠柱状图：按 TREND_ENGINES 顺序自底向上堆叠，点击看当天各引擎明细。 */
     private View trendChart(final java.util.List<String> keys, final long max) {
         final int n = keys.size();
         final int barW = dp(18), gap = dp(9), pad = dp(12);
@@ -2713,17 +2841,16 @@ public class UnifiedActivity extends Activity {
                 float base = dp(88);
                 for (int i = 0; i < n; i++) {
                     String k = keys.get(i);
-                    long a = totalOf(dailyFlow.get(k)), b = totalOf(mefDailyFlow.get(k));
                     float x = pad + i * (barW + gap);
-                    float ha = (float) (dp(74) * a / (double) max);
-                    float hb = (float) (dp(74) * b / (double) max);
-                    if (a > 0 && ha < dp(2)) ha = dp(2);
-                    if (b > 0 && hb < dp(2)) hb = dp(2);
-                    p.setColor(ACCENT);
-                    cv.drawRoundRect(x, base - ha, x + barW, base, dp(3), dp(3), p);
-                    if (hb > 0) {
-                        p.setColor(0xFF9BBDE8);
-                        cv.drawRoundRect(x, base - ha - hb, x + barW, base - ha, dp(3), dp(3), p);
+                    float acc = 0;
+                    for (int e = 0; e < TREND_ENGINES.length; e++) {
+                        long v = trendValue(TREND_ENGINES[e], k);
+                        float h = (float) (dp(74) * v / (double) max);
+                        if (v > 0 && h < dp(2)) h = dp(2);
+                        if (h <= 0) continue;
+                        p.setColor(trendColor(TREND_ENGINES[e]));
+                        cv.drawRoundRect(x, base - acc - h, x + barW, base - acc, dp(3), dp(3), p);
+                        acc += h;
                     }
                     p.setColor(0xFF9A8790);
                     String lab = k.length() >= 5 ? k.substring(5).replace('-', '/') : k;
@@ -2737,9 +2864,11 @@ public class UnifiedActivity extends Activity {
                     int i = (int) ((ev.getX() - pad) / (barW + gap));
                     if (i >= 0 && i < n) {
                         String k = keys.get(i);
-                        long a = totalOf(dailyFlow.get(k)), b = totalOf(mefDailyFlow.get(k));
-                        toast(k + "  CHM " + humanBytes(String.valueOf(a))
-                                + "  \u00b7  ME " + humanBytes(String.valueOf(b)));
+                        StringBuilder b = new StringBuilder(k);
+                        for (int e = 0; e < TREND_ENGINES.length; e++)
+                            b.append("  ").append(TREND_SHORT[e]).append(' ')
+                             .append(humanBytes(String.valueOf(trendValue(TREND_ENGINES[e], k))));
+                        toast(b.toString());
                         return true;
                     }
                 }
@@ -2763,18 +2892,18 @@ public class UnifiedActivity extends Activity {
         v.setBackground(g);
         return v;
     }
+    /** 图例随引擎注册表生成，新引擎不用改这里。 */
     private View trendLegend() {
         LinearLayout r = row(null);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.addView(trendBar(dp(14), ACCENT), new LinearLayout.LayoutParams(dp(14), dp(7)));
-        TextView a = sub(" ChmlFrp", 10);
-        r.addView(a, new LinearLayout.LayoutParams(WRAP, WRAP));
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(14), dp(7));
-        bp.leftMargin = dp(14);
-        r.addView(trendBar(dp(14), 0xFF9BBDE8), bp);
-        TextView b = sub(" ME Frp", 10);
-        r.addView(b, new LinearLayout.LayoutParams(WRAP, WRAP));
-        TextView t = sub("\u00b7  \u6765\u81ea\u4e24\u8fb9\u5b98\u65b9\u771f\u5b9e\u6d41\u91cf", 9);
+        for (int e = 0; e < TREND_ENGINES.length; e++) {
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(14), dp(7));
+            if (e > 0) bp.leftMargin = dp(14);
+            r.addView(trendBar(dp(14), trendColor(TREND_ENGINES[e])), bp);
+            r.addView(sub(" " + TREND_LABELS[e], 10),
+                    new LinearLayout.LayoutParams(WRAP, WRAP));
+        }
+        TextView t = sub("\u00b7  \u6765\u81ea\u5404\u5f15\u64ce\u5b98\u65b9\u771f\u5b9e\u6d41\u91cf", 9);
         t.setPadding(dp(10), 0, 0, 0);
         r.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1));
         return r;
@@ -2818,8 +2947,8 @@ public class UnifiedActivity extends Activity {
     private void applyMefFlow(java.util.LinkedHashMap<String, long[]> map, String src) {
         mefDailyFlow.clear(); mefDailyFlow.putAll(map);
         logDiag("I", "流量趋势", "ME Frp 每日流量就绪 · " + map.size() + " 天 · 来源 " + src,
-                map.isEmpty() ? "官方未返回可识别的每日流量记录" : "已与 ChmlFrp 趋势按日期合并展示",
-                "粉条为 ChmlFrp、蓝条为 ME Frp；切换「最近 N 天」会重新拉取");
+                map.isEmpty() ? "官方未返回可识别的每日流量记录" : "已与其余引擎按日期合并展示",
+                "每日用量趋势按引擎注册表渲染；切换「最近 N 天」会重新拉取");
         renderTrend();
     }
 
@@ -3252,6 +3381,7 @@ public class UnifiedActivity extends Activity {
         return wrap;
     }
 
+    /** v6.5.11：与 CHM / MEF 同款账户卡；管理动作收进「樱花工具箱」。 */
     private View sakuraUserCard(boolean on) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -3259,36 +3389,70 @@ public class UnifiedActivity extends Activity {
         GradientDrawable g = new GradientDrawable();
         g.setColor(SOFT); g.setCornerRadius(dp(16)); g.setStroke(1, LINE);
         c.setBackground(g);
-        c.addView(mefCardHead("SAK", "Sakura Frp", on),
+        java.util.LinkedHashMap<String, String> f = sakuraFields();
+        c.addView(mefCardHead("SAK", "Sakura Frp",
+                !on ? mefBadge(false)
+                    : f.isEmpty() ? badgeView("◌  待验证", 0xFF9A8790, 0xFFF4EFF1)
+                                  : badgeView("●  已验证", 0xFF4E8C6A, 0xFFE9F5EE)),
                 new LinearLayout.LayoutParams(MATCH, WRAP));
         String t = net.lyu323.unified.sakura.SakuraStore.userTitle(this);
         String m = net.lyu323.unified.sakura.SakuraStore.userMail(this);
-        String q = net.lyu323.unified.sakura.SakuraStore.quota(this);
-        c.addView(title(t.length() > 0 ? t : "樱花内网穿透", 15, true), lp(0, 10));
-        if (m.length() > 0) c.addView(sub(m, 12), lp(0, 4));
-        c.addView(sub(on ? (q.length() > 0 ? q : "已保存访问密钥，点「刷新数据」同步官方资料")
-                : "粘贴官网访问密钥后显示账号资料、套餐与隧道额度", 12), lp(0, 8));
-        c.addView(sub(sakuraStatusLine(), 10), lp(0, 6));
-        c.addView(sub("与 CHM / MEF 一样：点隧道卡片的「启动」即可，连接由前台服务托管", 10), lp(0, 3));
-        LinearLayout r0 = row(null);
-        r0.addView(btn("隧道 ID", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { sakuraTargetsDialog(); }
-        }), lpw());
-        r0.addView(btn("运行日志", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { showPage(2, true); renderLog(); }
-        }), lpw());
-        c.addView(r0, new LinearLayout.LayoutParams(MATCH, WRAP));
-        LinearLayout r0b = row(null);
-        r0b.addView(btn("使用文档", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { openUrl("https://doc.natfrp.com/frpc/usage"); }
-        }), lpw());
-        r0b.addView(btn("节点状态", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { showPage(1, true); }
-        }), lpw());
-        c.addView(r0b, new LinearLayout.LayoutParams(MATCH, WRAP));
-        LinearLayout r1 = row(null);
+        if (t.length() > 0 || m.length() > 0) {
+            if (t.length() > 0) c.addView(title(t, 15, true), lp(0, 10));
+            if (m.length() > 0) c.addView(sub(m, 12), lp(0, 4));
+        } else {
+            c.addView(sub(on ? "已保存访问密钥，正在向官方核对账号资料…"
+                    : "粘贴官网访问密钥后显示账号资料、套餐与隧道额度", 12), lp(0, 10));
+        }
+        c.addView(accountSummary("SAK"), lp(0, 8));
+        addAccountHighlights(c, f, false);
+        addAccountFields(c, f, false);
+        String sync = net.lyu323.unified.sakura.SakuraStore.lastSync(this);
+        c.addView(syncStateRow(f.isEmpty()
+                ? "官方资料未返回  ·  可点「刷新数据」或到工具箱核对"
+                : "官方资料已同步  ·  数据来自 /user/info" + (sync.length() > 0 ? "  ·  " + sync : ""),
+                f.isEmpty() ? MUTED : STATE_OK), lp(0, 10));
+        c.addView(mefActionRow("登录 / 切换 SAK", new View.OnClickListener() {
+            @Override public void onClick(View v) { sakuraTokenDialog(); }
+        }, "樱花工具箱", new View.OnClickListener() {
+            @Override public void onClick(View v) { sakuraToolboxDialog(); }
+        }), new LinearLayout.LayoutParams(MATCH, WRAP));
+        return c;
+    }
+
+    /** 官方 /user/info 字段网格，与 ME Frp 用同一套中文标签。 */
+    private java.util.LinkedHashMap<String, String> sakuraFields() {
+        java.util.LinkedHashMap<String, String> f = new java.util.LinkedHashMap<String, String>();
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(
+                    net.lyu323.unified.sakura.SakuraStore.userFields(this));
+            java.util.Iterator<String> it = o.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                String v = o.optString(k, "");
+                if (v.length() > 0) f.put(k, v);
+            }
+        } catch (Throwable ignored) {}
+        return f;
+    }
+
+    /** 原 SAK 卡那一排管理按钮收进工具箱弹窗，卡面不再和另两家不一样。 */
+    private void sakuraToolboxDialog() {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(16), dp(10), dp(16), dp(4));
+        String[][] items = {
+            {"隧道 ID", "targets"}, {"运行日志", "log"}, {"使用文档", "doc"},
+            {"节点状态", "nodes"}, {"刷新数据", "refresh"}, {"打开官网", "site"}
+        };
+        for (int i = 0; i < items.length; i += 2) {
+            LinearLayout r = row(null);
+            r.addView(sakToolBtn(items[i][0], items[i][1]), lpw());
+            if (i + 1 < items.length) r.addView(sakToolBtn(items[i + 1][0], items[i + 1][1]), lpw());
+            b.addView(r, new LinearLayout.LayoutParams(MATCH, WRAP));
+        }
         boolean up = net.lyu323.unified.sakura.SakuraStore.running(this);
-        r1.addView(btn(up ? "停止全部" : "启动全部", true, new View.OnClickListener() {
+        b.addView(btn(up ? "停止全部" : "启动全部", true, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (net.lyu323.unified.sakura.SakuraStore.running(UnifiedActivity.this)) sakuraStop();
                 else {
@@ -3296,17 +3460,21 @@ public class UnifiedActivity extends Activity {
                     sakuraStart();
                 }
             }
-        }), lpw());
-        r1.addView(btn("刷新数据", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { pullSakuraRemote(); toast("正在同步樱花官方数据…"); }
-        }), lpw());
-        c.addView(r1, new LinearLayout.LayoutParams(MATCH, WRAP));
-        c.addView(mefActionRow("粘贴访问密钥", new View.OnClickListener() {
-            @Override public void onClick(View v) { sakuraTokenDialog(); }
-        }, "打开官网", new View.OnClickListener() {
-            @Override public void onClick(View v) { openUrl("https://www.natfrp.com"); }
-        }), new LinearLayout.LayoutParams(MATCH, WRAP));
-        return c;
+        }), lp(0, 10));
+        niceBuilder().setTitle("樱花工具箱").setView(b)
+            .setPositiveButton("关闭", null).show();
+    }
+    private View sakToolBtn(String label, final String act) {
+        return btn(label, false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if ("targets".equals(act)) sakuraTargetsDialog();
+                else if ("log".equals(act)) sakuraLogDialog();
+                else if ("doc".equals(act)) openUrl("https://doc.natfrp.com/frpc/usage");
+                else if ("nodes".equals(act)) showPage(1, true);
+                else if ("refresh".equals(act)) { pullSakuraRemote(); toast("正在同步樱花官方数据…"); }
+                else if ("site".equals(act)) openUrl("https://www.natfrp.com");
+            }
+        });
     }
 
     /** 用户中心只报「连接 / 目标 / 最近一条」，不再把内核实现细节摆到界面上。 */
@@ -3466,7 +3634,7 @@ public class UnifiedActivity extends Activity {
             }).show();
     }
 
-    /** QQ 互联折叠卡：真状态 + 真 openid/unionid，不编资料。 */
+    /** v6.5.11：只留头像、QQ 号、登录时间与过期时间；扩展资料收在「详细资料」。 */
     private View qqUserCard(boolean on) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -3476,44 +3644,28 @@ public class UnifiedActivity extends Activity {
         c.setBackground(g);
         c.addView(mefCardHead("QQ", "QQ 互联", on),
                 new LinearLayout.LayoutParams(MATCH, WRAP));
-        String nick = net.lyu323.unified.qq.QQLogin.nickname(this);
         if (on) {
-            // v6.5.10：头像 + 昵称横向头，资料来自官方 get_user_info
             LinearLayout head = row(null);
             head.setGravity(android.view.Gravity.CENTER_VERTICAL);
             head.addView(qqAvatarView(), new LinearLayout.LayoutParams(dp(44), dp(44)));
             LinearLayout labels = new LinearLayout(this);
             labels.setOrientation(LinearLayout.VERTICAL);
             labels.setPadding(dp(12), 0, 0, 0);
+            String nick = net.lyu323.unified.qq.QQLogin.nickname(this);
             labels.addView(title(nick.length() > 0 ? nick : "QQ 用户", 15, true), lp(0, 0));
-            labels.addView(sub("QQ 互联 · 官方 SDK 3.5.20", 10), lp(0, 3));
+            labels.addView(sub("QQ 互联", 10), lp(0, 3));
             head.addView(labels, new LinearLayout.LayoutParams(0, WRAP, 1));
             c.addView(head, new LinearLayout.LayoutParams(MATCH, WRAP));
-        } else if (nick.length() > 0) c.addView(title(nick, 15, true), lp(0, 10));
-        c.addView(sub(net.lyu323.unified.qq.QQLogin.statusLine(this), 11), lp(0, 8));
-        if (on) {
-            String lv = net.lyu323.unified.qq.QQLogin.profile(this, "level");
-            String vip = net.lyu323.unified.qq.QQLogin.profile(this, "vip");
-            c.addView(sub("等级 " + lv + "  ·  VIP " + vip
-                    + "  ·  授权 " + net.lyu323.unified.qq.QQLogin.scope(this), 10), lp(0, 4));
+        } else {
+            c.addView(sub("点「QQ 授权登录」由官方 SDK 拉起手Q 完成", 11), lp(0, 10));
         }
-        c.addView(syncStateRow(on
-                ? "已授权  ·  资料来自 /oauth2.0/me 与 get_user_info"
-                : "未授权  ·  点「QQ 授权登录」由官方 SDK 拉起手Q 完成",
-                on ? STATE_OK : MUTED), lp(0, 8));
-        LinearLayout r = row(null);
-        r.addView(btn(on ? "详细资料" : "重新授权", false, new View.OnClickListener() {
+        c.addView(sub(net.lyu323.unified.qq.QQLogin.shortLine(this), 12), lp(0, 10));
+        c.addView(sub(net.lyu323.unified.qq.QQLogin.timeLine(this), 11), lp(0, 4));
+        c.addView(mefActionRow(on ? "详细资料" : "QQ 授权登录", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (net.lyu323.unified.qq.QQLogin.logged(UnifiedActivity.this)) qqDetailDialog();
                 else qqLogin();
             }
-        }), lpw());
-        r.addView(btn("SDK 信息", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { qqSdkInfo(); }
-        }), lpw());
-        c.addView(r, new LinearLayout.LayoutParams(MATCH, WRAP));
-        c.addView(mefActionRow(on ? "刷新资料" : "QQ 授权登录", new View.OnClickListener() {
-            @Override public void onClick(View v) { if (on) qqRefreshProfile(); else qqLogin(); }
         }, on ? "退出 QQ" : "官方文档", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (net.lyu323.unified.qq.QQLogin.logged(UnifiedActivity.this)) qqLogout();
@@ -3532,7 +3684,9 @@ public class UnifiedActivity extends Activity {
         t.setSingleLine(false);
         b.addView(t, lp(0, 0));
         niceBuilder().setTitle("QQ 互联 · 详细资料").setView(b)
-            .setPositiveButton("关闭", null).show();
+            .setNeutralButton("刷新资料", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) { qqRefreshProfile(); }
+            }).setPositiveButton("关闭", null).show();
     }
 
     private void qqRefreshProfile() {
@@ -3571,7 +3725,6 @@ public class UnifiedActivity extends Activity {
                     final android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeStream(in);
                     try { in.close(); } catch (Throwable ignored) {}
                     if (bm == null) return;
-                    // 圆形裁剪，不引入任何第三方库
                     int side = Math.min(bm.getWidth(), bm.getHeight());
                     android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(
                             side, side, android.graphics.Bitmap.Config.ARGB_8888);
@@ -3657,6 +3810,8 @@ public class UnifiedActivity extends Activity {
                         @Override public void run() { applySakuraNodeStats(st); }
                     });
                 } catch (Exception e) { logEx("樱花", "E", "节点状态拉取失败：" + e.getMessage()); }
+                // v6.5.11：官方数据刷新同步带回每日流量，趋势卡跟着更新
+                try { pullSakuraDailyFlow(); } catch (Throwable ignored) {}
             }
         }, "sakura-api").start();
     }
