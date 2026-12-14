@@ -110,8 +110,13 @@ public final class SakuraKernel {
         lastReason = "";
         failCount = 0;
         SakuraStore.setRunning(c, true);
-        append("启动请求 · -f 密钥:" + ids);
+        append("启动请求 · -f <访问密钥>:<隧道ID> · 目标 " + ids.split(",").length
+                + " 条 · ID " + ids);
         final String path = file(c).getAbsolutePath();
+        // v6.5.10：官方 openapi.yaml 的 POST /tunnel/config 由 Java 层先拉配置，
+        // 落盘后 frpc -c 直接加载，绕开子进程内自拉配置（Android 子进程 DNS/证书环境
+        // 不受控，日志里反复「节点连接失败」多数出在这一步）。拉取失败再回落 -f。
+        final String cfgPath = fetchOfficialConfig(c, token, ids, path);
         Thread g = new Thread(new Runnable() {
             @Override public void run() {
                 int fails = 0;
@@ -121,16 +126,23 @@ public final class SakuraKernel {
                     try {
                         // v6.5.8：Android 上子进程默认 cwd 是根目录（不可写），
                         // frpc 拉配置/写缓存会失败；改到私有目录并注入官方等价环境变量。
-                        java.lang.ProcessBuilder pb = new java.lang.ProcessBuilder(
-                                path, "-f", token + ":" + ids,
-                                "-n", "--disable_log_color", "--system_dns");
+                        java.lang.ProcessBuilder pb;
+                        if (cfgPath != null) {
+                            pb = new java.lang.ProcessBuilder(path, "-c", cfgPath,
+                                    "-n", "--disable_log_color");
+                            append("内核启动 · 官方 /tunnel/config 已下发并落盘 · -c 加载"
+                                    + " · 目标 " + ids.split(",").length + " 条");
+                        } else {
+                            pb = new java.lang.ProcessBuilder(path, "-f", token + ":" + ids,
+                                    "-n", "--disable_log_color");
+                            append("内核启动 · 回落官方快速启动 -f <密钥>:<ID>"
+                                    + " · 目标 " + ids.split(",").length + " 条（密钥已隐藏）");
+                        }
                         pb.directory(c.getFilesDir());
                         pb.environment().put("NATFRP_TOKEN", token);
                         pb.environment().put("NATFRP_TARGET", ids);
                         pb.environment().put("HOME", c.getFilesDir().getAbsolutePath());
                         pb.redirectErrorStream(true);
-                        append("内核启动 · 工作目录 " + c.getFilesDir().getAbsolutePath()
-                                + " · 目标 " + ids + " 条隧道（密钥已隐藏）");
                         p = pb.start();
                         proc = p;
                         readLog(p.getInputStream());
@@ -159,6 +171,55 @@ public final class SakuraKernel {
         g.setDaemon(true);
         guard = g;
         g.start();
+    }
+
+    /**
+     * v6.5.10：用官方 POST /tunnel/config 拉可被 frpc 加载的配置文本并落盘。
+     * query 支持隧道 ID 与 n 前缀节点 ID；frpc 取内核自报版本，探测不到用官方示例版本。
+     * 返回落盘路径；任何失败都返回 null，由调用方回落 -f，不阻断启动。
+     */
+    private static String fetchOfficialConfig(Context c, String token, String ids, String bin) {
+        try {
+            String ver = probeVersion(bin, c);
+            String cfg = SakuraApi.config(token, ids, ver);
+            if (cfg == null || cfg.trim().length() < 20) { append("官方配置为空，回落 -f"); return null; }
+            String low = cfg.trim().toLowerCase();
+            if (low.startsWith("<!doctype") || low.startsWith("<html")
+                    || low.startsWith("{\"code\"") && low.contains("\"msg\"")) {
+                append("官方返回的不是配置文件，回落 -f"); return null;
+            }
+            // 新版 frpc 下发 TOML（[[proxies]] / serverAddr），老版下发 INI（[common]）
+            boolean toml = cfg.contains("[[") || cfg.contains("serverAddr")
+                    || cfg.contains("serverPort");
+            java.io.File f = new java.io.File(c.getFilesDir(), toml ? "sakura.toml" : "sakura.ini");
+            java.io.FileOutputStream os = new java.io.FileOutputStream(f);
+            os.write(cfg.getBytes("UTF-8")); os.close();
+            append("官方配置已落盘 · " + f.getName() + " · " + cfg.length() + " 字符 · frpc=" + ver);
+            return f.getAbsolutePath();
+        } catch (Throwable t) {
+            append("官方 /tunnel/config 拉取失败（回落 -f）：" + cn(String.valueOf(t.getMessage())));
+            return null;
+        }
+    }
+
+    /** 用官方 -V/--version_full 读内核实际版本，避免给 config 接口填错目标版本。 */
+    private static String probeVersion(String bin, Context c) {
+        try {
+            java.lang.ProcessBuilder pb = new java.lang.ProcessBuilder(bin, "-V");
+            pb.directory(c.getFilesDir());
+            pb.redirectErrorStream(true);
+            java.lang.Process p = pb.start();
+            java.io.BufferedReader r = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(p.getInputStream(), "UTF-8"));
+            String line, out = "";
+            while ((line = r.readLine()) != null) if (line.trim().length() > 0) out = line.trim();
+            try { r.close(); } catch (Throwable ignored) {}
+            try { p.waitFor(); } catch (Throwable ignored) {}
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("[0-9]+\\.[0-9]+\\.[0-9]+(?:-sakura-[0-9.]+)?").matcher(out);
+            if (m.find()) return m.group();
+        } catch (Throwable ignored) {}
+        return "0.51.0-sakura-7.2";
     }
 
     public static synchronized void stop(Context c) {
@@ -201,19 +262,24 @@ public final class SakuraKernel {
             return "官方已下发隧道配置";
         if (t.contains("连接节点成功")) return "已连接节点";
         if (t.contains("检查更新")) return "正在检查内核更新";
-        if (t.contains("无法连接") || t.contains("connection refused"))
-            return "节点连接失败，稍后自动重连";
+        if (t.contains("无法连接") || t.contains("connection refused")
+                || t.toLowerCase().contains("no such host") || t.contains("dial tcp"))
+            return "节点/网络连接失败 · 原文：" + brief(t);
         if (t.contains("unknown flag") || t.contains("flag provided but not defined"))
             return "内核参数不被当前版本支持（unknown flag）";
         if (t.toLowerCase().contains("api request failed") || t.contains("API 请求失败")
                 || t.contains("failed to fetch") || t.contains("拉取配置"))
-            return "从官方拉取配置失败：检查网络与访问密钥，稍后自动重连";
+            return "从官方拉取配置失败 · 原文：" + brief(t);
         if (t.toLowerCase().contains("login to server failed") || t.contains("登录节点失败"))
-            return "登录节点失败：节点可能维护 / 网络被防火墙拦截，稍后自动重连";
+            return "登录节点失败（节点维护 / 防火墙）· 原文：" + brief(t);
         if (t.contains("write_config") || t.contains("frpc.ini"))
             return "配置文件写入失败：已改用私有目录作为工作目录";
         lastReason = t.length() > 90 ? t.substring(0, 90) : t;
         return t;
+    }
+
+    private static String brief(String t) {
+        return t.length() > 110 ? t.substring(0, 110) + "…" : t;
     }
 
     public static synchronized void append(String s) {

@@ -65,14 +65,46 @@ public final class QQLogin {
     public static String openId(Context c) { return sp(c).getString("openid", ""); }
     public static String unionId(Context c) { return sp(c).getString("unionid", ""); }
     public static String nickname(Context c) { return sp(c).getString("nickname", ""); }
+    /** v6.5.10：get_user_info 的扩展资料，全部来自官方返回，缺字段显示「—」。 */
+    public static String profile(Context c, String key) {
+        String v = sp(c).getString("p_" + key, "");
+        return v.length() == 0 ? "—" : v;
+    }
+    public static String avatar(Context c) { return sp(c).getString("avatar", ""); }
+    public static long loginAt(Context c) { return sp(c).getLong("login_at", 0); }
+    public static String scope(Context c) { return sp(c).getString("scope", SCOPE); }
+    public static String detailText(Context c) {
+        StringBuilder b = new StringBuilder();
+        b.append("昵称：").append(nickname(c).length() > 0 ? nickname(c) : "—").append('\n');
+        b.append("性别：").append("男".equals(profile(c, "gender")) ? "男"
+                : "女".equals(profile(c, "gender")) ? "女" : profile(c, "gender")).append('\n');
+        String area = (profile(c, "province") + " " + profile(c, "city")).trim();
+        b.append("地区：").append(area.length() > 0 ? area : "—").append('\n');
+        b.append("等级：").append(profile(c, "level")).append("  ·  VIP：").append(profile(c, "vip")).append('\n');
+        b.append("QQ 会员：").append("1".equals(profile(c, "is_yellow_vip")) ? "是" : "否").append('\n');
+        b.append("openid：").append(openId(c)).append('\n');
+        b.append("unionid：").append(unionId(c)).append('\n');
+        b.append("授权范围：").append(scope(c)).append('\n');
+        long at = loginAt(c);
+        if (at > 0) b.append("登录时间：").append(new java.text.SimpleDateFormat(
+                "yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new java.util.Date(at))).append('\n');
+        long exp = expiresAt(c);
+        b.append("access_token：").append(exp == 0 ? "长期有效" : new java.text.SimpleDateFormat(
+                "yyyy-MM-dd HH:mm", Locale.getDefault()).format(new java.util.Date(exp)));
+        return b.toString();
+    }
     public static long expiresAt(Context c) { return sp(c).getLong("expires_at", 0); }
     public static boolean logged(Context c) {
         String t = token(c);
         return t.length() > 0 && (expiresAt(c) == 0 || expiresAt(c) > System.currentTimeMillis());
     }
     public static void logout(Context c) {
-        sp(c).edit().remove("access_token").remove("openid").remove("unionid")
-                .remove("nickname").remove("expires_at").remove("state").commit();
+        android.content.SharedPreferences.Editor e = sp(c).edit();
+        for (String k : new String[]{"access_token", "openid", "unionid", "nickname",
+                "expires_at", "state", "avatar", "login_at", "scope"}) e.remove(k);
+        for (String k : new String[]{"gender", "province", "city", "level", "vip",
+                "is_yellow_vip", "figureurl", "msg"}) e.remove("p_" + k);
+        e.commit();
     }
 
     /** 生成授权页地址，state 存本机用于回跳校验。 */
@@ -121,6 +153,8 @@ public final class QQLogin {
         final SharedPreferences.Editor e = sp(c).edit();
         e.putString("access_token", access);
         e.putLong("expires_at", sec > 0 ? System.currentTimeMillis() + sec * 1000L : 0);
+        e.putLong("login_at", System.currentTimeMillis());
+        e.putString("scope", SCOPE);
         e.remove("state");
         e.commit();
         fetchProfile(c, cb);
@@ -143,6 +177,8 @@ public final class QQLogin {
             if (et > 0) sec = (et - System.currentTimeMillis()) / 1000L;
         }
         SharedPreferences.Editor e = sp(c).edit();
+        e.putLong("login_at", System.currentTimeMillis());
+        e.putString("scope", SCOPE);
         e.putString("access_token", access);
         e.putLong("expires_at", sec > 0 ? System.currentTimeMillis() + sec * 1000L : 0);
         String oid = o.optString("openid", "");
@@ -154,6 +190,7 @@ public final class QQLogin {
     }
 
     /** 后台拿 openid / unionid / 昵称，Activity 立刻 finish 也不影响。 */
+    public static void refreshProfile(final Context c, Callback cb) { fetchProfile(c, cb); }
     private static void fetchProfile(final Context c, Callback cb) {
         final Callback f = cb != null ? cb : new Callback() {
             @Override public void onDone(boolean ok, String msg) {}
@@ -179,7 +216,18 @@ public final class QQLogin {
                                 + "&openid=" + URLEncoder.encode(oid, "UTF-8")
                                 + "&format=json");
                         JSONObject d = new JSONObject(ui);
-                        if (d.optInt("ret", -1) == 0) nick = d.optString("nickname", "");
+                        if (d.optInt("ret", -1) == 0) {
+                            nick = d.optString("nickname", "");
+                            SharedPreferences.Editor pe = sp(c).edit();
+                            for (String k : new String[]{"gender", "province", "city", "level",
+                                    "vip", "is_yellow_vip", "figureurl", "msg"})
+                                pe.putString("p_" + k, d.optString(k, ""));
+                            String av = d.optString("figureurl_qq_2", "");
+                            if (av.length() == 0) av = d.optString("figureurl_qq_1", "");
+                            if (av.length() == 0) av = d.optString("figureurl_1", "");
+                            pe.putString("avatar", av);
+                            pe.commit();
+                        }
                     }
                     sp(c).edit().putString("openid", oid).putString("unionid", uid)
                             .putString("nickname", nick).commit();
@@ -237,7 +285,11 @@ public final class QQLogin {
         long exp = expiresAt(c);
         String t = exp == 0 ? "长期有效" : new java.text.SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
                 .format(new java.util.Date(exp));
+        String g = profile(c, "gender");
+        String area = (profile(c, "province") + " " + profile(c, "city")).trim();
         return (nick.length() > 0 ? nick + "  ·  " : "")
+                + ("—".equals(g) ? "" : ("男".equals(g) ? "男" : "女".equals(g) ? "女" : g) + "  ·  ")
+                + (area.length() > 0 ? area + "  ·  " : "")
                 + "openid " + mask(openId(c))
                 + (unionId(c).length() > 0 ? "  ·  unionid " + mask(unionId(c)) : "")
                 + "  ·  有效至 " + t;

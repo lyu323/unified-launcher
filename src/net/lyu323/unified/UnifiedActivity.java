@@ -2943,7 +2943,7 @@ public class UnifiedActivity extends Activity {
                     .format(new java.util.Date(exp)) : "未知";
         securityBoxV.addView(securityRow("OAuth 永久登录",
                 rt.length() > 0
-                    ? "已启用  ·  refresh 自动续期  ·  access 有效至 " + expTxt
+                    ? "已启用  ·  refresh 自动续期  ·  保险箱已存  ·  access 有效至 " + expTxt
                     : "未启用  ·  点「轻爪 OAuth 永久登录」授权一次即可长期在线",
                 rt.length() > 0 ? "▸" : "登录", new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -3477,22 +3477,43 @@ public class UnifiedActivity extends Activity {
         c.addView(mefCardHead("QQ", "QQ 互联", on),
                 new LinearLayout.LayoutParams(MATCH, WRAP));
         String nick = net.lyu323.unified.qq.QQLogin.nickname(this);
-        if (nick.length() > 0) c.addView(title(nick, 15, true), lp(0, 10));
+        if (on) {
+            // v6.5.10：头像 + 昵称横向头，资料来自官方 get_user_info
+            LinearLayout head = row(null);
+            head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            head.addView(qqAvatarView(), new LinearLayout.LayoutParams(dp(44), dp(44)));
+            LinearLayout labels = new LinearLayout(this);
+            labels.setOrientation(LinearLayout.VERTICAL);
+            labels.setPadding(dp(12), 0, 0, 0);
+            labels.addView(title(nick.length() > 0 ? nick : "QQ 用户", 15, true), lp(0, 0));
+            labels.addView(sub("QQ 互联 · 官方 SDK 3.5.20", 10), lp(0, 3));
+            head.addView(labels, new LinearLayout.LayoutParams(0, WRAP, 1));
+            c.addView(head, new LinearLayout.LayoutParams(MATCH, WRAP));
+        } else if (nick.length() > 0) c.addView(title(nick, 15, true), lp(0, 10));
         c.addView(sub(net.lyu323.unified.qq.QQLogin.statusLine(this), 11), lp(0, 8));
+        if (on) {
+            String lv = net.lyu323.unified.qq.QQLogin.profile(this, "level");
+            String vip = net.lyu323.unified.qq.QQLogin.profile(this, "vip");
+            c.addView(sub("等级 " + lv + "  ·  VIP " + vip
+                    + "  ·  授权 " + net.lyu323.unified.qq.QQLogin.scope(this), 10), lp(0, 4));
+        }
         c.addView(syncStateRow(on
                 ? "已授权  ·  资料来自 /oauth2.0/me 与 get_user_info"
                 : "未授权  ·  点「QQ 授权登录」由官方 SDK 拉起手Q 完成",
                 on ? STATE_OK : MUTED), lp(0, 8));
         LinearLayout r = row(null);
-        r.addView(btn("重新授权", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { qqLogin(); }
+        r.addView(btn(on ? "详细资料" : "重新授权", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (net.lyu323.unified.qq.QQLogin.logged(UnifiedActivity.this)) qqDetailDialog();
+                else qqLogin();
+            }
         }), lpw());
         r.addView(btn("SDK 信息", false, new View.OnClickListener() {
             @Override public void onClick(View v) { qqSdkInfo(); }
         }), lpw());
         c.addView(r, new LinearLayout.LayoutParams(MATCH, WRAP));
         c.addView(mefActionRow(on ? "刷新资料" : "QQ 授权登录", new View.OnClickListener() {
-            @Override public void onClick(View v) { qqLogin(); }
+            @Override public void onClick(View v) { if (on) qqRefreshProfile(); else qqLogin(); }
         }, on ? "退出 QQ" : "官方文档", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (net.lyu323.unified.qq.QQLogin.logged(UnifiedActivity.this)) qqLogout();
@@ -3500,6 +3521,76 @@ public class UnifiedActivity extends Activity {
             }
         }), new LinearLayout.LayoutParams(MATCH, WRAP));
         return c;
+    }
+
+    /** v6.5.10：官方 get_user_info 返回的扩展资料，一次性铺开。 */
+    private void qqDetailDialog() {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(18), dp(10), dp(18), dp(4));
+        TextView t = sub(net.lyu323.unified.qq.QQLogin.detailText(this), 12);
+        t.setSingleLine(false);
+        b.addView(t, lp(0, 0));
+        niceBuilder().setTitle("QQ 互联 · 详细资料").setView(b)
+            .setPositiveButton("关闭", null).show();
+    }
+
+    private void qqRefreshProfile() {
+        logEx("QQ", "I", "正在刷新 QQ 资料 · get_user_info");
+        net.lyu323.unified.qq.QQLogin.refreshProfile(this,
+                new net.lyu323.unified.qq.QQLogin.Callback() {
+            @Override public void onDone(final boolean ok, final String msg) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        logEx("QQ", ok ? "I" : "E", msg);
+                        try { renderUser(); } catch (Throwable ignored) {}
+                        toast(msg);
+                    }
+                });
+            }
+        });
+    }
+
+    /** 官方头像异步加载为圆形，失败保留首字母占位。 */
+    private View qqAvatarView() {
+        final android.widget.ImageView iv = new android.widget.ImageView(this);
+        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable ph = new GradientDrawable();
+        ph.setColor(0xFFDDEDE4); ph.setCornerRadius(dp(22)); ph.setStroke(1, LINE);
+        iv.setBackground(ph);
+        final String url = net.lyu323.unified.qq.QQLogin.avatar(this);
+        if (url.length() == 0) return iv;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    java.net.HttpURLConnection cn = (java.net.HttpURLConnection)
+                            new java.net.URL(url).openConnection();
+                    cn.setConnectTimeout(10000); cn.setReadTimeout(10000);
+                    cn.setRequestProperty("User-Agent", "UnifiedLauncher/QQConnect");
+                    java.io.InputStream in = cn.getInputStream();
+                    final android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeStream(in);
+                    try { in.close(); } catch (Throwable ignored) {}
+                    if (bm == null) return;
+                    // 圆形裁剪，不引入任何第三方库
+                    int side = Math.min(bm.getWidth(), bm.getHeight());
+                    android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(
+                            side, side, android.graphics.Bitmap.Config.ARGB_8888);
+                    android.graphics.Canvas cv = new android.graphics.Canvas(out);
+                    android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                    cv.drawCircle(side / 2f, side / 2f, side / 2f, pt);
+                    pt.setXfermode(new android.graphics.PorterDuffXfermode(
+                            android.graphics.PorterDuff.Mode.SRC_IN));
+                    cv.drawBitmap(bm, (side - bm.getWidth()) / 2f, (side - bm.getHeight()) / 2f, pt);
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            try { iv.setBackground(null); iv.setImageBitmap(out); }
+                            catch (Throwable ignored) {}
+                        }
+                    });
+                } catch (Throwable ignored) {}
+            }
+        }, "qq-avatar").start();
+        return iv;
     }
 
     private void sakuraLogDialog() {
@@ -7812,10 +7903,10 @@ public class UnifiedActivity extends Activity {
                                    : "本机缓存为空，按保险箱恢复",
                         "无需重新授权；若令牌临近过期会自动静默续期");
                 CredVault.note(this, "启动恢复登录态（保险箱）");
-            } else if (sp.getString("oauthRefresh", "").length() == 0 && v[1].length() > 0
-                    && saved > sp.getLong("oauthSavedAt", 0)) {
-                // token 还在但 refresh 丢了（覆盖安装常见）：补回来。
-                // 仅当保险箱比本机更新才补，避免把已被服务端作废的 refresh_token 复活。
+            } else if (sp.getString("oauthRefresh", "").length() == 0 && v[1].length() > 0) {
+                // v6.5.10：token 还在但 refresh 丢了（覆盖安装 / 删后台常见）：补回来。
+                // 旧版要求 saved > oauthSavedAt，覆盖安装后两者常相等甚至本机更新，
+                // 于是续期令牌永远补不回 → 短时 token 过期就显示「未登录」。
                 sp.edit().putString("oauthRefresh", v[1])
                         .putLong("oauthExpiresAt", vaultLong(v[5])).commit();
                 logEx("登录", "I", "已补齐 refresh_token 与过期时间（保险箱）");
@@ -7827,23 +7918,27 @@ public class UnifiedActivity extends Activity {
     private void coldStartLoginGuard() {
         try {
             restoreCredentials(true);
-            verifyChmLogin(false);
             if (!sp.getBoolean("keepLogin", true)) return;
             String rt = sp.getString("oauthRefresh", "");
             long exp = sp.getLong("oauthExpiresAt", 0);
             long now = System.currentTimeMillis();
-            if (rt.length() == 0) return;
-            // 服务端未给 expires_in 时按 15 分钟保守估计，短令牌才不会拖到 401 才恢复
+            if (rt.length() == 0) { verifyChmLogin(false); return; }
+            // 服务端未给 expires_in 时按 15 分钟保守估计
             if (exp == 0) exp = now + 900000L;
-            // 提前 10 分钟续期；已过期立刻续期
-            if (now > exp - 600000L) {
-                logDiag("I", "登录", "冷启动检测到 OAuth 令牌临近过期/已过期，触发静默续期",
-                        "过期时间 " + (exp > 0 ? new java.text.SimpleDateFormat("MM-dd HH:mm:ss",
-                                java.util.Locale.getDefault()).format(new java.util.Date(exp)) : "未标注")
+            boolean needsRenew = now > exp - 600000L;
+            // v6.5.10：冷启动先用 refresh 换新的 access_token，再核对资料。
+            // 旧版先 verifyChmLogin，拿过期短令牌打 /userinfo 吃 401，
+            // 立刻被判「凭据已失效 / 未登录」，明明点一下永久登录就能回来。
+            if (needsRenew) {
+                logDiag("I", "登录", "冷启动先静默续期再核对，不会拿过期令牌误判掉线",
+                        "过期时间 " + new java.text.SimpleDateFormat("MM-dd HH:mm:ss",
+                                java.util.Locale.getDefault()).format(new java.util.Date(exp))
                                 + " · 本机保留登录态",
                         "续期由 refresh_token 完成，不需要重新打开浏览器授权");
                 lastEnsureLogin = now;
-                renewToken(false);
+                renewToken(false);   // 成功后内部已 refreshInfo / renderUser
+            } else {
+                verifyChmLogin(false);
             }
         } catch (Throwable ignored) {}
     }
@@ -8705,6 +8800,14 @@ public class UnifiedActivity extends Activity {
         if (chmRecovering) return;
         chmRecovering = true;
         try {
+            // v6.5.10：覆盖安装后 sp 里续期令牌可能单独丢失，先从三处保险箱补回来
+            if (sp.getString("oauthRefresh", "").length() == 0) {
+                String vr = CredVault.restore(this)[1];
+                if (vr.length() > 0) {
+                    sp.edit().putString("oauthRefresh", vr).commit();
+                    logEx("登录", "I", "恢复链已从保险箱补回 refresh_token");
+                }
+            }
             String key = sp.getString("chmAccessKey", "");
             String cur = token();
             if (key.length() > 8 && !key.equals(cur)) {
@@ -8814,8 +8917,11 @@ public class UnifiedActivity extends Activity {
                     if (denied) {
                         chmAuthOk = 0;
                         chmAuthNote = "官方返回 " + code + (msg.length() > 0 ? " · " + msg : "")
-                                + "，正在自动恢复登录态";
-                        chmRecoverSession();
+                                + "，正在静默续期";
+                        // v6.5.10：优先走 refresh，别让 chmRecoverSession 拿旧长期密钥
+                        // 覆盖刚写入的 OAuth 会话（覆盖安装后最容易踩这一脚）。
+                        if (sp.getString("oauthRefresh", "").length() > 0) renewToken(false);
+                        else chmRecoverSession();
                     } else {
                         parseUser(r);
                         boolean got = userFields.size() > 0 || userTitle.length() > 0;
@@ -8832,8 +8938,9 @@ public class UnifiedActivity extends Activity {
                             || m.toLowerCase().contains("unauthorized");
                     if (auth) {
                         chmAuthOk = 0;
-                        chmAuthNote = "官方拒绝凭据，正在自动恢复：" + m;
-                        chmRecoverSession();
+                        chmAuthNote = "官方拒绝凭据，正在静默续期：" + m;
+                        if (sp.getString("oauthRefresh", "").length() > 0) renewToken(false);
+                        else chmRecoverSession();
                     } else {
                         chmAuthOk = auth ? -1 : 0;
                         chmAuthNote = auth ? "官方拒绝该凭据：" + m : "网络异常，暂无法核对：" + m;
