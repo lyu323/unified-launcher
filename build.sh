@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OUT_DIR="${OUT_DIR:-$PWD/out}"
 # 输出 APK 名与 --version-name 保持一致
-VER="${VER:-6.5.11}"
+VER="${VER:-6.6.0}"
 OUT_NAME="UnifiedLauncher-v${VER}.apk"
 mkdir -p "$OUT_DIR"
 
@@ -29,7 +29,7 @@ echo "== aapt2 link（先生成 R.java）=="
 $BT/aapt2 link -o base.apk -I "$AJ" \
     --manifest AndroidManifest.xml \
     --min-sdk-version 23 --target-sdk-version 35 \
-    --version-code 78 --version-name "$VER" \
+    --version-code 79 --version-name "$VER" \
     --java gen res.zip
 
 echo "== javac（统一壳 + 两个引擎全部源码 + R.java）=="
@@ -54,7 +54,7 @@ if [ "${SKIP_RUST:-0}" != "1" ] && command -v cargo >/dev/null 2>&1; then
         || echo "Rust 构建失败，沿用已有 rust/out/lib"
 fi
 
-echo "== 加入内核（CHM + MEF + SAK 三引擎 + Rust 核心 · deflate -9）=="
+echo "== 加入内核（CHM + MEF + SAK + 扩展引擎 + Rust 核心 · deflate -9）=="
 # frpc 内核是第三方闭源二进制，不随本仓库分发：
 # 请自备 libfrpc.so 与 libmefrpc.so（各 3 个 ABI），放到 $UNIFIED_LIBS_DIR/lib/<abi>/ 下。
 UNIFIED_LIBS_ABI="${UNIFIED_LIBS_ABI:-all}"

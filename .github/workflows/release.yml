@@ -65,6 +65,43 @@ jobs:
             echo "::error::检测到现场生成证书"; exit 1
           fi
 
+      - name: 注入官方内核（CI 侧下载 · 固定证书重签）
+        run: |
+          V="${{ steps.ver.outputs.v }}"
+          APK="releases/UnifiedLauncher-v${V}.apk"
+          [ -f "$APK" ] || exit 0
+          mkdir -p inject/lib/arm64-v8a
+          # Cloudflare cloudflared（Apache-2.0）官方 arm64 静态二进制
+          curl -fsSL --retry 2 -o /tmp/cloudflared \
+            https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64 || true
+          if [ -s /tmp/cloudflared ] && file /tmp/cloudflared | grep -q ELF; then
+            cp /tmp/cloudflared inject/lib/arm64-v8a/libcloudflared.so
+            echo "已取得 cloudflared arm64 内核"
+          fi
+          # OpenFrp 自发行 frpc 资源（官方 /commonQuery/get?key=software 给出最新目录）
+          OFDIR=$(curl -fsSL --retry 2 'https://api.openfrp.net/commonQuery/get?key=software' \
+            | python3 -c "import sys,json;print(json.load(sys.stdin).get('data',{}).get('latest',''))" 2>/dev/null || true)
+          if [ -n "$OFDIR" ]; then
+            curl -fsSL --retry 2 -o /tmp/ofr.tar.gz \
+              "https://o.of.cd/client${OFDIR}frpc_linux_arm64.tar.gz" || true
+            if [ -s /tmp/ofr.tar.gz ]; then
+              mkdir -p /tmp/ofr && tar -xzf /tmp/ofr.tar.gz -C /tmp/ofr 2>/dev/null || true
+              BIN=$(find /tmp/ofr -type f -name 'frpc*' -size +1M | head -1)
+              [ -n "$BIN" ] && cp "$BIN" inject/lib/arm64-v8a/libopenfrpc.so
+            fi
+          fi
+          if [ -z "$(ls -A inject/lib/arm64-v8a)" ]; then echo "未取得可选内核，沿用原包"; exit 0; fi
+          (cd inject && zip -q -9 -r "$OLDPWD/$APK" lib)
+          BT=$(dirname "$(find "$ANDROID_HOME/build-tools" -name zipalign 2>/dev/null | head -1)")
+          "$BT/zipalign" -f 4 "$APK" /tmp/aligned.apk && mv /tmp/aligned.apk "$APK"
+          base64 -d signing/unified.jks.base64 > /tmp/unified.jks
+          "$BT/apksigner" sign --ks /tmp/unified.jks --ks-pass pass:chmlfrp2026 \
+            --key-pass pass:chmlfrp2026 --v1-signing-enabled true \
+            --v2-signing-enabled true --v3-signing-enabled true "$APK"
+          "$BT/apksigner" verify --verbose "$APK" | head -6
+          bash signing/verify_signature.sh "$APK"
+          ls -lh "$APK"
+
       - name: 发布 Release（源码包 + APK）
         uses: softprops/action-gh-release@v2
         with:

@@ -2124,32 +2124,40 @@ public class UnifiedActivity extends Activity {
                 if ("\u5728\u7ebf".equals(n.state)) online++;
             }
         }
-        int myTunnels = 0, chmTunnels = 0, mefTunnels = 0, sakTunnels = 0, runningTunnels = 0;
-        int chmRunning = 0, mefRunning = 0, sakRunning = 0;
+        int myTunnels = 0, runningTunnels = 0;
+        final String[] REG = net.lyu323.unified.engine.EngineRegistry.ids();
+        int[] per = new int[REG.length], perRun = new int[REG.length];
         long conns = 0, tin = 0, tout = 0;
         for (int i = 0; i < cards.size(); i++) {
             Card c = cards.get(i);
             myTunnels++;
-            if ("MEF".equals(c.src)) mefTunnels++;
-            else if ("SAK".equals(c.src)) sakTunnels++; else chmTunnels++;
+            int ix = 0;
+            for (int e = 0; e < REG.length; e++) if (REG[e].equals(c.src)) { ix = e; break; }
+            per[ix]++;
             if (c.running || c.official.contains("\u5728\u7ebf")) {
-                runningTunnels++;
-                if ("MEF".equals(c.src)) mefRunning++;
-                else if ("SAK".equals(c.src)) sakRunning++; else chmRunning++;
+                runningTunnels++; perRun[ix]++;
             }
             if (c.raw == null) continue;
             try { conns += Long.parseLong(pick(c.raw, "cur_conns", "connections")); } catch (Throwable ignored) {}
             try { tin += Long.parseLong(pick(c.raw, "today_traffic_in")); } catch (Throwable ignored) {}
             try { tout += Long.parseLong(pick(c.raw, "today_traffic_out")); } catch (Throwable ignored) {}
         }
+        StringBuilder runBy = new StringBuilder(), allBy = new StringBuilder();
+        for (int e = 0; e < REG.length; e++) {
+            if (per[e] == 0 && perRun[e] == 0) continue;
+            if (allBy.length() > 0) allBy.append("  \u00b7  ");
+            allBy.append(net.lyu323.unified.engine.EngineRegistry.shortName(REG[e]))
+                 .append(' ').append(per[e]);
+            if (runBy.length() > 0) runBy.append("  \u00b7  ");
+            runBy.append(net.lyu323.unified.engine.EngineRegistry.shortName(REG[e]))
+                 .append(' ').append(perRun[e]);
+        }
         String[][] cells = {
             {"\u8282\u70b9\u603b\u6570", String.valueOf(total),
              checked > 0 ? "\u5df2\u68c0\u6d4b\u5728\u7ebf " + online + " / " + checked : "\u5f85\u68c0\u6d4b", "1"},
-            {"\u8fd0\u884c\u4e2d", String.valueOf(runningTunnels),
-             "CHM " + chmRunning + "  \u00b7  MEF " + mefRunning + "  \u00b7  SAK " + sakRunning, "0"},
+            {"\u8fd0\u884c\u4e2d", String.valueOf(runningTunnels), runBy.toString(), "0"},
             {"\u5f53\u524d\u8fde\u63a5", String.valueOf(conns), "", "0"},
-            {"\u6211\u7684\u96a7\u9053", String.valueOf(myTunnels),
-             "CHM " + chmTunnels + "  \u00b7  MEF " + mefTunnels + "  \u00b7  SAK " + sakTunnels, "0"},
+            {"\u6211\u7684\u96a7\u9053", String.valueOf(myTunnels), allBy.toString(), "0"},
             {"\u4eca\u65e5\u5165\u7ad9\u6d41\u91cf", humanBytes(String.valueOf(tin)), "\u2193", "0"},
             {"\u4eca\u65e5\u51fa\u7ad9\u6d41\u91cf", humanBytes(String.valueOf(tout)), "\u2191", "0"},
         };
@@ -2608,20 +2616,19 @@ public class UnifiedActivity extends Activity {
      * 以后接入新引擎只需：① 这里加一行 ② 加一个 dailyFlow map ③ 加一个 pull 方法，
      * 图例、累计、柱状图、明细、空态、登录态提示全部自动带上，不再漏引擎。
      */
-    private static final String[] TREND_ENGINES = {"CHM", "MEF", "SAK"};
-    private static final String[] TREND_LABELS = {"ChmlFrp", "ME Frp", "Sakura Frp"};
-    private static final String[] TREND_SHORT = {"CHM", "ME", "SAK"};
+    /** v6.6.0：趋势引擎清单由注册表给出（仅官方提供日粒度流量接口的进趋势）。 */
+    private static final String[] TREND_ENGINES = net.lyu323.unified.engine.EngineRegistry.trendIds();
     private java.util.LinkedHashMap<String, long[]> trendSeries(String eng) {
         if ("MEF".equals(eng)) return mefDailyFlow;
         if ("SAK".equals(eng)) return sakDailyFlow;
-        return dailyFlow;
+        if ("CHM".equals(eng)) return dailyFlow;
+        return EMPTY_FLOW;   // 扩展引擎官方无日粒度流量接口，不编 0 柱
     }
-    /** 引擎专属色：粉(主题)、蓝、暖橙；后续新引擎自动取备用紫。 */
+    private static final java.util.LinkedHashMap<String, long[]> EMPTY_FLOW =
+            new java.util.LinkedHashMap<String, long[]>();
+    /** 引擎色由注册表统一给出；CHM 用主题强调色，保持换肤一致。 */
     private int trendColor(String eng) {
-        if ("MEF".equals(eng)) return 0xFF9BBDE8;
-        if ("SAK".equals(eng)) return 0xFFE0A45C;
-        if (!"CHM".equals(eng)) return 0xFFB39DDB;
-        return ACCENT;
+        return "CHM".equals(eng) ? ACCENT : net.lyu323.unified.engine.EngineRegistry.color(eng);
     }
     /** CHM/MEF 的 [入,出] 求和；SAK 官方三元组是 [消耗,剩余]，只取消耗。 */
     private long trendValue(String eng, String day) {
@@ -2635,6 +2642,7 @@ public class UnifiedActivity extends Activity {
             if ("CHM".equals(eng)) return token().length() > 0;
             if ("MEF".equals(eng)) return net.lyu323.unified.mef.MefStore.logged(this);
             if ("SAK".equals(eng)) return net.lyu323.unified.sakura.SakuraStore.logged(this);
+            return net.lyu323.unified.engine.EngineStore.logged(this, eng);
         } catch (Throwable ignored) {}
         return false;
     }
@@ -2761,7 +2769,7 @@ public class UnifiedActivity extends Activity {
         for (int e = 0; e < TREND_ENGINES.length; e++) {
             grand += sums[e];
             if (e > 0) sumTxt.append("  \u00b7  ");
-            sumTxt.append(TREND_SHORT[e]).append(' ').append(humanBytes(String.valueOf(sums[e])));
+            sumTxt.append(net.lyu323.unified.engine.EngineRegistry.shortName(TREND_ENGINES[e])).append(' ').append(humanBytes(String.valueOf(sums[e])));
         }
         sumTxt.append("  \u00b7  \u5408\u8ba1 ").append(humanBytes(String.valueOf(grand)));
         c.addView(sub(sumTxt.toString(), 11), lp(0, 10));
@@ -2813,7 +2821,7 @@ public class UnifiedActivity extends Activity {
                 long v = trendValue(TREND_ENGINES[e], k);
                 if (v <= 0) continue;
                 if (hits > 0) dt.append("  \u00b7  ");
-                dt.append(TREND_SHORT[e]).append(' ').append(humanBytes(String.valueOf(v)));
+                dt.append(net.lyu323.unified.engine.EngineRegistry.shortName(TREND_ENGINES[e])).append(' ').append(humanBytes(String.valueOf(v)));
                 hits++;
             }
             if (hits >= 2) c.addView(sub(dt.toString(), 9), lp(0, 1));
@@ -2866,7 +2874,7 @@ public class UnifiedActivity extends Activity {
                         String k = keys.get(i);
                         StringBuilder b = new StringBuilder(k);
                         for (int e = 0; e < TREND_ENGINES.length; e++)
-                            b.append("  ").append(TREND_SHORT[e]).append(' ')
+                            b.append("  ").append(net.lyu323.unified.engine.EngineRegistry.shortName(TREND_ENGINES[e])).append(' ')
                              .append(humanBytes(String.valueOf(trendValue(TREND_ENGINES[e], k))));
                         toast(b.toString());
                         return true;
@@ -2900,7 +2908,7 @@ public class UnifiedActivity extends Activity {
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(14), dp(7));
             if (e > 0) bp.leftMargin = dp(14);
             r.addView(trendBar(dp(14), trendColor(TREND_ENGINES[e])), bp);
-            r.addView(sub(" " + TREND_LABELS[e], 10),
+            r.addView(sub(" " + net.lyu323.unified.engine.EngineRegistry.label(TREND_ENGINES[e]), 10),
                     new LinearLayout.LayoutParams(WRAP, WRAP));
         }
         TextView t = sub("\u00b7  \u6765\u81ea\u5404\u5f15\u64ce\u5b98\u65b9\u771f\u5b9e\u6d41\u91cf", 9);
@@ -3358,7 +3366,7 @@ public class UnifiedActivity extends Activity {
     private View userFold(final String eng, final String label, View body, boolean on) {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
-        final boolean folded = net.lyu323.unified.sakura.SakuraStore.folded(this, eng);
+        final boolean folded = net.lyu323.unified.engine.EngineStore.folded(this, eng);
         TextView head = new TextView(this);
         head.setText((folded ? "▸" : "▾") + "  " + eng + " · " + label
                 + (on ? "  ·  已登录" : "  ·  未登录"));
@@ -3371,7 +3379,7 @@ public class UnifiedActivity extends Activity {
         head.setTag("glass");
         head.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                net.lyu323.unified.sakura.SakuraStore.setFolded(
+                net.lyu323.unified.engine.EngineStore.setFolded(
                         UnifiedActivity.this, eng, !net.lyu323.unified.sakura.SakuraStore.folded(UnifiedActivity.this, eng));
                 renderUser();
             }
@@ -3379,6 +3387,243 @@ public class UnifiedActivity extends Activity {
         wrap.addView(head, new LinearLayout.LayoutParams(MATCH, WRAP));
         if (!folded) wrap.addView(body, lp(8, 0));
         return wrap;
+    }
+
+    // ================================================================ v6.6.0 扩展引擎（注册式）
+    private java.util.List<Card> extraCards(String eng) {
+        java.util.ArrayList<Card> out = new java.util.ArrayList<Card>();
+        for (int i = 0; i < cards.size(); i++) if (eng.equals(cards.get(i).src)) out.add(cards.get(i));
+        return out;
+    }
+    private java.util.List<NodeCard> extraNodes(String eng) {
+        java.util.ArrayList<NodeCard> out = new java.util.ArrayList<NodeCard>();
+        for (int i = 0; i < nodes.size(); i++) if (eng.equals(nodes.get(i).src)) out.add(nodes.get(i));
+        return out;
+    }
+    /** 用户中心扩展引擎卡：由注册表循环生成，用户自己决定展开哪个。 */
+    private View extraEngineCard(final String eng) {
+        final net.lyu323.unified.engine.EngineRegistry.E e =
+                net.lyu323.unified.engine.EngineRegistry.of(eng);
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(14), dp(13), dp(14), dp(13));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(SOFT); g.setCornerRadius(dp(16)); g.setStroke(1, LINE);
+        c.setBackground(g);
+        c.addView(mefCardHead(e.id, e.label,
+                net.lyu323.unified.engine.EngineStore.logged(this, eng)),
+                new LinearLayout.LayoutParams(MATCH, WRAP));
+        String kernel = net.lyu323.unified.engine.GenericKernel.exists(this, eng)
+                ? "内核已内置" : "内核未内置";
+        String state = net.lyu323.unified.engine.GenericKernel.state(eng);
+        String last = net.lyu323.unified.engine.GenericKernel.lastLine(eng);
+        c.addView(sub(kernel + "  ·  " + state
+                + (last.length() > 0 ? "  ·  " + last : ""), 11), lp(0, 10));
+        if ("CFD".equals(eng)) {
+            String url = net.lyu323.unified.engine.QuickTunnel.url(this);
+            if (url.length() > 0) c.addView(sub("公网地址 " + url, 11), lp(0, 4));
+        }
+        c.addView(accountSummary(eng), lp(0, 8));
+        if ("OFR".equals(eng)) c.addView(sub(net.lyu323.unified.engine.OpenFrpApi.ATTRIBUTION, 9), lp(0, 6));
+        LinearLayout r = row(null);
+        r.addView(btn("启动", true, new View.OnClickListener() {
+            @Override public void onClick(View v) { startExtra(eng, null); }
+        }), lpw());
+        r.addView(btn("停止", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { stopExtra(eng); }
+        }), lpw());
+        c.addView(r, new LinearLayout.LayoutParams(MATCH, WRAP));
+        LinearLayout r2 = row(null);
+        r2.addView(btn("参数 / 凭据", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { extraCredDialog(eng); }
+        }), lpw());
+        r2.addView(btn("刷新数据", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { pullExtraRemote(eng); toast("正在同步官方数据…"); }
+        }), lpw());
+        c.addView(r2, new LinearLayout.LayoutParams(MATCH, WRAP));
+        c.addView(mefActionRow("运行日志", new View.OnClickListener() {
+            @Override public void onClick(View v) { extraLogDialog(eng); }
+        }, "官方文档", new View.OnClickListener() {
+            @Override public void onClick(View v) { openUrl(e.doc); }
+        }), new LinearLayout.LayoutParams(MATCH, WRAP));
+        return c;
+    }
+
+    /** 注册表驱动的启动：三家原生引擎走各自实现，扩展引擎走通用内核运行器。 */
+    private void startExtra(String eng, Card card) {
+        String tok = net.lyu323.unified.engine.EngineStore.get(this, eng, "token");
+        String auth = net.lyu323.unified.engine.EngineStore.get(this, eng, "auth");
+        boolean hasKernel = net.lyu323.unified.engine.GenericKernel.exists(this, eng);
+        if ("SELF".equals(eng)) {
+            String r = net.lyu323.unified.engine.SelfFrp.start(this);
+            logEx("引擎", "I", r); toast(r);
+            h.postDelayed(new Runnable() { @Override public void run() { renderUser(); } }, 700);
+            return;
+        }
+        if ("OFR".equals(eng)) {
+            if (tok.length() < 8) { toast("请先粘贴 OpenFrp 用户密钥"); extraCredDialog(eng); return; }
+            String ids = card != null ? card.id : net.lyu323.unified.engine.EngineStore.get(this, eng, "ids");
+            if (ids.length() == 0) {
+                StringBuilder b = new StringBuilder();
+                java.util.List<Card> list = extraCards(eng);
+                for (int i = 0; i < list.size(); i++) {
+                    if (b.length() > 0) b.append(',');
+                    b.append(list.get(i).id);
+                }
+                ids = b.toString();
+            }
+            if (!hasKernel) {
+                String msg = "OpenFrp 专用 frpc 内核未内置 · 官方启动参数 -u 密钥 -p " + ids;
+                logEx("引擎", "E", msg); toast(msg); return;
+            }
+            net.lyu323.unified.engine.GenericKernel.start(this, eng,
+                    net.lyu323.unified.engine.EngineRegistry.kernel(eng),
+                    new String[]{"-u", tok, "-p", ids}, getFilesDir().getAbsolutePath(), null);
+            logEx("引擎", "I", "OpenFrp 启动请求 · 隧道 " + ids + " · " + (auth.length() > 0 ? "已带会话" : "仅用户密钥"));
+            toast("已请求启动");
+            h.postDelayed(new Runnable() { @Override public void run() { renderUser(); } }, 700);
+            return;
+        }
+        if ("CFD".equals(eng)) {
+            if (!hasKernel) {
+                String msg = "cloudflared 内核未内置（CI 注入后自动启用）";
+                logEx("引擎", "E", msg); toast(msg); return;
+            }
+            String ps = net.lyu323.unified.engine.EngineStore.get(this, eng, "port");
+            int port = 8080;
+            try { port = Integer.parseInt(ps); } catch (Throwable ignored) {}
+            net.lyu323.unified.engine.GenericKernel.start(this, eng,
+                    net.lyu323.unified.engine.EngineRegistry.kernel(eng),
+                    net.lyu323.unified.engine.QuickTunnel.argv(port),
+                    getFilesDir().getAbsolutePath(), null);
+            logEx("引擎", "I", "Cloudflare Quick Tunnel 启动请求 · 本地 " + port);
+            toast("已请求启动");
+            h.postDelayed(new Runnable() { @Override public void run() { renderUser(); } }, 700);
+        }
+    }
+    private void stopExtra(String eng) {
+        if ("SELF".equals(eng)) net.lyu323.unified.engine.SelfFrp.stop(this);
+        else net.lyu323.unified.engine.GenericKernel.stop(eng);
+        logEx("引擎", "I", "已请求停止 " + net.lyu323.unified.engine.EngineRegistry.label(eng));
+        h.postDelayed(new Runnable() { @Override public void run() { renderUser(); } }, 500);
+    }
+
+    /** 扩展引擎凭据/参数弹窗：字段由注册表 mode 决定，不写死一套表单。 */
+    private void extraCredDialog(final String eng) {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(18), dp(10), dp(18), dp(4));
+        String[][] fields;
+        if ("SELF".equals(eng)) fields = new String[][]{
+            {"addr", "服务器地址"}, {"port", "服务器端口 (默认 7000)"}, {"token", "auth token (可空)"},
+            {"type", "类型 tcp / http / udp"}, {"localPort", "本地端口"},
+            {"remotePort", "远程端口 (http 可空)"}, {"domain", "绑定域名 (http 可空)"}};
+        else if ("OFR".equals(eng)) fields = new String[][]{
+            {"token", "用户密钥 (启动 -u 用)"}, {"auth", "Authorization (会话接口，可空)"},
+            {"ids", "隧道 ID，逗号分隔 (可空=全部)"}};
+        else fields = new String[][]{{"port", "本地端口 (Quick Tunnel 指向它)"}};
+        final java.util.ArrayList<EditText> eds = new java.util.ArrayList<EditText>();
+        for (int i = 0; i < fields.length; i++) {
+            b.addView(sub(fields[i][1], 10), lp(0, 8));
+            final EditText et = new EditText(this);
+            et.setSingleLine(true);
+            et.setText(net.lyu323.unified.engine.EngineStore.get(this, eng, fields[i][0]));
+            et.setTag(fields[i][0]);
+            et.setBackground(editBg());
+            eds.add(et);
+            b.addView(et, new LinearLayout.LayoutParams(MATCH, WRAP));
+        }
+        niceBuilder().setTitle(net.lyu323.unified.engine.EngineRegistry.label(eng) + " · 参数 / 凭据")
+            .setView(b).setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    for (int i = 0; i < eds.size(); i++) {
+                        EditText et = eds.get(i);
+                        net.lyu323.unified.engine.EngineStore.put(UnifiedActivity.this, eng,
+                                String.valueOf(et.getTag()), et.getText().toString().trim());
+                    }
+                    logEx("引擎", "I", "已保存 " + eng + " 参数");
+                    toast("已保存");
+                    renderUser();
+                    if ("OFR".equals(eng)) pullExtraRemote(eng);
+                }
+            }).setNegativeButton("取消", null).show();
+    }
+
+    private void extraLogDialog(String eng) {
+        String t = net.lyu323.unified.engine.GenericKernel.readLog(this, eng);
+        if (t.length() == 0) t = net.lyu323.unified.engine.GenericKernel.log(eng);
+        if (t.length() == 0) t = "暂无内核输出，点「启动」后会写到这里。";
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(18), dp(10), dp(18), dp(4));
+        TextView v = sub(t, 11); v.setSingleLine(false);
+        b.addView(v, lp(0, 0));
+        niceBuilder().setTitle(net.lyu323.unified.engine.EngineRegistry.label(eng) + " · 内核日志")
+            .setView(b).setPositiveButton("关闭", null).show();
+    }
+
+    /** 官方 OPENAPI 拉数据；SELF / CFD 无账号接口，只同步本机状态。 */
+    private void pullExtraRemote(final String eng) {
+        if (!"OFR".equals(eng)) {
+            renderTunnelCards(); renderNodeStats(); renderUser(); return;
+        }
+        final String tok = net.lyu323.unified.engine.EngineStore.get(this, eng, "token");
+        final String auth = net.lyu323.unified.engine.EngineStore.get(this, eng, "auth");
+        if (tok.length() < 8 && auth.length() < 8) { toast("请先粘贴用户密钥"); extraCredDialog(eng); return; }
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String rows = "", nodesRaw = "", info = "";
+                try {
+                    rows = net.lyu323.unified.engine.OpenFrpApi.getAllProxies(tok);
+                    logEx("引擎", "I", "OpenFrp /api?action=getallproxies 已返回");
+                } catch (Exception e) { logEx("引擎", "E", "OpenFrp 隧道拉取失败：" + e.getMessage()); }
+                if (auth.length() >= 8) {
+                    try {
+                        String p = net.lyu323.unified.engine.OpenFrpApi.getUserProxies(auth);
+                        if (net.lyu323.unified.engine.OpenFrpApi.proxyRows(p).size() > 0) rows = "";
+                        // 会话接口字段更全，优先替换成同一格式的行数据
+                        if (rows.length() == 0) rows = p;
+                    } catch (Exception e) { logEx("引擎", "E", "OpenFrp 会话隧道拉取失败：" + e.getMessage()); }
+                    try { nodesRaw = net.lyu323.unified.engine.OpenFrpApi.getNodeList(auth); }
+                    catch (Exception e) { logEx("引擎", "E", "OpenFrp 节点拉取失败：" + e.getMessage()); }
+                    try { info = net.lyu323.unified.engine.OpenFrpApi.getUserInfo(auth); }
+                    catch (Exception e) { logEx("引擎", "E", "OpenFrp 资料拉取失败：" + e.getMessage()); }
+                }
+                final String r = rows, n = nodesRaw, u = info;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { applyExtraData(eng, r, n, u); }
+                });
+            }
+        }, "ofr-api").start();
+    }
+
+    private void applyExtraData(String eng, String rows, String nodesRaw, String info) {
+        java.util.ArrayList<String[]> list = net.lyu323.unified.engine.OpenFrpApi.simpleRows(rows);
+        if (list.isEmpty()) list = net.lyu323.unified.engine.OpenFrpApi.proxyRows(rows);
+        java.util.ArrayList<Card> fresh = new java.util.ArrayList<Card>();
+        boolean up = "运行中".equals(net.lyu323.unified.engine.GenericKernel.state(eng));
+        for (int i = 0; i < list.size(); i++) {
+            String[] r = list.get(i);
+            Card c = new Card();
+            c.src = eng; c.id = r[0]; c.name = r[1]; c.type = r[2]; c.node = r[3];
+            c.extra = r[4]; c.domain = r[5]; c.official = r[6];
+            c.running = up; c.local = up ? "本机运行中" : "";
+            fresh.add(c);
+        }
+        cards.removeAll(extraCards(eng)); cards.addAll(fresh);
+        java.util.ArrayList<String[]> nl = net.lyu323.unified.engine.OpenFrpApi.nodeRows(nodesRaw);
+        java.util.ArrayList<NodeCard> nf = new java.util.ArrayList<NodeCard>();
+        for (int i = 0; i < nl.size(); i++) {
+            String[] r = nl.get(i);
+            NodeCard nd = new NodeCard();
+            nd.src = eng; nd.id = r[0]; nd.name = r[1]; nd.state = r[2]; nd.ip = r[3];
+            nf.add(nd);
+        }
+        nodes.removeAll(extraNodes(eng)); nodes.addAll(nf);
+        if (info.length() > 0) net.lyu323.unified.engine.EngineStore.put(this, eng,
+                "userFields", net.lyu323.unified.engine.OpenFrpApi.userFields(info));
+        renderTunnelCards(); renderNodeStats(); renderNodeCards(); renderUser();
+        logEx("引擎", "I", "OpenFrp 官方数据已同步 · 隧道 " + fresh.size() + " 条 · 节点 " + nf.size() + " 个");
     }
 
     /** v6.5.11：与 CHM / MEF 同款账户卡；管理动作收进「樱花工具箱」。 */
@@ -4126,6 +4371,12 @@ public class UnifiedActivity extends Activity {
         // ---- Sakura Frp 账号卡（v6.5.0 第三引擎）----
         boolean sakOn = net.lyu323.unified.sakura.SakuraStore.logged(this);
         userBoxV.addView(userFold("SAK", "Sakura Frp", sakuraUserCard(sakOn), sakOn), lp(12, 0));
+
+        // ---- 扩展引擎（v6.6.0 注册表循环）----
+        for (String ex : net.lyu323.unified.engine.EngineRegistry.extraIds()) {
+            userBoxV.addView(userFold(ex, net.lyu323.unified.engine.EngineRegistry.label(ex),
+                    extraEngineCard(ex), net.lyu323.unified.engine.EngineStore.logged(this, ex)), lp(12, 0));
+        }
 
         // ---- QQ 互联账号卡（v6.5.5）----
         boolean qqOn = net.lyu323.unified.qq.QQLogin.logged(this);
@@ -6794,10 +7045,19 @@ public class UnifiedActivity extends Activity {
         renderLog();
     }
 
+    /** v6.6.0：内核日志清单按引擎注册表生成，新增引擎的日志自动进日志页。 */
+    private String[] logFiles() {
+        java.util.ArrayList<String> out = new java.util.ArrayList<String>();
+        out.add("runtime.log"); out.add("runtime_chm.log"); out.add("runtime_mef.log");
+        out.add(net.lyu323.unified.sakura.SakuraKernel.LOG_FILE);
+        for (String eng : net.lyu323.unified.engine.EngineRegistry.extraIds())
+            out.add(net.lyu323.unified.engine.GenericKernel.logFileName(eng));
+        return out.toArray(new String[0]);
+    }
+
     private String readLogText() {
         StringBuilder b = new StringBuilder();
-        String[] files = {"runtime.log", "runtime_chm.log", "runtime_mef.log",
-                net.lyu323.unified.sakura.SakuraKernel.LOG_FILE};
+        String[] files = logFiles();
         for (int k = 0; k < files.length; k++) {
             java.io.File f = new java.io.File(getFilesDir(), files[k]);
             if (!f.exists()) continue;
@@ -6812,8 +7072,7 @@ public class UnifiedActivity extends Activity {
     }
     private java.util.List<String> logLines() {
         java.util.ArrayList<String> raw = new java.util.ArrayList<String>();
-        String[] files = {"runtime.log", "runtime_chm.log", "runtime_mef.log",
-                net.lyu323.unified.sakura.SakuraKernel.LOG_FILE};
+        String[] files = logFiles();
         for (int k = 0; k < files.length; k++) {
             java.io.File f = new java.io.File(getFilesDir(), files[k]);
             if (!f.exists()) continue;
@@ -7053,8 +7312,7 @@ public class UnifiedActivity extends Activity {
     }
 
     private void clearLog() {
-        String[] fs = {"runtime.log", "runtime_chm.log", "runtime_mef.log",
-                net.lyu323.unified.sakura.SakuraKernel.LOG_FILE};
+        String[] fs = logFiles();
         for (int i = 0; i < fs.length; i++)
             try { new java.io.File(getFilesDir(), fs[i]).delete(); } catch (Throwable ignored) {}
         logEx("系统", "I", "日志已清空（含内核日志）"); renderLog();
@@ -7280,6 +7538,21 @@ public class UnifiedActivity extends Activity {
         return true;
     }
 
+    /** v6.6.0：注册表驱动的引擎清单，内核是否随包内置一眼可见；含 OpenFrp 官方要求的标注。 */
+    private View engineFleetCard() {
+        LinearLayout c = card(null);
+        c.addView(sub("内置引擎 · " + net.lyu323.unified.engine.EngineRegistry.ids().length + " 家", 11), lp(0, 0));
+        for (String id : net.lyu323.unified.engine.EngineRegistry.ids()) {
+            boolean k = net.lyu323.unified.engine.GenericKernel.exists(this, id);
+            c.addView(kv(net.lyu323.unified.engine.EngineRegistry.label(id),
+                    k ? "内核已内置" : (id.equals("SELF") ? "复用 frp 内核" : "内核未内置")), lp(0, 4));
+        }
+        TextView t = sub(net.lyu323.unified.engine.OpenFrpApi.ATTRIBUTION, 9);
+        t.setSingleLine(false);
+        c.addView(t, lp(0, 8));
+        return c;
+    }
+
     /** 必要权限一张卡：状态 + 一键按序引导（一次只弹一个系统页，回来再点继续）。 */
     private View permissionCard() {
         LinearLayout c = card(null);
@@ -7374,6 +7647,8 @@ public class UnifiedActivity extends Activity {
         }
 
         setBoxV.addView(permissionCard(), lp(0, 16));
+        setBoxV.addView(groupHead("引擎清单"), lp(0, 20));
+        setBoxV.addView(engineFleetCard(), lp(0, 10));
 
         setBoxV.addView(groupHead("导航栏外观"), lp(0, 20));
         setBoxV.addView(navMaterialCard(), lp(0, 10));
@@ -10154,11 +10429,15 @@ public class UnifiedActivity extends Activity {
     private void startFor(String src, Card c) {
         if ("MEF".equals(src)) startMef(c);
         else if ("SAK".equals(src)) startSakuraFor(c);
+        else if (net.lyu323.unified.engine.EngineRegistry.known(src)
+                && !"CHM".equals(src) && !"MEF".equals(src)) startExtra(src, c);
         else startChm(c);
     }
     private void stopFor(String src, Card c) {
         if ("MEF".equals(src)) stopMef(c);
         else if ("SAK".equals(src)) sakuraStop();
+        else if (net.lyu323.unified.engine.EngineRegistry.known(src)
+                && !"CHM".equals(src) && !"MEF".equals(src)) stopExtra(src);
         else stopChm(c);
     }
 

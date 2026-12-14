@@ -47,18 +47,22 @@ public final class KernelHub {
         }
     }
 
-    public static final String[] ENGINES = {"CHM", "MEF", "SAK"};
+    /** v6.6.0：引擎清单统一由注册表给出，内核池自动识别新增引擎的内核。 */
+    public static final String[] ENGINES = net.lyu323.unified.engine.EngineRegistry.ids();
     public static final String[] ABIS = {"arm64-v8a", "armeabi-v7a", "x86_64"};
 
     /** APK 内全部 6 个内核条目（顺序：按引擎、按 ABI）。 */
     public static String[] entries() {
-        String[] out = new String[ENGINES.length * ABIS.length];
-        int n = 0;
-        for (int e = 0; e < ENGINES.length; e++)
-            for (int a = 0; a < ABIS.length; a++)
-                out[n++] = "lib/" + ABIS[a] + "/lib" + ("CHM".equals(ENGINES[e]) ? "frpc"
-                    : "MEF".equals(ENGINES[e]) ? "mefrpc" : "sakurafrpc") + ".so";
-        return out;
+        ArrayList<String> out = new ArrayList<String>();
+        for (int e = 0; e < ENGINES.length; e++) {
+            String k = net.lyu323.unified.engine.EngineRegistry.kernel(ENGINES[e]);
+            if (k == null || k.length() == 0) continue;
+            for (int a = 0; a < ABIS.length; a++) {
+                String entry = "lib/" + ABIS[a] + "/" + k;
+                if (!out.contains(entry)) out.add(entry);
+            }
+        }
+        return out.toArray(new String[0]);
     }
 
     public static String abiOf(String entry) {
@@ -66,9 +70,7 @@ public final class KernelHub {
         return p.length > 1 ? p[1] : "";
     }
     public static String engineOf(String entry) {
-        if (entry == null) return "CHM";
-        return entry.contains("libsakurafrpc") ? "SAK"
-                : entry.contains("libmefrpc") ? "MEF" : "CHM";
+        return net.lyu323.unified.engine.EngineRegistry.engineOfKernel(entry);
     }
     public static String archOf(int elfClass, int machine) {
         String cls = elfClass == 2 ? "64 位" : elfClass == 1 ? "32 位" : "未知位宽";
