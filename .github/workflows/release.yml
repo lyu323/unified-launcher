@@ -73,10 +73,14 @@ jobs:
           mkdir -p inject/lib/{arm64-v8a,armeabi-v7a,x86_64}
           ok=0
           # ---- fatedier frp 官方（Apache-2.0）：给 SELF 自建引擎补齐 3 个 ABI ----
-          FRPV=$(curl -fsSL --retry 2 https://api.github.com/repos/fatedier/frp/releases/latest \
+          FRPV=$(curl -fsSL --retry 2 -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            https://api.github.com/repos/fatedier/frp/releases/latest \
             | python3 -c "import sys,json;print(json.load(sys.stdin)['tag_name'])" 2>/dev/null || true)
           FRPV="${FRPV#v}"
-          echo "fatedier frp 官方版本 ${FRPV:-未取到}"
+          # api.github.com 匿名限额会被 CI 共享 IP 撞满；回退到已核对过的官方版本，
+          # 下载走与 cloudflared 相同的 release 直链通道
+          [ -n "$FRPV" ] || FRPV=0.72.1
+          echo "fatedier frp 官方版本 $FRPV"
           stage_frp() {  # $1=官方包名后缀 $2=目标 ABI
             local pkg="frp_${FRPV}_${1}.tar.gz" out
             [ -n "$FRPV" ] || return 0
@@ -132,6 +136,9 @@ jobs:
           echo "=== 注入清单 ==="
           find inject/lib -type f -printf '%p %s bytes\n' | sort
           [ "$ok" = 1 ] || { echo "未取得任何内核，沿用原包"; exit 0; }
+          # 重复注入不留重复条目：先删目标条目再追加
+          zip -q -d "$APK" 'lib/*/libselffrpc.so' 'lib/*/libopenfrpc.so' \
+            'lib/*/libcloudflared.so' 2>/dev/null || true
           (cd inject && zip -q -9 -r "$OLDPWD/$APK" lib)
           BT=$(dirname "$(find "$ANDROID_HOME/build-tools" -name zipalign 2>/dev/null | head -1)")
           "$BT/zipalign" -f 4 "$APK" /tmp/aligned.apk && mv /tmp/aligned.apk "$APK"
