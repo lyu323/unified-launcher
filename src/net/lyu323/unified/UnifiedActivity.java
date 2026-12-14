@@ -8559,103 +8559,195 @@ public class UnifiedActivity extends Activity {
     private void loginDialog() {
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
-        b.setPadding(dp(18), dp(8), dp(18), dp(6));
-        b.addView(sub("令牌只保存在本机，不会上传；选一种方式完成登录。", 11), lp(0, 0));
-        b.addView(loginGroupLabel("CHM · 轻爪账号 / ChmlFrp"), lp(0, 12));
+        b.setPadding(dp(20), dp(6), dp(20), dp(4));
+
+        // 标题区收进自定义布局：字号、字重、说明与分隔线完全可控，不再吃系统 Title 的样式
+        TextView h = title("账号登录", 19, true);
+        h.setTextColor(ACCENT_DEEP);
+        h.setIncludeFontPadding(false);
+        b.addView(h, lp(0, 2));
+        TextView note = sub("令牌只保存在本机，不会上传；选一种方式完成登录。", 11);
+        note.setLineSpacing(dp(2), 1f);
+        b.addView(note, lp(0, 6));
+        b.addView(loginHair(12), new LinearLayout.LayoutParams(MATCH, 1));
+
+        b.addView(loginGroupLabel("CHM · 轻爪账号 / ChmlFrp", ENGINE_CHM, "2 种方式"), lp(0, 14));
         b.addView(loginPrimary("账号密码登录", "未开启双重验证时，由官方 /login 直接换取长期令牌",
                 new View.OnClickListener() {
             @Override public void onClick(View v) { chmPasswordLoginDialog(); }
-        }), lp(0, 6));
+        }), lp(0, 8));
         b.addView(loginPrimary("官网登录（含安全验证）", "开了邮箱验证码 / WebAuthn 安全密钥就走这个",
                 new View.OnClickListener() {
             @Override public void onClick(View v) { chmSecurityLoginDialog(); }
-        }), lp(0, 6));
-        b.addView(btn("OAuth 授权登录", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { startOAuth(); }
-        }), lp(0, 5));
-        LinearLayout ch = row(null);
-        ch.addView(btn("轻爪账号官网", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { openQzhua(); }
-        }), lpw());
-        ch.addView(btn("粘贴令牌", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { pasteTokenDialog(); }
-        }), lpw());
-        b.addView(ch, new LinearLayout.LayoutParams(MATCH, WRAP));
-        b.addView(btn("打开 ChmlFrp 官网", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { openPanel(); }
-        }), lp(0, 5));
-        b.addView(hair(12));
-        b.addView(loginGroupLabel("MEF · ME Frp 官方登录"), lp(0, 8));
+        }), lp(0, 8));
+        b.addView(loginSoftRow(new String[]{"OAuth 授权登录"}, new View.OnClickListener[]{
+            new View.OnClickListener() { @Override public void onClick(View v) { startOAuth(); } }
+        }), lp(0, 8));
+        b.addView(loginSoftRow(new String[]{"轻爪账号官网", "粘贴令牌"}, new View.OnClickListener[]{
+            new View.OnClickListener() { @Override public void onClick(View v) { openQzhua(); } },
+            new View.OnClickListener() { @Override public void onClick(View v) { pasteTokenDialog(); } }
+        }), lp(0, 8));
+        b.addView(loginSoftRow(new String[]{"打开 ChmlFrp 官网"}, new View.OnClickListener[]{
+            new View.OnClickListener() { @Override public void onClick(View v) { openPanel(); } }
+        }), lp(0, 8));
+
+        b.addView(loginHair(14), new LinearLayout.LayoutParams(MATCH, 1));
+        b.addView(loginGroupLabel("MEF · ME Frp 官方登录", ENGINE_MEF, "1 种方式"), lp(0, 14));
         b.addView(loginPrimary("OAuth 式浏览器授权登录", "官网完成人机验证与通行密钥，复制密钥回 App 自动识别",
                 new View.OnClickListener() {
             @Override public void onClick(View v) { startMefBrowserAuth(); }
-        }), lp(0, 6));
-        LinearLayout mh = row(null);
-        mh.addView(btn("登录方式", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { mefLoginMethodsDialog(); }
-        }), lpw());
-        mh.addView(btn("工具箱", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { mefToolboxDialog(); }
-        }), lpw());
-        b.addView(mh, new LinearLayout.LayoutParams(MATCH, WRAP));
-        LinearLayout mh2 = row(null);
-        mh2.addView(btn("管理面板", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { openUrl(net.lyu323.unified.mef.MefApi.PANEL); }
-        }), lpw());
-        mh2.addView(btn("API 文档", false, new View.OnClickListener() {
-            @Override public void onClick(View v) { openUrl(net.lyu323.unified.mef.MefApi.API_DOC); }
-        }), lpw());
-        b.addView(mh2, new LinearLayout.LayoutParams(MATCH, WRAP));
-        AlertDialog dlg = niceBuilder().setTitle("账号登录").setView(mefScroll(b, 460))
-            .setNegativeButton("取消", null).show();
-        try { dlg.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(ACCENT); }
-        catch (Throwable ignored) {}
+        }), lp(0, 8));
+        b.addView(loginSoftRow(new String[]{"登录方式", "工具箱"}, new View.OnClickListener[]{
+            new View.OnClickListener() { @Override public void onClick(View v) { mefLoginMethodsDialog(); } },
+            new View.OnClickListener() { @Override public void onClick(View v) { mefToolboxDialog(); } }
+        }), lp(0, 8));
+        b.addView(loginSoftRow(new String[]{"管理面板", "API 文档"}, new View.OnClickListener[]{
+            new View.OnClickListener() { @Override public void onClick(View v) { openUrl(net.lyu323.unified.mef.MefApi.PANEL); } },
+            new View.OnClickListener() { @Override public void onClick(View v) { openUrl(net.lyu323.unified.mef.MefApi.API_DOC); } }
+        }), lp(0, 8));
+
+        b.addView(loginHair(12), new LinearLayout.LayoutParams(MATCH, 1));
+        LinearLayout foot = new LinearLayout(this);
+        foot.setOrientation(LinearLayout.HORIZONTAL);
+        foot.setGravity(Gravity.END);
+        foot.setPadding(0, dp(8), dp(2), dp(2));
+        final TextView cancel = new TextView(this);
+        cancel.setText("取消"); cancel.setTextSize(13);
+        cancel.setTypeface(Typeface.DEFAULT_BOLD);
+        cancel.setTextColor(ACCENT);
+        cancel.setPadding(dp(16), dp(7), dp(4), dp(7));
+        foot.addView(cancel);
+        b.addView(foot, new LinearLayout.LayoutParams(MATCH, WRAP));
+
+        final AlertDialog dlg = niceBuilder().setView(mefScroll(b, 480)).show();
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { try { dlg.dismiss(); } catch (Throwable ignored) {} }
+        });
         loginDlg = dlg;
         dlg.setOnDismissListener(new DialogInterface.OnDismissListener() {
             @Override public void onDismiss(DialogInterface d) { loginDlg = null; }
         });
     }
 
-    /** 登录弹窗分组标题：细线 + 小字，不再一长串同色按钮。 */
-    private View loginGroupLabel(String s) {
+    /** 极淡渐隐分隔线：比 1px 实线更贴玻璃，不抢层级。 */
+    private View loginHair(int topDp) {
+        View v = new View(this);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{net.lyu323.unified.Theme.alpha(LINE, 0x00),
+                          net.lyu323.unified.Theme.alpha(LINE, 0x90),
+                          net.lyu323.unified.Theme.alpha(LINE, 0x00)});
+        v.setBackground(g);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MATCH, 1);
+        p.topMargin = dp(topDp);
+        v.setLayoutParams(p);
+        return v;
+    }
+
+    /** 分组头：引擎色徽标 + 标题 + 右侧淡计数，和三引擎分色呼应。 */
+    private View loginGroupLabel(String s, int color, String tail) {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        View mark = new View(this);
-        GradientDrawable mg = new GradientDrawable();
-        mg.setColor(ACCENT); mg.setCornerRadius(dp(2));
-        mark.setBackground(mg);
-        r.addView(mark, new LinearLayout.LayoutParams(dp(3), dp(14)));
-        TextView t = sub(s, 11);
-        t.setTextColor(ACCENT); t.setTypeface(null, Typeface.BOLD);
-        t.setPadding(dp(8), 0, 0, 0);
+        TextView badge = new TextView(this);
+        badge.setText(s.substring(0, 3));
+        badge.setTextSize(9); badge.setTypeface(Typeface.DEFAULT_BOLD);
+        badge.setTextColor(Color.WHITE); badge.setGravity(Gravity.CENTER);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color); bg.setCornerRadius(dp(6));
+        badge.setBackground(bg);
+        badge.setPadding(dp(6), dp(3), dp(6), dp(3));
+        r.addView(badge, new LinearLayout.LayoutParams(WRAP, WRAP));
+        TextView t = sub(s.substring(6), 11);
+        t.setTextColor(color); t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(dp(9), 0, 0, 0);
         r.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1));
+        TextView tailV = sub(tail, 10);
+        tailV.setTextColor(net.lyu323.unified.Theme.alpha(MUTED, 0xB0));
+        r.addView(tailV, new LinearLayout.LayoutParams(WRAP, WRAP));
         return r;
     }
-    /** 主登录方式：标题 + 一行说明，点整块进入。 */
+
+    /** 主登录方式：细边玻璃卡 + 顶部高光 + 圆形箭头 + 按压缩放反馈。 */
     private View loginPrimary(String name, String desc, View.OnClickListener l) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(14), dp(11), dp(14), dp(11));
+        c.setPadding(dp(15), dp(13), dp(13), dp(13));
         int lm = net.lyu323.unified.Theme.navMaterial(this);
         if (lm != 0) {
-            c.setBackground(glassDrawable(this, 13f, lm == 2,
-                    (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f), 16));
+            c.setBackground(glassDrawable(this, 16f, lm == 2,
+                    (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f), 18));
         } else {
             GradientDrawable g = new GradientDrawable();
-            g.setColor(PINK); g.setCornerRadius(dp(13)); g.setStroke(1, LINE);
+            g.setColor(CARD); g.setCornerRadius(dp(16));
+            g.setStroke(1, net.lyu323.unified.Theme.alpha(LINE, 0xB0));
             c.setBackground(g);
         }
         LinearLayout h = row(null); h.setGravity(Gravity.CENTER_VERTICAL);
-        TextView n = title(name, 13, true); n.setTextColor(ACCENT_DEEP);
+        TextView n = title(name, 14, true); n.setTextColor(ACCENT_DEEP);
+        n.setIncludeFontPadding(false);
         h.addView(n, new LinearLayout.LayoutParams(0, WRAP, 1));
-        TextView go = sub("›", 18); go.setTextColor(ACCENT);
-        h.addView(go, new LinearLayout.LayoutParams(WRAP, WRAP));
+        TextView go = sub("›", 16);
+        go.setTextColor(net.lyu323.unified.Theme.alpha(ACCENT, 0xD0));
+        go.setIncludeFontPadding(false); go.setGravity(Gravity.CENTER);
+        GradientDrawable gb = new GradientDrawable();
+        gb.setColor(net.lyu323.unified.Theme.alpha(ACCENT, 0x20));
+        gb.setCornerRadius(dp(11));
+        go.setBackground(gb);
+        h.addView(go, new LinearLayout.LayoutParams(dp(22), dp(22)));
         c.addView(h, new LinearLayout.LayoutParams(MATCH, WRAP));
-        TextView d = sub(desc, 10); d.setSingleLine(false);
-        c.addView(d, lp(0, 3));
+        TextView d = sub(desc, 10);
+        d.setSingleLine(false); d.setLineSpacing(dp(3), 1f);
+        d.setTextColor(net.lyu323.unified.Theme.alpha(MUTED, 0xE0));
+        c.addView(d, lp(0, 6));
         c.setClickable(true); c.setOnClickListener(l);
+        loginPress(c);
         return c;
+    }
+
+    /** 次要操作统一胶囊：固定 38dp 高、细边淡底、两列等宽且左右留白对称。 */
+    private View loginSoftRow(String[] names, View.OnClickListener[] acts) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        for (int i = 0; i < names.length; i++) {
+            TextView t = new TextView(this);
+            t.setText(names[i]); t.setTextSize(12);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            t.setTextColor(ACCENT);
+            t.setGravity(Gravity.CENTER); t.setSingleLine(true);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            t.setPadding(dp(6), dp(9), dp(6), dp(9));
+            int lm = net.lyu323.unified.Theme.navMaterial(this);
+            if (lm != 0) {
+                t.setBackground(glassDrawable(this, 12f, lm == 2,
+                        (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(this) / 100f), 14));
+            } else {
+                GradientDrawable g = new GradientDrawable();
+                g.setColor(SOFT); g.setCornerRadius(dp(12));
+                g.setStroke(1, net.lyu323.unified.Theme.alpha(LINE, 0x80));
+                t.setBackground(g);
+            }
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(38), 1);
+            if (i > 0) p.leftMargin = dp(8);
+            r.addView(t, p);
+            t.setOnClickListener(acts[i]);
+            loginPress(t);
+        }
+        return r;
+    }
+
+    /** 轻按反馈：只在视觉层做 0.97 缩放，不改变任何业务逻辑。 */
+    private void loginPress(View v) {
+        v.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View x, android.view.MotionEvent e) {
+                if (e.getAction() == android.view.MotionEvent.ACTION_DOWN)
+                    x.animate().scaleX(0.97f).scaleY(0.97f).setDuration(80).start();
+                else if (e.getAction() == android.view.MotionEvent.ACTION_UP
+                        || e.getAction() == android.view.MotionEvent.ACTION_CANCEL)
+                    x.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
+                return false;
+            }
+        });
     }
 
     /** v5.4.0：官网「欢迎登录 → 安全验证」的标准闭环。 */
