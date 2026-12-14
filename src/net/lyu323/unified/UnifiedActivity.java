@@ -406,7 +406,7 @@ public class UnifiedActivity extends Activity {
     private static Bitmap sBlurSnap;
     private static View sGlassScrim;
 
-    /** 把主界面画到 1/4 小图再做三次盒模糊，弹窗期间只截一次、dismiss 即回收。 */
+    /** 把主界面画到 1/4 小图再做盒模糊，弹窗期间只截一次、dismiss 即回收。 */
     private static Bitmap snapshotBlur() {
         View root = sRootForGlass;
         if (root == null || root.getWidth() <= 0 || root.getHeight() <= 0) return null;
@@ -417,41 +417,79 @@ public class UnifiedActivity extends Activity {
             cv.scale((float) w / root.getWidth(), (float) h / root.getHeight());
             root.draw(cv);
             boxBlur(b, 3);
+            desaturate(b, root.getContext());
             return b;
         } catch (Throwable t) { return null; }
     }
 
+    /**
+     * 可分离盒模糊：窗口大小固定 2r+1，均值 clamp 0..255。
+     * v6.5.0 这里把除数写成 r+1，RGB 放大后溢出 255 串进相邻通道，
+     * 三遍叠加再放大 4 倍就是一片彩虹噪点；v6.5.1 改为固定窗口 + 强制不透明。
+     */
     private static void boxBlur(Bitmap b, int r) {
         int w = b.getWidth(), h = b.getHeight();
         int[] px = new int[w * h], tmp = new int[w * h];
         b.getPixels(px, 0, w, 0, 0, w, h);
+        final int win = 2 * r + 1;
         for (int pass = 0; pass < 3; pass++) {
             for (int y = 0; y < h; y++) {
-                int sr = 0, sg = 0, sb = 0, n = 0;
+                int sr = 0, sg = 0, sb = 0;
+                for (int k = -r; k <= r; k++) {
+                    int c = px[y * w + clamp(k, 0, w - 1)];
+                    sr += (c >> 16) & 255; sg += (c >> 8) & 255; sb += c & 255;
+                }
                 for (int x = 0; x < w; x++) {
-                    int c = px[y * w + Math.min(w - 1, x + r)];
-                    sr += (c >> 16) & 255; sg += (c >> 8) & 255; sb += c & 255; n++;
-                    if (x > r) {
-                        int o = px[y * w + x - r - 1];
-                        sr -= (o >> 16) & 255; sg -= (o >> 8) & 255; sb -= o & 255; n--;
-                    }
-                    int m = y * w + x, a = px[m] & 0xFF000000;
-                    tmp[m] = a | ((sr / n) << 16) | ((sg / n) << 8) | (sb / n);
+                    tmp[y * w + x] = 0xFF000000
+                            | (clamp(sr / win) << 16) | (clamp(sg / win) << 8) | clamp(sb / win);
+                    int out = px[y * w + clamp(x - r, 0, w - 1)];
+                    int in = px[y * w + clamp(x + r + 1, 0, w - 1)];
+                    sr += ((in >> 16) & 255) - ((out >> 16) & 255);
+                    sg += ((in >> 8) & 255) - ((out >> 8) & 255);
+                    sb += (in & 255) - (out & 255);
                 }
             }
             for (int x = 0; x < w; x++) {
-                int sr = 0, sg = 0, sb = 0, n = 0;
+                int sr = 0, sg = 0, sb = 0;
+                for (int k = -r; k <= r; k++) {
+                    int c = tmp[clamp(k, 0, h - 1) * w + x];
+                    sr += (c >> 16) & 255; sg += (c >> 8) & 255; sb += c & 255;
+                }
                 for (int y = 0; y < h; y++) {
-                    int c = tmp[Math.min(h - 1, y + r) * w + x];
-                    sr += (c >> 16) & 255; sg += (c >> 8) & 255; sb += c & 255; n++;
-                    if (y > r) {
-                        int o = tmp[(y - r - 1) * w + x];
-                        sr -= (o >> 16) & 255; sg -= (o >> 8) & 255; sb -= o & 255; n--;
-                    }
-                    int m = y * w + x, a = tmp[m] & 0xFF000000;
-                    px[m] = a | ((sr / n) << 16) | ((sg / n) << 8) | (sb / n);
+                    px[y * w + x] = 0xFF000000
+                            | (clamp(sr / win) << 16) | (clamp(sg / win) << 8) | clamp(sb / win);
+                    int out = tmp[clamp(y - r, 0, h - 1) * w + x];
+                    int in = tmp[clamp(y + r + 1, 0, h - 1) * w + x];
+                    sr += ((in >> 16) & 255) - ((out >> 16) & 255);
+                    sg += ((in >> 8) & 255) - ((out >> 8) & 255);
+                    sb += (in & 255) - (out & 255);
                 }
             }
+        }
+        b.setPixels(px, 0, w, 0, 0, w, h);
+    }
+
+    private static int clamp(int v, int lo, int hi) {
+        return v < lo ? lo : (v > hi ? hi : v);
+    }
+    private static int clamp(int v) { return clamp(v, 0, 255); }
+
+    /** 再往中性灰靠一档：即使上游像素异常也不会出现彩色噪点，贴合灰玻璃观感。 */
+    private static void desaturate(Bitmap b, Context ctx) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        boolean dark = net.lyu323.unified.Theme.of(ctx).darkSkin;
+        int base = dark ? 0x1C222B : 0xE9ECF1;
+        int br = (base >> 16) & 255, bg = (base >> 8) & 255, bb = base & 255;
+        for (int i = 0; i < px.length; i++) {
+            int c = px[i];
+            int r = (c >> 16) & 255, g = (c >> 8) & 255, bl = c & 255;
+            int lum = (r * 299 + g * 587 + bl * 114) / 1000;
+            px[i] = 0xFF000000
+                    | (clamp((lum * 70 + br * 30) / 100) << 16)
+                    | (clamp((lum * 70 + bg * 30) / 100) << 8)
+                    | clamp((lum * 70 + bb * 30) / 100);
         }
         b.setPixels(px, 0, w, 0, 0, w, h);
     }
@@ -467,8 +505,10 @@ public class UnifiedActivity extends Activity {
             if (snap != null) {
                 int ga = (int) (255 * net.lyu323.unified.Theme.effectiveAlpha(c) / 100f);
                 boolean glow = net.lyu323.unified.Theme.navMaterial(c) == 2;
+                BitmapDrawable bd = new BitmapDrawable(c.getResources(), snap);
+                bd.setFilterBitmap(true);
                 LayerDrawable ld = new LayerDrawable(new Drawable[]{
-                        new BitmapDrawable(c.getResources(), snap),
+                        bd,
                         glassDrawable(c, 20f, glow, ga)});
                 w.setBackgroundDrawable(ld);
             }
