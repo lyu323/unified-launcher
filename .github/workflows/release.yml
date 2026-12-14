@@ -159,9 +159,17 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           V="${{ steps.ver.outputs.v }}"
+          APK="releases/UnifiedLauncher-v${V}.apk"
+          # GitHub 单文件硬上限 100MB：cloudflared 三 ABI 注入后约 116MiB，
+          # 只能留在 Release 资产里，强行回写会让 git push 被服务端拒掉。
+          SZ=$(stat -c%s "$APK" 2>/dev/null || echo 0)
+          if [ "$SZ" -gt 95000000 ]; then
+            echo "完整注入版 $((SZ/1048576))MiB 超过仓库单文件上限；保留仓库基础包，完整版见 Release 资产"
+            exit 0
+          fi
           git config user.name "unified-launcher-ci"
           git config user.email "ci@lyu323.local"
-          git add "releases/UnifiedLauncher-v${V}.apk" || exit 0
+          git add "$APK" || exit 0
           if git diff --cached --quiet; then echo "APK 未变化，跳过回写"; exit 0; fi
           git commit -m "v${V} 注入官方内核后的完整 APK"
           git push origin HEAD:main
