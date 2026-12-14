@@ -51,7 +51,7 @@ public final class KernelHub {
     public static final String[] ENGINES = net.lyu323.unified.engine.EngineRegistry.ids();
     public static final String[] ABIS = {"arm64-v8a", "armeabi-v7a", "x86_64"};
 
-    /** APK 内全部 6 个内核条目（顺序：按引擎、按 ABI）。 */
+    /** 应有内核条目（引擎 × ABI 全矩阵，含尚未注入的格子）。 */
     public static String[] entries() {
         ArrayList<String> out = new ArrayList<String>();
         for (int e = 0; e < ENGINES.length; e++) {
@@ -139,7 +139,9 @@ public final class KernelHub {
                 while (en.hasMoreElements()) {
                     ZipEntry e = en.nextElement();
                     String n = e.getName();
-                    if (n.startsWith("lib/") && n.endsWith(".so") && n.contains("frpc")) found.add(n);
+                    // v6.6.2：按注册表内核名识别，cloudflared / selffrpc 等不再被 contains("frpc") 漏掉
+                    if (n.startsWith("lib/") && n.endsWith(".so")
+                            && net.lyu323.unified.engine.KernelMatrix.engineOfEntry(n).length() > 0) found.add(n);
                 }
                 Collections.sort(found);
                 File dir = new File(c.getFilesDir(), "kernels");

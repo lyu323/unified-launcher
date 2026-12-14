@@ -7538,18 +7538,129 @@ public class UnifiedActivity extends Activity {
         return true;
     }
 
-    /** v6.6.0：注册表驱动的引擎清单，内核是否随包内置一眼可见；含 OpenFrp 官方要求的标注。 */
-    private View engineFleetCard() {
+    /** 折叠头：收起时只占一行，展开才铺明细。 */
+    private View foldHead(String text, final String key) {
+        boolean open = sp.getBoolean(key, false);
+        TextView t = new TextView(this);
+        t.setText((open ? "\u25be" : "\u25b8") + "  " + text);
+        t.setTextSize(13); t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextColor(ACCENT);
+        t.setPadding(dp(12), dp(10), dp(12), dp(10));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(SOFT); g.setCornerRadius(dp(12)); g.setStroke(1, LINE);
+        t.setBackground(g);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                sp.edit().putBoolean(key, !sp.getBoolean(key, false)).commit();
+                renderSettings();
+            }
+        });
+        return t;
+    }
+
+    /** 矩阵格子：内置用引擎色实心点，缺失用空心点，外层淡色胶囊跟随主题。 */
+    private TextView matrixDot(boolean present, int color) {
+        TextView t = new TextView(this);
+        t.setText(present ? "\u25cf" : "\u25cb");
+        t.setTextSize(13); t.setGravity(Gravity.CENTER);
+        t.setTextColor(present ? color : MUTED);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(present ? net.lyu323.unified.Theme.alpha(color, 0x26) : SOFT);
+        g.setCornerRadius(dp(10)); g.setStroke(1, LINE);
+        t.setBackground(g);
+        t.setPadding(dp(2), dp(5), dp(2), dp(5));
+        return t;
+    }
+
+    /** v6.6.2：引擎 × ABI 内核矩阵，缺哪一格一眼可见；明细默认折叠。 */
+    private View kernelMatrixCard() {
+        final java.util.ArrayList<net.lyu323.unified.engine.KernelMatrix.Slot> slots =
+                net.lyu323.unified.engine.KernelMatrix.scan(this);
+        int ok = 0;
+        for (int i = 0; i < slots.size(); i++) if (slots.get(i).present) ok++;
         LinearLayout c = card(null);
-        c.addView(sub("内置引擎 · " + net.lyu323.unified.engine.EngineRegistry.ids().length + " 家", 11), lp(0, 0));
-        for (String id : net.lyu323.unified.engine.EngineRegistry.ids()) {
-            boolean k = net.lyu323.unified.engine.GenericKernel.exists(this, id);
-            c.addView(kv(net.lyu323.unified.engine.EngineRegistry.label(id),
-                    k ? "内核已内置" : "内核未内置"), lp(0, 4));
+        c.addView(title("内核矩阵  ·  " + ok + "/" + slots.size(), 15, true), lp(0, 0));
+        TextView sm = sub(net.lyu323.unified.engine.EngineRegistry.ids().length
+                + " 家引擎 · " + net.lyu323.unified.engine.KernelMatrix.ABIS.length
+                + " 种 ABI · 本版随包 " + ok + " 个内核", 10);
+        sm.setSingleLine(false); c.addView(sm, lp(0, 4));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.addView(sub("引擎", 10), new LinearLayout.LayoutParams(0, WRAP, 1.35f));
+        for (int a = 0; a < net.lyu323.unified.engine.KernelMatrix.ABI_LABELS.length; a++) {
+            TextView t = sub(net.lyu323.unified.engine.KernelMatrix.ABI_LABELS[a], 10);
+            t.setGravity(Gravity.CENTER);
+            head.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1f));
         }
+        c.addView(head, lp(0, 12));
+
+        String[] ids = net.lyu323.unified.engine.EngineRegistry.ids();
+        for (int e = 0; e < ids.length; e++) {
+            final String eng = ids[e];
+            LinearLayout r = new LinearLayout(this);
+            r.setOrientation(LinearLayout.HORIZONTAL);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            TextView nm = title(net.lyu323.unified.engine.EngineRegistry.shortName(eng), 12, false);
+            r.addView(nm, new LinearLayout.LayoutParams(0, WRAP, 1.35f));
+            StringBuilder st = new StringBuilder();
+            for (int a = 0; a < net.lyu323.unified.engine.KernelMatrix.ABIS.length; a++) {
+                String abi = net.lyu323.unified.engine.KernelMatrix.ABIS[a];
+                boolean present = false; long size = 0;
+                for (int i = 0; i < slots.size(); i++) {
+                    net.lyu323.unified.engine.KernelMatrix.Slot x = slots.get(i);
+                    if (x.eng.equals(eng) && x.abi.equals(abi)) { present = x.present; size = x.size; break; }
+                }
+                TextView d = matrixDot(present, net.lyu323.unified.engine.EngineRegistry.color(eng));
+                LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(0, WRAP, 1f);
+                pp.setMargins(dp(3), 0, dp(3), 0);
+                r.addView(d, pp);
+                if (st.length() > 0) st.append("  ");
+                st.append(net.lyu323.unified.engine.KernelMatrix.abiLabel(abi))
+                  .append(present ? " ✓ " + (size / 1048576L) + "MB" : " ○");
+            }
+            final String detail = net.lyu323.unified.engine.EngineRegistry.label(eng)
+                    + " · " + net.lyu323.unified.engine.EngineRegistry.kernel(eng) + "\n" + st;
+            r.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { toast(detail); }
+            });
+            c.addView(r, lp(0, 7));
+        }
+
+        java.util.ArrayList<net.lyu323.unified.engine.KernelMatrix.Slot> miss =
+                net.lyu323.unified.engine.KernelMatrix.missing(this);
+        c.addView(foldHead("未内置 " + miss.size() + " 项", "setMissingExpanded"), lp(0, 14));
+        if (sp.getBoolean("setMissingExpanded", false)) {
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < miss.size(); i++) {
+                net.lyu323.unified.engine.KernelMatrix.Slot x = miss.get(i);
+                if (b.length() > 0) b.append("\n\n");
+                b.append(net.lyu323.unified.engine.EngineRegistry.shortName(x.eng))
+                  .append(" · ").append(net.lyu323.unified.engine.KernelMatrix.abiLabel(x.abi))
+                  .append("\n").append(x.reason);
+            }
+            TextView d = sub(b.length() > 0 ? b.toString() : "全部内核已内置", 10);
+            d.setSingleLine(false); c.addView(d, lp(0, 8));
+        }
+
+        c.addView(foldHead("未收拢的启动器 / 服务  ·  "
+                + net.lyu323.unified.engine.KernelMatrix.EXTERNAL.length + " 类",
+                "setExternalExpanded"), lp(0, 12));
+        if (sp.getBoolean("setExternalExpanded", false)) {
+            StringBuilder b = new StringBuilder();
+            net.lyu323.unified.engine.KernelMatrix.External[] ex =
+                    net.lyu323.unified.engine.KernelMatrix.EXTERNAL;
+            for (int i = 0; i < ex.length; i++) {
+                if (b.length() > 0) b.append("\n\n");
+                b.append(ex[i].name).append("  [").append(ex[i].kind).append("]\n").append(ex[i].reason);
+            }
+            TextView d = sub(b.toString(), 10);
+            d.setSingleLine(false); c.addView(d, lp(0, 8));
+        }
+
         TextView t = sub(net.lyu323.unified.engine.OpenFrpApi.ATTRIBUTION, 9);
         t.setSingleLine(false);
-        c.addView(t, lp(0, 8));
+        c.addView(t, lp(0, 10));
         return c;
     }
 
@@ -7647,8 +7758,8 @@ public class UnifiedActivity extends Activity {
         }
 
         setBoxV.addView(permissionCard(), lp(0, 16));
-        setBoxV.addView(groupHead("引擎清单"), lp(0, 20));
-        setBoxV.addView(engineFleetCard(), lp(0, 10));
+        setBoxV.addView(groupHead("内核与引擎"), lp(0, 20));
+        setBoxV.addView(kernelMatrixCard(), lp(0, 10));
 
         setBoxV.addView(groupHead("导航栏外观"), lp(0, 20));
         setBoxV.addView(navMaterialCard(), lp(0, 10));

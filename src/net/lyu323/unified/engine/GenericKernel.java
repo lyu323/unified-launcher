@@ -7,7 +7,6 @@ import java.io.File;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * v6.6.0 扩展引擎的通用内核运行器。
@@ -29,7 +28,7 @@ public final class GenericKernel {
         volatile String last = "";
         final ArrayList<String> log = new ArrayList<String>();
         String[] argv = new String[0];
-        String kernel = "", cwd = "";
+        String eng = "", kernel = "", cwd = "";
         String[] env = new String[0];
         Context ctx;
     }
@@ -37,7 +36,7 @@ public final class GenericKernel {
 
     private static synchronized S of(String eng) {
         S s = MAP.get(eng);
-        if (s == null) { s = new S(); MAP.put(eng, s); }
+        if (s == null) { s = new S(); s.eng = eng; MAP.put(eng, s); }
         return s;
     }
     public static File kernelFile(Context c, String so) {
@@ -45,7 +44,7 @@ public final class GenericKernel {
     }
     public static boolean exists(Context c, String eng) {
         File f = kernelFile(c, EngineRegistry.of(eng).kernelSo);
-        return f.isFile() && f.length() > 100000L;
+        return f.isFile() && f.length() > EngineRegistry.MIN_KERNEL_BYTES;
     }
     public static boolean isRunning(String eng) {
         S s = of(eng);
@@ -136,7 +135,10 @@ public final class GenericKernel {
                     if (!s.want || s.generation != gen) break;
                     append(s, clean(line));
                     s.last = explain(clean(line));
-                    net.lyu323.unified.engine.QuickTunnel.observe(s.ctx, line);
+                    // 内核确实在吐日志就说明这次启动是成功的，失败计数必须清掉，
+                    // 否则「运行中」之后一次抖动退出会被 state() 直接判成启动失败
+                    s.fails = 0;
+                    if ("CFD".equals(s.eng)) net.lyu323.unified.engine.QuickTunnel.observe(s.ctx, line);
                 }
                 try { r.close(); } catch (Throwable ignored) {}
                 try { p.waitFor(); } catch (InterruptedException e) { break; }
@@ -171,9 +173,7 @@ public final class GenericKernel {
         } catch (Throwable ignored) {}
     }
     private static String logFile(S s) {
-        for (Map.Entry<String, S> e : MAP.entrySet()) if (e.getValue() == s)
-            return "runtime_" + e.getKey().toLowerCase() + ".log";
-        return "runtime_extra.log";
+        return logFileName(s.eng.length() > 0 ? s.eng : "extra");
     }
     public static String logFileName(String eng) { return "runtime_" + eng.toLowerCase() + ".log"; }
     public static String readLog(Context c, String eng) {

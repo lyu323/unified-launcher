@@ -126,13 +126,18 @@ jobs:
               done
             done < /tmp/ofs.txt
           fi
-          # ---- Cloudflare cloudflared（Apache-2.0）：CFD 引擎 ----
-          curl -fsSL --retry 2 -o /tmp/cloudflared \
-            https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64 || true
-          if [ -s /tmp/cloudflared ] && file /tmp/cloudflared | grep -q ELF; then
-            cp /tmp/cloudflared inject/lib/arm64-v8a/libcloudflared.so
-            echo "✓ CFD arm64 <= cloudflared-linux-arm64"; ok=1
-          fi
+          # ---- Cloudflare cloudflared（Apache-2.0）：CFD 引擎三 ABI ----
+          stage_cfd() {  # $1=官方资产名 $2=目标 ABI
+            curl -fsSL --retry 2 -o "/tmp/cf_$2" \
+              "https://github.com/cloudflare/cloudflared/releases/latest/download/$1" || return 0
+            if [ -s "/tmp/cf_$2" ] && file "/tmp/cf_$2" | grep -q ELF; then
+              cp "/tmp/cf_$2" "inject/lib/$2/libcloudflared.so"
+              echo "✓ CFD $2 <= $1"; ok=1
+            fi
+          }
+          stage_cfd cloudflared-linux-arm64 arm64-v8a
+          stage_cfd cloudflared-linux-arm armeabi-v7a
+          stage_cfd cloudflared-linux-amd64 x86_64
           echo "=== 注入清单 ==="
           find inject/lib -type f -printf '%p %s bytes\n' | sort
           [ "$ok" = 1 ] || { echo "未取得任何内核，沿用原包"; exit 0; }

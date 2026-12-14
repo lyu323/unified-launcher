@@ -15,6 +15,9 @@ import java.util.ArrayList;
 public final class EngineRegistry {
     private EngineRegistry() {}
 
+    /** 内核文件最小体积；矩阵、内核池、运行器共用，避免一处判有另一处判无。 */
+    public static final long MIN_KERNEL_BYTES = 100000L;
+
     public static final class E {
         public final String id;        // 内部标识，也是 Card.src / Node.src
         public final String label;     // 全称
@@ -87,7 +90,7 @@ public final class EngineRegistry {
     public static boolean hasKernel(Context c, String id) {
         try {
             File f = new File(c.getApplicationInfo().nativeLibraryDir, of(id).kernelSo);
-            return f.isFile() && f.length() > 1000000L;
+            return f.isFile() && f.length() > MIN_KERNEL_BYTES;
         } catch (Throwable ignored) { return false; }
     }
     /** 按 APK 内路径反查引擎，供内核池与日志归因使用。 */
