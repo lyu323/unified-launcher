@@ -19,11 +19,17 @@ public final class SakuraKernel {
 
     public static final String NAME = "libsakurafrpc.so";
     private static final long RETRY_MS = 30000L;
+    private static final long FAST_RETRY_MS = 3000L;
 
     private static volatile Process proc;
     private static volatile Thread guard;
     private static volatile boolean want;
     private static volatile String lastReason = "";
+    private static volatile String lastLine = "";
+    private static volatile int failCount = 0;
+    /** 每次 start 递增；旧守护线程退出时不得把新的登录态写回 false。 */
+    private static volatile int generation = 0;
+    private static volatile String currentIds = "";
     private static final ArrayList<String> logBuf = new ArrayList<String>();
     private static volatile Context appCtx;
     /** v6.5.4：内核输出同步落盘，运行日志页才能看到全部隧道级明细。 */
@@ -35,6 +41,22 @@ public final class SakuraKernel {
         return g != null && g.isAlive() && want;
     }
     public static boolean isWanted() { return want; }
+    public static int generation() { return generation; }
+    public static String currentIds() { return currentIds; }
+    public static int failCount() { return failCount; }
+    /** 最近一条内核输出（已中文归因），卡片与通知用它说真话。 */
+    public static String lastLine() { return lastLine; }
+
+    /**
+     * 三态：运行中（进程活着）/ 重连中（用户未停止但进程暂退）/ 启动失败（连续崩溃）。
+     * 旧版只有「运行中 / 连接中」二态，崩溃循环会永远显示连接中，看起来就像启动不了。
+     */
+    public static String state() {
+        if (!want) return "未运行";
+        if (isRunning()) return "运行中";
+        if (failCount >= 3) return "启动失败";
+        return "重连中";
+    }
 
     public static File file(Context c) {
         return new File(c.getApplicationInfo().nativeLibraryDir, NAME);
@@ -50,21 +72,40 @@ public final class SakuraKernel {
     }
     public static String reason() { return lastReason; }
 
+    /**
+     * v6.5.5：幂等启动。旧版用 isRunning() 判断能否再起守护线程，而 30 秒重连窗口里
+     * proc 为 null，于是每次前台服务自检 / START_STICKY 都会再开一根 guard，
+     * 多个 frpc 抢同一条隧道被服务端互踢，表现就是「try to reconnect to server」死循环。
+     */
     public static synchronized void start(final Context c, final String token, final String ids) {
         if (!exists(c)) { lastReason = "本机 ABI 未内置樱花内核（当前仅 arm64-v8a）"; return; }
         if (token.length() < 8) { lastReason = "访问密钥为空或过短"; return; }
         if (ids.length() == 0) { lastReason = "没有可启动的隧道 ID"; return; }
-        if (isRunning()) { lastReason = "樱花内核已在运行中"; return; }
+        if (guardAlive() && ids.equals(currentIds)) { lastReason = "樱花内核已在守护中"; return; }
+        // 目标隧道变了（单条 → 全部 / 换一条）：先停旧会话再按新参数起，杜绝双进程
+        // 清掉可能残留的旧守护线程，避免双进程
+        want = false;
+        Thread stale = guard;
+        if (stale != null) try { stale.interrupt(); } catch (Throwable ignored) {}
+        Process old = proc;
+        if (old != null) try { old.destroy(); } catch (Throwable ignored) {}
+        proc = null;
+
+        final int gen = ++generation;
+        currentIds = ids;
         want = true;
         appCtx = c.getApplicationContext();
         lastReason = "";
+        failCount = 0;
         SakuraStore.setRunning(c, true);
         append("启动请求 · -f 密钥:" + ids);
         final String path = file(c).getAbsolutePath();
-        guard = new Thread(new Runnable() {
+        Thread g = new Thread(new Runnable() {
             @Override public void run() {
-                while (want) {
+                int fails = 0;
+                while (want && generation == gen) {
                     Process p = null;
+                    long started = System.currentTimeMillis();
                     try {
                         java.lang.ProcessBuilder pb = new java.lang.ProcessBuilder(
                                 path, "-f", token + ":" + ids, "--disable_log_color");
@@ -77,21 +118,31 @@ public final class SakuraKernel {
                         append("内核启动失败：" + cn(t.getMessage()));
                     } finally {
                         if (p != null) try { p.destroy(); } catch (Throwable ignored) {}
-                        proc = null;
+                        if (generation == gen) proc = null;
                     }
-                    if (!want) break;
-                    append("内核退出，30 秒后按相同参数重连");
-                    try { Thread.sleep(RETRY_MS); } catch (InterruptedException e) { break; }
+                    if (!want || generation != gen) break;
+                    // 运行超过 20 秒算一次正常会话，清零崩溃计数；否则快速退避 3 秒重试
+                    long alive = System.currentTimeMillis() - started;
+                    fails = alive > 20000L ? 0 : fails + 1;
+                    failCount = fails;
+                    long wait = fails >= 3 ? FAST_RETRY_MS : RETRY_MS;
+                    append(fails >= 3
+                            ? "内核连续 " + fails + " 次快速退出，" + (wait / 1000) + " 秒后重试（可在日志页看内核输出）"
+                            : "内核退出，" + (wait / 1000) + " 秒后按相同参数重连");
+                    try { Thread.sleep(wait); } catch (InterruptedException e) { break; }
                 }
-                SakuraStore.setRunning(c, false);
+                // 只有仍是当前代际才有权写回运行状态，杜绝旧线程把新会话清成 false
+                if (generation == gen && !want) SakuraStore.setRunning(c, false);
             }
         }, "sakura-guard");
-        guard.setDaemon(true);
-        guard.start();
+        g.setDaemon(true);
+        guard = g;
+        g.start();
     }
 
     public static synchronized void stop(Context c) {
         want = false;
+        generation++;
         SakuraStore.setRunning(c, false);
         Process p = proc;
         if (p != null) try { p.destroy(); } catch (Throwable ignored) {}
@@ -99,6 +150,7 @@ public final class SakuraKernel {
         Thread g = guard;
         if (g != null) try { g.interrupt(); } catch (Throwable ignored) {}
         guard = null;
+        failCount = 0;
         append("已请求停止樱花内核");
     }
 
@@ -130,6 +182,8 @@ public final class SakuraKernel {
         if (t.contains("检查更新")) return "正在检查内核更新";
         if (t.contains("无法连接") || t.contains("connection refused"))
             return "节点连接失败，稍后自动重连";
+        if (t.contains("unknown flag") || t.contains("flag provided but not defined"))
+            return "内核参数不被当前版本支持（unknown flag）";
         lastReason = t.length() > 90 ? t.substring(0, 90) : t;
         return t;
     }
@@ -138,6 +192,7 @@ public final class SakuraKernel {
         if (s == null || s.length() == 0) return;
         logBuf.add(s);
         while (logBuf.size() > 200) logBuf.remove(0);
+        lastLine = s.length() > 90 ? s.substring(0, 90) : s;
         writeDisk(s);
     }
 
@@ -180,7 +235,7 @@ public final class SakuraKernel {
         File f = file(c);
         return "内核 " + (exists(c) ? "已内置" : "未内置（仅 arm64-v8a）")
                 + "  ·  " + (f.isFile() ? f.length() / 1024 / 1024 + " MB" : "—")
-                + "  ·  " + (isRunning() ? "运行中" : "未运行")
+                + "  ·  " + state()
                 + (lastReason.length() > 0 ? "  ·  " + lastReason : "");
     }
 }

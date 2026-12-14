@@ -31,12 +31,19 @@ public class SakuraService extends Service {
             if (!watching) return;
             try {
                 boolean wanted = SakuraStore.running(SakuraService.this);
-                if (wanted && !SakuraKernel.guardAlive()) {
-                    // 守护线程被系统回收：按原凭据与原目标重新拉起，不打扰用户
+                if (wanted) {
                     String tok = SakuraStore.token(SakuraService.this);
                     String ids = SakuraStore.targets(SakuraService.this);
-                    SakuraKernel.start(SakuraService.this, tok, ids);
-                    SakuraKernel.append("前台服务自检：守护线程已回收，按原参数重新拉起");
+                    if (!SakuraKernel.guardAlive()) {
+                        // 守护线程被系统回收：按原凭据与原目标重新拉起，不打扰用户
+                        SakuraKernel.start(SakuraService.this, tok, ids);
+                        SakuraKernel.append("前台服务自检：守护线程已回收，按原参数重新拉起");
+                    } else if ("启动失败".equals(SakuraKernel.state())) {
+                        // 连续快速退出：作废旧代际再重开，避免死循环里一直显示连接中
+                        SakuraKernel.stop(SakuraService.this);
+                        SakuraKernel.start(SakuraService.this, tok, ids);
+                        SakuraKernel.append("前台服务自检：内核连续快速退出，已重开一代守护");
+                    }
                 }
                 notifyState();
             } catch (Throwable ignored) {}
@@ -81,7 +88,7 @@ public class SakuraService extends Service {
     private String allIds() {
         StringBuilder b = new StringBuilder();
         try {
-            org.json.JSONArray a = new org.json.JSONArray(SakuraStore.sp(this).getString("tunnels", "[]"));
+            org.json.JSONArray a = new org.json.JSONArray(SakuraStore.sp(this).getString("tunnels_cache", "[]"));
             for (int i = 0; i < a.length(); i++) {
                 org.json.JSONObject o = a.optJSONObject(i);
                 if (o == null) continue;
@@ -119,7 +126,8 @@ public class SakuraService extends Service {
                 : new Notification.Builder(this);
         return b.setSmallIcon(android.R.drawable.stat_sys_upload)
                 .setContentTitle("樱花隧道 · 前台保活")
-                .setContentText(SakuraKernel.diag(this))
+                .setContentText("连接 " + SakuraKernel.state()
+                        + (SakuraKernel.lastLine().length() > 0 ? "  ·  " + SakuraKernel.lastLine() : ""))
                 .setContentIntent(pi)
                 .addAction(android.R.drawable.ic_media_pause, "停止", stop)
                 .setOngoing(true)

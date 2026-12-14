@@ -15,7 +15,7 @@ public final class SakuraNet {
     private SakuraNet() {}
 
     public static final String BASE = "https://api.natfrp.com/v4";
-    public static final String UA = "UnifiedLauncher/6.5.4 contact@lyu323.local";
+    public static final String UA = "UnifiedLauncher/6.5.5 contact@lyu323.local";
     private static final int TIMEOUT = 15000;
 
     public static String get(String path, String token) throws Exception {

@@ -1169,9 +1169,27 @@ public class UnifiedActivity extends Activity {
                 card.addView(nt, lp(0, 3));
             }
         }
-        if (("本机运行中".equals(c.local) || c.local.contains("本机连接中"))
+        if ("SAK".equals(c.src) && "启动失败".equals(
+                net.lyu323.unified.sakura.SakuraKernel.state())) {
+            String why = net.lyu323.unified.sakura.SakuraKernel.lastLine();
+            TextView warn = sub("✕ 内核启动失败  ·  " + (why.length() > 0 ? why : "看运行日志")
+                    + "  ·  点此看日志", 11);
+            warn.setTextColor(STATE_WARN);
+            warn.setSingleLine(false);
+            warn.setPadding(dp(11), dp(9), dp(11), dp(9));
+            GradientDrawable wg2 = new GradientDrawable();
+            wg2.setColor(PINK); wg2.setCornerRadius(dp(11)); wg2.setStroke(1, LINE);
+            warn.setBackground(wg2);
+            warn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { showPage(2, true); renderLog(); }
+            });
+            card.addView(warn, lp(0, 8));
+        } else if (("本机运行中".equals(c.local) || c.local.contains("本机重连中"))
                 && !"在线".equals(off)) {
-            TextView warn = sub("◌ 本机已启动，官网在线状态可能延迟 1-2 分钟  ·  点此强制回查", 11);
+            String why = "SAK".equals(c.src)
+                    ? net.lyu323.unified.sakura.SakuraKernel.lastLine() : "";
+            TextView warn = sub("◌ " + (why.length() > 0 ? why
+                    : "本机已启动，官网在线状态可能延迟 1-2 分钟") + "  ·  点此强制回查", 11);
             warn.setTextColor(MUTED);
             warn.setSingleLine(false);
             warn.setPadding(dp(11), dp(9), dp(11), dp(9));
@@ -3279,8 +3297,7 @@ public class UnifiedActivity extends Activity {
         }
         String last = ls.isEmpty() ? "暂无内核输出" : ls.get(ls.size() - 1);
         if (last.length() > 60) last = last.substring(0, 60) + "…";
-        return "连接 " + (up ? (net.lyu323.unified.sakura.SakuraKernel.isRunning()
-                    ? "运行中" : "重连中") : "未运行")
+        return "连接 " + net.lyu323.unified.sakura.SakuraKernel.state()
                 + "  ·  目标 " + n + " 条  ·  " + last;
     }
 
@@ -3325,6 +3342,102 @@ public class UnifiedActivity extends Activity {
                     if (setBoxV != null) renderSettings();
                 }
             }).setNegativeButton("取消", null).show();
+    }
+
+    // ================================================================ QQ 互联登录
+    /** 打开官方授权页；APP Key 不进 APK，客户端流程只需 APP ID 与登记的回调地址。 */
+    private void qqLogin() {
+        net.lyu323.unified.qq.QQLogin.setListener(new net.lyu323.unified.qq.QQLogin.Callback() {
+            @Override public void onDone(final boolean ok, final String msg) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        logEx("QQ", ok ? "I" : "E", msg);
+                        try { renderUser(); } catch (Throwable ignored) {}
+                        toast(msg);
+                    }
+                });
+            }
+        });
+        String url = net.lyu323.unified.qq.QQLogin.authUrl(this);
+        logEx("QQ", "I", "打开 QQ 互联授权页 · APP ID "
+                + net.lyu323.unified.qq.QQLogin.APP_ID + " · 回调 "
+                + net.lyu323.unified.qq.QQLogin.redirect(this));
+        openUrl(url);
+        toast("完成授权后会自动回到本 App");
+    }
+
+    private void qqLogout() {
+        net.lyu323.unified.qq.QQLogin.logout(this);
+        logEx("QQ", "I", "已退出 QQ 互联登录");
+        toast("已退出 QQ 登录");
+        renderUser();
+    }
+
+    /** 回调地址必须与 QQ 互联控制台「基本信息」里登记的完全一致，否则授权页会拒绝。 */
+    private void qqRedirectDialog() {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(18), dp(10), dp(18), dp(4));
+        b.addView(sub("在 QQ 互联 → 应用管理 → 基本信息，把回调地址填成下面这一串，保存后再授权。", 11), lp(0, 0));
+        final EditText e = new EditText(this);
+        e.setText(net.lyu323.unified.qq.QQLogin.redirect(this));
+        e.setTextSize(12); e.setTextColor(TEXT);
+        e.setPadding(dp(12), dp(9), dp(12), dp(9));
+        e.setBackground(editBg());
+        b.addView(e, lp(0, 10));
+        b.addView(sub("APP ID " + net.lyu323.unified.qq.QQLogin.APP_ID
+                + "  ·  APP Key 仅服务端换 token 用，本 App 走客户端流程不内置", 10), lp(0, 8));
+        niceBuilder().setTitle("QQ 互联 · 回调地址").setView(b)
+            .setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    String v = e.getText().toString().trim();
+                    if (v.length() < 8) { toast("地址太短"); return; }
+                    net.lyu323.unified.qq.QQLogin.setRedirect(UnifiedActivity.this, v);
+                    logEx("QQ", "I", "回调地址已设为 " + v);
+                    toast("已保存，请确认控制台里完全一致");
+                }
+            })
+            .setNeutralButton("API 列表", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    openUrl(net.lyu323.unified.qq.QQLogin.DOC);
+                }
+            }).show();
+    }
+
+    /** QQ 互联折叠卡：真状态 + 真 openid/unionid，不编资料。 */
+    private View qqUserCard(boolean on) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(14), dp(13), dp(14), dp(13));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(SOFT); g.setCornerRadius(dp(16)); g.setStroke(1, LINE);
+        c.setBackground(g);
+        c.addView(mefCardHead("QQ", "QQ 互联", on),
+                new LinearLayout.LayoutParams(MATCH, WRAP));
+        String nick = net.lyu323.unified.qq.QQLogin.nickname(this);
+        if (nick.length() > 0) c.addView(title(nick, 15, true), lp(0, 10));
+        c.addView(sub(net.lyu323.unified.qq.QQLogin.statusLine(this), 11), lp(0, 8));
+        c.addView(syncStateRow(on
+                ? "已授权  ·  资料来自 /oauth2.0/me 与 get_user_info"
+                : "未授权  ·  点「QQ 授权登录」在浏览器完成，回跳自动写入",
+                on ? STATE_OK : MUTED), lp(0, 8));
+        LinearLayout r = row(null);
+        r.addView(btn("重新授权", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { qqLogin(); }
+        }), lpw());
+        r.addView(btn("回调地址", false, new View.OnClickListener() {
+            @Override public void onClick(View v) { qqRedirectDialog(); }
+        }), lpw());
+        c.addView(r, new LinearLayout.LayoutParams(MATCH, WRAP));
+        c.addView(mefActionRow(on ? "刷新资料" : "QQ 授权登录", new View.OnClickListener() {
+            @Override public void onClick(View v) { qqLogin(); }
+        }, on ? "退出 QQ" : "官方文档", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (net.lyu323.unified.qq.QQLogin.logged(UnifiedActivity.this)) qqLogout();
+                else openUrl(net.lyu323.unified.qq.QQLogin.DOC);
+            }
+        }), new LinearLayout.LayoutParams(MATCH, WRAP));
+        return c;
     }
 
     private void sakuraLogDialog() {
@@ -3397,7 +3510,8 @@ public class UnifiedActivity extends Activity {
             Card c = new Card();
             c.src = "SAK"; c.id = r[0]; c.name = r[1]; c.type = r[2];
             c.node = r[3]; c.extra = r[4]; c.domain = r[5];
-            c.official = r[6].contains("在线") || r[6].contains("1") ? "在线" : "离线";
+            c.official = net.lyu323.unified.sakura.SakuraApi.onlineLabel(r[6]);
+            c.conn = r.length > 8 ? r[8] : "";
             c.local = net.lyu323.unified.sakura.SakuraKernel.isRunning() ? "本机运行中" : "";
             c.running = net.lyu323.unified.sakura.SakuraKernel.isRunning()
                     && (targets.length() == 0 || ("," + targets + ",").contains("," + c.id + ","));
@@ -3475,7 +3589,7 @@ public class UnifiedActivity extends Activity {
      */
     private boolean syncSakuraLocalStates() {
         boolean wanted = net.lyu323.unified.sakura.SakuraStore.running(this);
-        boolean proc = net.lyu323.unified.sakura.SakuraKernel.isRunning();
+        String state = net.lyu323.unified.sakura.SakuraKernel.state();
         String tg = net.lyu323.unified.sakura.SakuraStore.targets(this);
         boolean changed = false;
         for (int i = 0; i < cards.size(); i++) {
@@ -3483,8 +3597,12 @@ public class UnifiedActivity extends Activity {
             if (!"SAK".equals(c.src)) continue;
             boolean covered = tg.length() == 0
                     || ("," + tg + ",").contains("," + c.id + ",");
-            boolean on = wanted && covered;
-            String local = !on ? "" : proc ? "本机运行中" : "本机连接中 · SAK";
+            boolean on = wanted && covered && !"启动失败".equals(state);
+            String local;
+            if (!wanted || !covered) local = "";
+            else if ("运行中".equals(state)) local = "本机运行中";
+            else if ("启动失败".equals(state)) local = "本机启动失败 · SAK";
+            else local = "本机重连中 · SAK";
             if (c.running != on || !local.equals(c.local)) {
                 c.running = on; c.local = local; changed = true;
             }
@@ -3503,7 +3621,7 @@ public class UnifiedActivity extends Activity {
         hd.setPadding(dp(13), dp(3), dp(13), dp(7));
         inner.addView(hd, new LinearLayout.LayoutParams(MATCH, WRAP));
         final String[] items = {"查看详情", "复制访问地址", "设为启动目标",
-                "启动这条", "停止这条", "打开官网"};
+                "启动这条", "停止这条", "内核日志", "打开官网"};
         final Runnable[] acts = {
             new Runnable() { @Override public void run() { tunnelDetail(c); } },
             new Runnable() { @Override public void run() {
@@ -3514,6 +3632,7 @@ public class UnifiedActivity extends Activity {
                 toast("已设为启动目标 #" + c.id); } },
             new Runnable() { @Override public void run() { startSakuraFor(c); } },
             new Runnable() { @Override public void run() { sakuraStop(); } },
+            new Runnable() { @Override public void run() { sakuraLogDialog(); } },
             new Runnable() { @Override public void run() { openUrl("https://www.natfrp.com"); } }
         };
         for (int i = 0; i < items.length; i++) {
@@ -3664,6 +3783,10 @@ public class UnifiedActivity extends Activity {
         // ---- Sakura Frp 账号卡（v6.5.0 第三引擎）----
         boolean sakOn = net.lyu323.unified.sakura.SakuraStore.logged(this);
         userBoxV.addView(userFold("SAK", "Sakura Frp", sakuraUserCard(sakOn), sakOn), lp(12, 0));
+
+        // ---- QQ 互联账号卡（v6.5.5）----
+        boolean qqOn = net.lyu323.unified.qq.QQLogin.logged(this);
+        userBoxV.addView(userFold("QQ", "QQ 互联", qqUserCard(qqOn), qqOn), lp(12, 0));
 
         finishRefresh();
     }
@@ -6394,7 +6517,7 @@ public class UnifiedActivity extends Activity {
         String[] tags = {"樱花", "隧道", "节点", "配置", "内核", "网站", "绑定", "系统", "网络",
                 "启动器", "登录", "主题", "置顶", "流量趋势", "功能", "社区", "面板", "权限",
                 "设置", "校准", "隐私", "核心", "状态", "保活", "站点", "樱花内核", "MEF同步",
-                "MEF登录", "MEF配置", "MEF编辑", "MEF签到", "MEF", "日志"};
+                "MEF登录", "MEF配置", "MEF编辑", "MEF签到", "MEF", "QQ", "日志"};
         for (String k : tags) if (t.contains(k)) return true;
         if (t.length() >= 2 && t.length() <= 8 && t.matches("[\u4e00-\u9fa5A-Za-z]+")) return true;
         return l.contains("service") || l.contains("daemon") || l.contains("frpc")
@@ -8710,6 +8833,17 @@ public class UnifiedActivity extends Activity {
             new View.OnClickListener() { @Override public void onClick(View v) { openUrl(net.lyu323.unified.mef.MefApi.API_DOC); } }
         }), lp(0, 8));
 
+        b.addView(loginHair(14), new LinearLayout.LayoutParams(MATCH, 1));
+        b.addView(loginGroupLabel("QQ · QQ 互联", 0xFF12B7F5, "1 种方式"), lp(0, 14));
+        b.addView(loginPrimary("QQ 授权登录", "在 QQ / 浏览器完成授权，回跳自动写入 openid 与 unionid",
+                new View.OnClickListener() {
+            @Override public void onClick(View v) { qqLogin(); }
+        }), lp(0, 8));
+        b.addView(loginSoftRow(new String[]{"回调地址", "退出 QQ"}, new View.OnClickListener[]{
+            new View.OnClickListener() { @Override public void onClick(View v) { qqRedirectDialog(); } },
+            new View.OnClickListener() { @Override public void onClick(View v) { qqLogout(); } }
+        }), lp(0, 8));
+
         b.addView(loginHair(12), new LinearLayout.LayoutParams(MATCH, 1));
         LinearLayout foot = new LinearLayout(this);
         foot.setOrientation(LinearLayout.HORIZONTAL);
@@ -8727,7 +8861,7 @@ public class UnifiedActivity extends Activity {
         foot.addView(cancel);
         b.addView(foot, new LinearLayout.LayoutParams(MATCH, WRAP));
 
-        final AlertDialog dlg = niceBuilder().setView(mefScroll(b, 480)).show();
+        final AlertDialog dlg = niceBuilder().setView(mefScroll(b, 540)).show();
         cancel.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { try { dlg.dismiss(); } catch (Throwable ignored) {} }
         });
@@ -8756,8 +8890,11 @@ public class UnifiedActivity extends Activity {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
+        int sep = s.indexOf(" \u00b7 ");
+        String badgeTxt = sep > 0 ? s.substring(0, sep).trim() : "APP";
+        String titleTxt = sep > 0 ? s.substring(sep + 3) : s;
         TextView badge = new TextView(this);
-        badge.setText(s.substring(0, 3));
+        badge.setText(badgeTxt);
         badge.setTextSize(9); badge.setTypeface(Typeface.DEFAULT_BOLD);
         badge.setTextColor(Color.WHITE); badge.setGravity(Gravity.CENTER);
         GradientDrawable bg = new GradientDrawable();
@@ -8765,7 +8902,7 @@ public class UnifiedActivity extends Activity {
         badge.setBackground(bg);
         badge.setPadding(dp(6), dp(3), dp(6), dp(3));
         r.addView(badge, new LinearLayout.LayoutParams(WRAP, WRAP));
-        TextView t = sub(s.substring(6), 11);
+        TextView t = sub(titleTxt, 11);
         t.setTextColor(color); t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setPadding(dp(9), 0, 0, 0);
         r.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1));

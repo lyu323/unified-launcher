@@ -63,11 +63,30 @@ public final class SakuraApi {
         String lport = first(o, "local_port", "localPort", "port");
         String remote = first(o, "remote", "remote_port", "remotePort", "dorp");
         String domain = first(o, "domain", "host", "bind_domain", "subdomain");
-        String online = first(o, "online", "status", "state", "is_online");
-        if (online.length() == 0) online = o.optBoolean("online", false) ? "在线" : "离线";
+        String online = first(o, "online", "status", "state", "is_online", "isOnline");
+        if (online.length() == 0) online = o.optBoolean("online", false) ? "true" : "false";
+        String conn = first(o, "connections", "conn", "cur_conns", "connection", "online_conn");
         String local = lip + ":" + lport;
         String addr = domain.length() > 0 ? domain : remote;
-        return new String[]{id, name, type, node, local, addr, online, remote};
+        return new String[]{id, name, type, node, local, addr, online, remote, conn};
+    }
+
+    /**
+     * v6.5.5：官方 online 字段可能是 boolean true/false、数字 1/0、中文「在线」或英文 up，
+     * 旧版只认「在线」和「1」，导致 boolean true 被判成离线——隧道明明在跑却永远显示官方离线。
+     */
+    public static String onlineLabel(String raw) {
+        if (raw == null) return "离线";
+        String s = raw.trim().toLowerCase();
+        if (s.length() == 0) return "离线";
+        if ("true".equals(s) || "1".equals(s) || s.contains("在线") || s.contains("online")
+                || "up".equals(s) || "connected".equals(s) || "running".equals(s)
+                || "active".equals(s) || "yes".equals(s) || s.equals("2")) return "在线";
+        if ("false".equals(s) || "0".equals(s) || s.contains("离线") || s.contains("offline")
+                || "down".equals(s) || "stopped".equals(s) || "inactive".equals(s)) return "离线";
+        // 数字型状态码：非 0 一律视作在线
+        try { return Double.parseDouble(s) > 0 ? "在线" : "离线"; }
+        catch (NumberFormatException ignored) { return "离线"; }
     }
 
     /** 节点对象 → 统一字段。 */

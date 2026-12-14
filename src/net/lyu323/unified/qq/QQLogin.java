@@ -1,0 +1,206 @@
+package net.lyu323.unified.qq;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.Uri;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.Locale;
+
+/**
+ * QQ 互联（QQ Connect）登录：APP ID 取自开发者「应用管理 → 统一隧道启动器」。
+ *
+ * 走官方 OAuth 2.0 客户端流程（Client-side Flow / response_type=token），
+ * 由浏览器完成授权后带 access_token 回跳；再用 /oauth2.0/me?unionid=1 取 openid、unionid，
+ * 用 get_user_info 取昵称。这条链路不需要 APP Key，所以 APP Key 不进 APK：
+ * 官方 API 列表页的 get_user_info 属于「访问用户资料」，适用网站与移动。
+ */
+public final class QQLogin {
+    private QQLogin() {}
+
+    public static final String APP_ID = "1906686916";
+    public static final String SCOPE = "get_user_info";
+    public static final String DOC = "https://wiki.connect.qq.com/api%E5%88%97%E8%A1%A8/";
+    public static final String DEFAULT_REDIRECT = "unified://qqconnect/callback";
+
+    private static final String P = "qqconnect";
+    private static final String AUTHORIZE = "https://graph.qq.com/oauth2.0/authorize";
+    private static final String ME = "https://graph.qq.com/oauth2.0/me";
+    private static final String USER_INFO = "https://graph.qq.com/user/get_user_info";
+
+    public interface Callback {
+        void onDone(boolean ok, String msg);
+    }
+    private static volatile Callback listener;
+    public static void setListener(Callback c) { listener = c; }
+    private static void fire(boolean ok, String msg) {
+        Callback c = listener;
+        if (c != null) try { c.onDone(ok, msg); } catch (Throwable ignored) {}
+    }
+
+    public static SharedPreferences sp(Context c) {
+        return c.getSharedPreferences(P, Context.MODE_PRIVATE);
+    }
+    public static String redirect(Context c) {
+        String s = sp(c).getString("redirect", DEFAULT_REDIRECT);
+        return s == null || s.trim().length() == 0 ? DEFAULT_REDIRECT : s.trim();
+    }
+    public static void setRedirect(Context c, String s) {
+        sp(c).edit().putString("redirect", s == null ? DEFAULT_REDIRECT : s.trim()).commit();
+    }
+
+    public static String token(Context c) { return sp(c).getString("access_token", ""); }
+    public static String openId(Context c) { return sp(c).getString("openid", ""); }
+    public static String unionId(Context c) { return sp(c).getString("unionid", ""); }
+    public static String nickname(Context c) { return sp(c).getString("nickname", ""); }
+    public static long expiresAt(Context c) { return sp(c).getLong("expires_at", 0); }
+    public static boolean logged(Context c) {
+        String t = token(c);
+        return t.length() > 0 && (expiresAt(c) == 0 || expiresAt(c) > System.currentTimeMillis());
+    }
+    public static void logout(Context c) {
+        sp(c).edit().remove("access_token").remove("openid").remove("unionid")
+                .remove("nickname").remove("expires_at").remove("state").commit();
+    }
+
+    /** 生成授权页地址，state 存本机用于回跳校验。 */
+    public static String authUrl(Context c) {
+        String state = Long.toHexString(System.currentTimeMillis())
+                + Long.toHexString((long) (Math.random() * 0xFFFFFF));
+        sp(c).edit().putString("state", state).commit();
+        try {
+            return AUTHORIZE + "?response_type=token"
+                    + "&client_id=" + APP_ID
+                    + "&redirect_uri=" + URLEncoder.encode(redirect(c), "UTF-8")
+                    + "&scope=" + URLEncoder.encode(SCOPE, "UTF-8")
+                    + "&state=" + URLEncoder.encode(state, "UTF-8")
+                    + "&display=mobile";
+        } catch (Exception e) { return AUTHORIZE + "?response_type=token&client_id=" + APP_ID; }
+    }
+
+    /**
+     * 处理 unified://qqconnect/callback 回跳。
+     * 客户端流程把参数放在 URL fragment；部分浏览器改为 query，两种都兼容。
+     */
+    public static void handleCallback(final Context c, Uri u, final Callback cb) {
+        if (u == null) { if (cb != null) cb.onDone(false, "回跳地址为空"); return; }
+        String frag = u.getFragment();
+        String params = (frag != null && frag.length() > 0 ? frag + "&" : "")
+                + (u.getQuery() == null ? "" : u.getQuery());
+        String access = get(params, "access_token");
+        String err = get(params, "error_description");
+        if (err.length() == 0) err = get(params, "error");
+        if (err.length() > 0) {
+            if (cb != null) cb.onDone(false, "QQ 授权未完成：" + err);
+            return;
+        }
+        if (access.length() == 0) {
+            if (cb != null) cb.onDone(false, "回跳未携带 access_token（检查回调地址是否与控制台一致）");
+            return;
+        }
+        String state = get(params, "state");
+        String expect = sp(c).getString("state", "");
+        if (expect.length() > 0 && state.length() > 0 && !expect.equals(state)) {
+            if (cb != null) cb.onDone(false, "state 校验失败，已忽略本次回跳");
+            return;
+        }
+        long sec = 0;
+        try { sec = Long.parseLong(get(params, "expires_in")); } catch (Exception ignored) {}
+        final SharedPreferences.Editor e = sp(c).edit();
+        e.putString("access_token", access);
+        e.putLong("expires_at", sec > 0 ? System.currentTimeMillis() + sec * 1000L : 0);
+        e.remove("state");
+        e.commit();
+        final Callback f = cb != null ? cb : new Callback() {
+            @Override public void onDone(boolean ok, String msg) {}
+        };
+        // 网络请求放后台，Activity 立刻 finish 也不影响
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    String me = httpGet(ME + "?access_token=" + URLEncoder.encode(token(c), "UTF-8")
+                            + "&unionid=1");
+                    String json = me.trim();
+                    int l = json.indexOf('('), r = json.lastIndexOf(')');
+                    if (l >= 0 && r > l) json = json.substring(l + 1, r).trim();
+                    JSONObject o = new JSONObject(json);
+                    String oid = o.optString("openid", "");
+                    String uid = o.optString("unionid", "");
+                    String nick = "";
+                    if (oid.length() > 0) {
+                        String ui = httpGet(USER_INFO + "?access_token="
+                                + URLEncoder.encode(token(c), "UTF-8")
+                                + "&oauth_consumer_key=" + APP_ID
+                                + "&openid=" + URLEncoder.encode(oid, "UTF-8")
+                                + "&format=json");
+                        JSONObject d = new JSONObject(ui);
+                        if (d.optInt("ret", -1) == 0) nick = d.optString("nickname", "");
+                    }
+                    sp(c).edit().putString("openid", oid).putString("unionid", uid)
+                            .putString("nickname", nick).commit();
+                    String msg = "QQ 登录成功" + (nick.length() > 0 ? " · " + nick : "")
+                            + " · openid " + mask(oid) + (uid.length() > 0 ? " · unionid " + mask(uid) : "");
+                    f.onDone(true, msg);
+                    fire(true, msg);
+                } catch (Exception ex) {
+                    String msg = "已获取 token，资料拉取失败：" + shortErr(ex.getMessage());
+                    f.onDone(true, msg);
+                    fire(true, msg);
+                }
+            }
+        }, "qq-profile").start();
+    }
+
+    private static String mask(String s) {
+        if (s.length() <= 8) return s;
+        return s.substring(0, 4) + "…" + s.substring(s.length() - 4);
+    }
+    private static String shortErr(String s) {
+        if (s == null) return "";
+        return s.length() > 60 ? s.substring(0, 60) + "…" : s;
+    }
+    private static String get(String params, String key) {
+        for (String kv : params.split("&")) {
+            int i = kv.indexOf('=');
+            if (i < 0) continue;
+            if (kv.substring(0, i).equals(key)) {
+                try { return Uri.decode(kv.substring(i + 1)); }
+                catch (Exception e) { return kv.substring(i + 1); }
+            }
+        }
+        return "";
+    }
+    private static String httpGet(String url) throws Exception {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(15000); c.setReadTimeout(15000);
+            c.setRequestProperty("User-Agent", "UnifiedLauncher/QQConnect");
+            c.setRequestProperty("Accept", "application/json");
+            InputStream in = c.getResponseCode() >= 400 ? c.getErrorStream() : c.getInputStream();
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] b = new byte[4096]; int n;
+            while (in != null && (n = in.read(b)) > 0) o.write(b, 0, n);
+            if (in != null) in.close();
+            return new String(o.toByteArray(), "UTF-8");
+        } finally { if (c != null) try { c.disconnect(); } catch (Throwable ignored) {} }
+    }
+
+    public static String statusLine(Context c) {
+        if (!logged(c)) return "未授权  ·  APP ID " + APP_ID;
+        String nick = nickname(c);
+        long exp = expiresAt(c);
+        String t = exp == 0 ? "长期有效" : new java.text.SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+                .format(new java.util.Date(exp));
+        return (nick.length() > 0 ? nick + "  ·  " : "")
+                + "openid " + mask(openId(c))
+                + (unionId(c).length() > 0 ? "  ·  unionid " + mask(unionId(c)) : "")
+                + "  ·  有效至 " + t;
+    }
+}
