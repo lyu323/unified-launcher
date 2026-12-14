@@ -3442,6 +3442,9 @@ public class UnifiedActivity extends Activity {
         }
         c.addView(accountSummary(eng), lp(0, 8));
         if ("OFR".equals(eng)) c.addView(sub(net.lyu323.unified.engine.OpenFrpApi.ATTRIBUTION, 9), lp(0, 6));
+        if (net.lyu323.unified.engine.SelfHosted.known(eng))
+            c.addView(sub(net.lyu323.unified.engine.SelfHosted.attribution(eng)
+                    + " · 服务端自备", 9), lp(0, 6));
         LinearLayout r = row(null);
         r.addView(btn("启动", true, new View.OnClickListener() {
             @Override public void onClick(View v) { startExtra(eng, null); }
@@ -3516,6 +3519,25 @@ public class UnifiedActivity extends Activity {
             logEx("引擎", "I", "Cloudflare Quick Tunnel 启动请求 · 本地 " + port);
             toast("已请求启动");
             h.postDelayed(new Runnable() { @Override public void run() { renderUser(); } }, 700);
+            return;
+        }
+        if (net.lyu323.unified.engine.SelfHosted.known(eng)) {
+            String miss = net.lyu323.unified.engine.SelfHosted.missing(this, eng);
+            if (miss.length() > 0) { toast(miss); extraCredDialog(eng); return; }
+            if (!hasKernel) {
+                String msg = net.lyu323.unified.engine.EngineRegistry.label(eng)
+                        + " 官方客户端内核未内置（CI 注入后自动启用）";
+                logEx("引擎", "E", msg); toast(msg); return;
+            }
+            net.lyu323.unified.engine.SelfHosted.stopOthers(eng);
+            String[] argv = net.lyu323.unified.engine.SelfHosted.argv(this, eng);
+            net.lyu323.unified.engine.GenericKernel.start(this, eng,
+                    net.lyu323.unified.engine.EngineRegistry.kernel(eng), argv,
+                    getFilesDir().getAbsolutePath(), null);
+            logEx("引擎", "I", net.lyu323.unified.engine.SelfHosted.attribution(eng)
+                    + " · 启动请求 · 自备服务端");
+            toast("已请求启动");
+            h.postDelayed(new Runnable() { @Override public void run() { renderUser(); } }, 700);
         }
     }
     private void stopExtra(String eng) {
@@ -3538,6 +3560,8 @@ public class UnifiedActivity extends Activity {
         else if ("OFR".equals(eng)) fields = new String[][]{
             {"token", "用户密钥 (启动 -u 用)"}, {"auth", "Authorization (会话接口，可空)"},
             {"ids", "隧道 ID，逗号分隔 (可空=全部)"}};
+        else if (net.lyu323.unified.engine.SelfHosted.known(eng))
+            fields = net.lyu323.unified.engine.SelfHosted.fields(eng);
         else fields = new String[][]{{"port", "本地端口 (Quick Tunnel 指向它)"}};
         final java.util.ArrayList<EditText> eds = new java.util.ArrayList<EditText>();
         for (int i = 0; i < fields.length; i++) {
@@ -7682,6 +7706,22 @@ public class UnifiedActivity extends Activity {
                 if (b.length() > 0) b.append("\n\n");
                 b.append(ex[i].name).append("  [").append(ex[i].kind).append("]\n").append(ex[i].reason);
             }
+            TextView d = sub(b.toString(), 10);
+            d.setSingleLine(false); c.addView(d, lp(0, 8));
+        }
+
+        net.lyu323.unified.engine.SelfHosted.Spec[] specs =
+                net.lyu323.unified.engine.SelfHosted.all();
+        c.addView(foldHead("第三方组件与许可  ·  " + specs.length + " 家",
+                "setLicenseExpanded"), lp(0, 12));
+        if (sp.getBoolean("setLicenseExpanded", false)) {
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < specs.length; i++) {
+                if (b.length() > 0) b.append("\n\n");
+                b.append(net.lyu323.unified.engine.SelfHosted.attribution(specs[i].id));
+            }
+            b.append("\n\n仅分发官方 Release 未修改的客户端二进制；服务端自备，"
+                    + "不静态链接、不改协议、不用上游商标。许可全文与源码获取地址见仓库 THIRD_PARTY.md。");
             TextView d = sub(b.toString(), 10);
             d.setSingleLine(false); c.addView(d, lp(0, 8));
         }

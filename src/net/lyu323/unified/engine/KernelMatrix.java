@@ -37,18 +37,18 @@ public final class KernelMatrix {
     }
 
     public static final External[] EXTERNAL = {
-        new External("Cpolar", "历史启动器",
-            "官方客户端闭源，依赖 authtoken 与厂商常驻服务；Android 无 root 不能内置。v3.6 时代双引擎之一，已由注册表内多家替代"),
-        new External("ngrok", "可嵌入 SDK",
-            "官方 Go / Rust Agent SDK 可编成 .so，但需 authtoken 与账号、免费档 1 端点且域名随机；本版未编译，后续可按注册表加"),
-        new External("natapp", "托管服务",
-            "闭源 natapp 客户端 + authtoken，无公开内核与可嵌入 API"),
-        new External("花生壳 / 神卓互联", "托管服务",
-            "闭源客户端或软硬一体，依赖厂商进程与系统服务，无 Android 可分发内核"),
+        new External("nps", "许可边界",
+            "GPL-3.0。只登记官方仓库与面板参数做参考，不随本 APK 分发 npc 二进制，避免把 GPL 源码提供义务带进交付包"),
+        new External("Pangolin / newt", "许可边界",
+            "Pangolin 为自定义许可（NOASSERTION）、newt 为 AGPL-3.0；仅作为自备服务端方案登记，不注入、不静态链接"),
+        new External("frpc-desktop / frpmgr", "桌面 GUI",
+            "MIT / Apache-2.0 但形态是 Tauri 与 Windows 桌面客户端，Android 无法内置；只吸收可视化配置、多版本管理与自启交互"),
+        new External("frps / 各家 server 端", "服务端",
+            "rathole、chisel、bore、gost、zrok、burrow 均为客户端 + 自备服务端，本 App 只跑客户端二进制，服务端不注入"),
+        new External("Cpolar / natapp / 花生壳 / 神卓", "托管服务",
+            "闭源客户端或 authtoken + 厂商常驻进程，无官方可嵌入内核，Android 无 root 不能合规内置"),
         new External("Tailscale / ZeroTier / EasyTier", "Mesh 组网",
-            "目标是设备组虚拟局域网，不是把本地端口发布成公网地址；与反向隧道不是一类"),
-        new External("frps", "服务端",
-            "fatedier 官方 tar 内自带，但它是中继服务端、非客户端启动器；手机端用不到，未注入")
+            "目标是设备组虚拟局域网，不是把本地端口发布成公网地址；与反向隧道不是一类")
     };
 
     /** 注册表声明的全部内核名（Rust 核心不算 frp 内核）。 */
@@ -83,6 +83,13 @@ public final class KernelMatrix {
         }
         if ("CHM".equals(eng) || "MEF".equals(eng) || "SELF".equals(eng)) {
             return "该引擎应随包三 ABI 齐备，出现缺口说明注入失败";
+        }
+        if (SelfHosted.known(eng)) {
+            int a = -1;
+            for (int i = 0; i < ABIS.length; i++) if (ABIS[i].equals(abi)) a = i;
+            String asset = SelfHosted.asset(eng, a);
+            if (asset == null) return "官方未发布 " + abiLabel(abi) + " 客户端二进制（许可 " + SelfHosted.license(eng) + "）";
+            return "官方 " + asset + " 未注入（CI 按 release 资产补齐）";
         }
         return "官方未提供该 ABI 内核";
     }

@@ -138,12 +138,62 @@ jobs:
           stage_cfd cloudflared-linux-arm64 arm64-v8a
           stage_cfd cloudflared-linux-arm armeabi-v7a
           stage_cfd cloudflared-linux-amd64 x86_64
+          # ---- v6.7.0 自托管型客户端：仅宽松许可（MIT / Apache-2.0）的官方 Release 二进制 ----
+          # 不下载源码、不编译衍生、不改协议；许可与资产清单见 THIRD_PARTY.md。
+          sh_stage() { # $1=ABI $2=内核名 $3=官方资产 URL $4=打包格式
+            local abi="$1" so="$2" url="$3" fmt="$4" bin
+            [ "$(du -sm inject/lib | cut -f1)" -lt 400 ] || return 0
+            curl -fsSL --retry 2 --max-time 90 -o /tmp/sh.pkg "$url" || return 0
+            rm -rf /tmp/shx && mkdir -p /tmp/shx
+            case "$fmt" in
+              zip) unzip -qo /tmp/sh.pkg -d /tmp/shx 2>/dev/null || return 0 ;;
+              gz)  gunzip -c /tmp/sh.pkg > /tmp/shx/bin 2>/dev/null || return 0 ;;
+              tar) tar -xzf /tmp/sh.pkg -C /tmp/shx 2>/dev/null || return 0 ;;
+            esac
+            bin=$(python3 - <<'PY'
+import glob, os
+for p in sorted(glob.glob('/tmp/shx/**/*', recursive=True)):
+    if os.path.isfile(p) and os.path.getsize(p) > 100000:
+        with open(p, 'rb') as f:
+            if f.read(4) == b'\x7fELF':
+                print(p); break
+PY
+            )
+            [ -n "$bin" ] || return 0
+            cp "$bin" "inject/lib/$abi/$so" && echo "✓ $so <= $(basename "$url")" && ok=1
+          }
+          GH="https://github.com"
+          # rathole · Apache-2.0
+          sh_stage arm64-v8a  librathole.so "$GH/rathole-org/rathole/releases/download/v0.5.0/rathole-aarch64-unknown-linux-musl.zip" zip
+          sh_stage armeabi-v7a librathole.so "$GH/rathole-org/rathole/releases/download/v0.5.0/rathole-armv7-unknown-linux-musleabihf.zip" zip
+          sh_stage x86_64     librathole.so "$GH/rathole-org/rathole/releases/download/v0.5.0/rathole-x86_64-unknown-linux-gnu.zip" zip
+          # chisel · MIT（上游无 armv7 资产，矩阵如实留空格）
+          sh_stage arm64-v8a libchisel.so "$GH/jpillora/chisel/releases/download/v1.12.0/chisel_1.12.0_linux_arm64.gz" gz
+          sh_stage x86_64    libchisel.so "$GH/jpillora/chisel/releases/download/v1.12.0/chisel_1.12.0_linux_amd64.gz" gz
+          # bore · MIT
+          sh_stage arm64-v8a  libbore.so "$GH/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-aarch64-unknown-linux-musl.tar.gz" tar
+          sh_stage armeabi-v7a libbore.so "$GH/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-armv7-unknown-linux-musleabihf.tar.gz" tar
+          sh_stage x86_64     libbore.so "$GH/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-x86_64-unknown-linux-musl.tar.gz" tar
+          # gost · MIT
+          sh_stage arm64-v8a  libgost.so "$GH/ginuerzh/gost/releases/download/v2.12.0/gost_2.12.0_linux_arm64.tar.gz" tar
+          sh_stage armeabi-v7a libgost.so "$GH/ginuerzh/gost/releases/download/v2.12.0/gost_2.12.0_linux_armv7.tar.gz" tar
+          sh_stage x86_64     libgost.so "$GH/ginuerzh/gost/releases/download/v2.12.0/gost_2.12.0_linux_amd64.tar.gz" tar
+          # zrok · Apache-2.0
+          sh_stage arm64-v8a  libzrok.so "$GH/openziti/zrok/releases/download/v2.0.12/zrok_2.0.12_linux_arm64.tar.gz" tar
+          sh_stage armeabi-v7a libzrok.so "$GH/openziti/zrok/releases/download/v2.0.12/zrok_2.0.12_linux_armv7.tar.gz" tar
+          sh_stage x86_64     libzrok.so "$GH/openziti/zrok/releases/download/v2.0.12/zrok_2.0.12_linux_amd64.tar.gz" tar
+          # burrow · MIT
+          sh_stage arm64-v8a  libburrow.so "$GH/CharlesNg35/burrow/releases/download/v0.2.10/burrow-0.2.10-linux-arm64.tar.gz" tar
+          sh_stage armeabi-v7a libburrow.so "$GH/CharlesNg35/burrow/releases/download/v0.2.10/burrow-0.2.10-linux-armv7.tar.gz" tar
+          sh_stage x86_64     libburrow.so "$GH/CharlesNg35/burrow/releases/download/v0.2.10/burrow-0.2.10-linux-amd64.tar.gz" tar
           echo "=== 注入清单 ==="
           find inject/lib -type f -printf '%p %s bytes\n' | sort
           [ "$ok" = 1 ] || { echo "未取得任何内核，沿用原包"; exit 0; }
           # 重复注入不留重复条目：先删目标条目再追加
           zip -q -d "$APK" 'lib/*/libselffrpc.so' 'lib/*/libopenfrpc.so' \
-            'lib/*/libcloudflared.so' 2>/dev/null || true
+            'lib/*/libcloudflared.so' 'lib/*/librathole.so' 'lib/*/libchisel.so' \
+            'lib/*/libbore.so' 'lib/*/libgost.so' 'lib/*/libzrok.so' \
+            'lib/*/libburrow.so' 2>/dev/null || true
           (cd inject && zip -q -9 -r "$OLDPWD/$APK" lib)
           BT=$(dirname "$(find "$ANDROID_HOME/build-tools" -name zipalign 2>/dev/null | head -1)")
           "$BT/zipalign" -f 4 "$APK" /tmp/aligned.apk && mv /tmp/aligned.apk "$APK"
@@ -156,7 +206,6 @@ jobs:
           ls -lh "$APK"
 
       - name: 回写注入版 APK 到仓库
-        if: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           V="${{ steps.ver.outputs.v }}"
           APK="releases/UnifiedLauncher-v${V}.apk"

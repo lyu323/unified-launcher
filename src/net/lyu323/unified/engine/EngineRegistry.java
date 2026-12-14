@@ -50,7 +50,21 @@ public final class EngineRegistry {
         new E("OFR",  "OpenFrp",   "OFR",  "libopenfrpc.so",   "api",  "Authorization / 用户密钥",
               "https://github.com/ZGIT-Network/OPENFRP-APIDOC", 0xFF9C8ADE, false),
         new E("CFD",  "Cloudflare", "CFD", "libcloudflared.so","quick", "无需账号（Quick Tunnel）",
-              "https://developers.cloudflare.com/tunnel/downloads/", 0xFFE39A5A, false)
+              "https://developers.cloudflare.com/tunnel/downloads/", 0xFFE39A5A, false),
+        // v6.7.0 自托管型客户端：仅分发官方 Release 二进制，服务端由用户自备。
+        // 许可与资产名集中在 SelfHosted，避免注册表与注入流程各写一份。
+        new E("RTH",  "rathole",    "RTH",  "librathole.so",    "self", "服务端地址 / token",
+              "https://github.com/rathole-org/rathole", 0xFF6FA8C7, false),
+        new E("CHS",  "chisel",     "CHS",  "libchisel.so",     "self", "服务端地址 / --auth",
+              "https://github.com/jpillora/chisel", 0xFFB58BC6, false),
+        new E("BOR",  "bore",       "BOR",  "libbore.so",       "self", "服务端地址 --to",
+              "https://github.com/ekzhang/bore", 0xFF8FBF7F, false),
+        new E("GST",  "gost",       "GST",  "libgost.so",       "self", "服务端 -F 地址",
+              "https://github.com/ginuerzh/gost", 0xFFC97F7F, false),
+        new E("ZRK",  "zrok",       "ZRK",  "libzrok.so",       "self", "zrok 账号 / 环境",
+              "https://github.com/openziti/zrok", 0xFFA8A0D8, false),
+        new E("BUR",  "burrow",     "BUR",  "libburrow.so",     "self", "服务端地址 / secret",
+              "https://github.com/CharlesNg35/burrow", 0xFF9AAF72, false)
     };
 
     public static E[] all() { return ALL.clone(); }

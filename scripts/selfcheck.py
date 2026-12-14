@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v6.6.3 静态自检：版本、注册表、内核矩阵、日志覆盖、凭据、签名门禁。"""
+"""v6.7.0 静态自检：版本、注册表、内核矩阵、日志覆盖、凭据、签名门禁。"""
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -9,9 +9,9 @@ checks = []
 def ck(name, ok, detail=''):
     checks.append((name, bool(ok), detail))
 
-V = '6.6.3'
+V = '6.7.0'
 m = read('AndroidManifest.xml')
-ck('版本号 · Manifest', 'versionName="%s"' % V in m and 'versionCode="82"' in m)
+ck('版本号 · Manifest', 'versionName="%s"' % V in m and 'versionCode="83"' in m)
 ck('版本号 · build.sh', 'VER="${VER:-%s}"' % V in read('build.sh'))
 ck('版本号 · README', V in read('README.md'))
 uas = ['src/net/lyu323/unified/mef/MefNet.java',
@@ -21,8 +21,8 @@ ck('UA 全部同步', all('UnifiedLauncher/%s' % V in read(p) for p in uas))
 
 reg = read('src/net/lyu323/unified/engine/EngineRegistry.java')
 ids = re.findall(r'new E\("([A-Z]+)"', reg)
-ck('引擎注册表 6 家', len(ids) == 6, str(ids))
-ck('每家有独立内核名', reg.count('kernelSo') > 0 and len(set(re.findall(r'"(lib[a-z0-9]+\.so)"', reg))) == 6)
+ck('引擎注册表 12 家', len(ids) == 12, str(ids))
+ck('每家有独立内核名', reg.count('kernelSo') > 0 and len(set(re.findall(r'"(lib[a-z0-9]+\.so)"', reg))) == 12)
 ck('内核阈值统一', 'MIN_KERNEL_BYTES = 100000L' in reg)
 
 km = read('src/net/lyu323/unified/engine/KernelMatrix.java')
@@ -58,7 +58,7 @@ ck('注入前清重复条目', "zip -q -d" in wf)
 ck('发布脚本识别 100MB 上限', '95000000' in read('scripts/publish_release.sh') and 'releases/split' in read('scripts/publish_release.sh'))
 ck('固定证书重签与门禁', 'signing/verify_signature.sh' in wf and 'unified.jks.base64' in wf)
 
-cl = read('CHANGELOG.md').split('## v6.6.3')[1].split('## v6.6.2')[0]
+cl = read('CHANGELOG.md').split('## v6.7.0')[1].split('## v6.6.3')[0]
 ck('三段式日志', all(x in cl for x in ['### 更新', '### Bug 修复', '### 优化']))
 
 
@@ -93,6 +93,25 @@ for base, dirs, files in os.walk(ROOT):
                 tok.append(os.path.relpath(p, ROOT))
         except OSError: pass
 ck('令牌零残留', not tok, str(tok))
+
+# ---- v6.7.0 自托管引擎与开源边界 ----
+sh = read('src/net/lyu323/unified/engine/SelfHosted.java')
+ck('自托管适配器 6 家', sh.count('new Spec("') == 6, str(sh.count('new Spec("')))
+ck('适配器含许可与仓库', all(x in sh for x in ['Apache-2.0','MIT','rathole-org/rathole','CharlesNg35/burrow']))
+ck('适配器声明三 ABI 资产', 'public final String[] assets' in sh and 'allAssets' in sh)
+ck('适配器生成配置与 argv', 'configText' in sh and 'writeConfig' in sh and 'String[] argv' in sh)
+ck('适配器互斥启动', 'stopOthers' in sh and 'GenericKernel.stop(id)' in sh)
+ck('注册表声明 6 家新引擎', all(('new E("%s"' % e) in reg for e in ['RTH','CHS','BOR','GST','ZRK','BUR']))
+ck('矩阵原因区分上游与 CI', '官方未发布' in km and '未注入（CI 按 release 资产补齐）' in km)
+ck('参数表单走适配器', 'SelfHosted.fields(eng)' in act)
+ck('启动分派走适配器', 'SelfHosted.stopOthers(eng)' in act and 'SelfHosted.argv(this, eng)' in act)
+ck('设置页许可折叠', 'setLicenseExpanded' in act and 'SelfHosted.attribution' in act)
+ck('许可边界文档', all(x in read('THIRD_PARTY.md') for x in ['GPL-3.0','AGPL-3.0','NOASSERTION','不静态链接']))
+ck('CI 注入自托管官方资产', 'sh_stage' in wf and 'rathole-org/rathole/releases/download' in wf
+   and 'zrok_2.0.12_linux_arm64.tar.gz' in wf and "b'\\x7fELF'" in wf)
+ck('CI 体积上限', '400' in wf and 'du -sm inject/lib' in wf)
+ck('CI 清理新内核条目', "'lib/*/libburrow.so'" in wf and 'zip -q -d' in wf)
+ck('未收拢清单按许可边界', '许可边界' in km and km.count('new External(') == 6)
 
 ok = sum(1 for _, v, _ in checks if v)
 for n, v, d in checks:
