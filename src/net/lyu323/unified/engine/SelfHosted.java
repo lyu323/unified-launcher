@@ -70,9 +70,9 @@ public final class SelfHosted {
             new String[]{"-L", "tcp://:{localPort}", "-F", "{server}"}, "", COMMON),
         new Spec("ZRK", "Apache-2.0", "openziti/zrok",
             "https://github.com/openziti/zrok",
-            new String[]{"zrok_2.0.12_linux_arm64.tar.gz",
-                         "zrok_2.0.12_linux_armv7.tar.gz",
-                         "zrok_2.0.12_linux_amd64.tar.gz"},
+            // 单个 Go 二进制约 91MB，三 ABI 会吃掉近 280MB；按体积策略只注入 arm64，
+            // 另两 ABI 在矩阵里给「体积策略跳过」而不是假装上游没发。
+            new String[]{"zrok_2.0.12_linux_arm64.tar.gz", null, null},
             new String[]{"share", "public", "{localPort}"}, "", COMMON),
         new Spec("BUR", "MIT", "CharlesNg35/burrow",
             "https://github.com/CharlesNg35/burrow",

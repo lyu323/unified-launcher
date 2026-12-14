@@ -142,7 +142,7 @@ jobs:
           # 不下载源码、不编译衍生、不改协议；许可与资产清单见 THIRD_PARTY.md。
           sh_stage() { # $1=ABI $2=内核名 $3=官方资产 URL $4=打包格式
             local abi="$1" so="$2" url="$3" fmt="$4" bin
-            [ "$(du -sm inject/lib | cut -f1)" -lt 400 ] || return 0
+            [ "$(du -sm inject/lib | cut -f1)" -lt 480 ] || return 0
             curl -fsSL --retry 2 --max-time 90 -o /tmp/sh.pkg "$url" || return 0
             rm -rf /tmp/shx && mkdir -p /tmp/shx
             case "$fmt" in
@@ -174,8 +174,6 @@ jobs:
           sh_stage x86_64     libgost.so "$GH/ginuerzh/gost/releases/download/v2.12.0/gost_2.12.0_linux_amd64.tar.gz" tar
           # zrok · Apache-2.0
           sh_stage arm64-v8a  libzrok.so "$GH/openziti/zrok/releases/download/v2.0.12/zrok_2.0.12_linux_arm64.tar.gz" tar
-          sh_stage armeabi-v7a libzrok.so "$GH/openziti/zrok/releases/download/v2.0.12/zrok_2.0.12_linux_armv7.tar.gz" tar
-          sh_stage x86_64     libzrok.so "$GH/openziti/zrok/releases/download/v2.0.12/zrok_2.0.12_linux_amd64.tar.gz" tar
           # burrow · MIT
           sh_stage arm64-v8a  libburrow.so "$GH/CharlesNg35/burrow/releases/download/v0.2.10/burrow-0.2.10-linux-arm64.tar.gz" tar
           sh_stage armeabi-v7a libburrow.so "$GH/CharlesNg35/burrow/releases/download/v0.2.10/burrow-0.2.10-linux-armv7.tar.gz" tar

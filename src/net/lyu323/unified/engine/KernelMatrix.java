@@ -84,6 +84,9 @@ public final class KernelMatrix {
         if ("CHM".equals(eng) || "MEF".equals(eng) || "SELF".equals(eng)) {
             return "该引擎应随包三 ABI 齐备，出现缺口说明注入失败";
         }
+        if ("ZRK".equals(eng)) {
+            return "官方 Go 二进制单 ABI 约 91MB，按体积策略只注入 arm64，避免 APK 超过 250MB";
+        }
         if (SelfHosted.known(eng)) {
             int a = -1;
             for (int i = 0; i < ABIS.length; i++) if (ABIS[i].equals(abi)) a = i;

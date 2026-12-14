@@ -110,8 +110,9 @@ ck('许可边界文档', all(x in read('THIRD_PARTY.md') for x in ['GPL-3.0','AG
 ck('工作流 YAML 可解析', __import__('yaml').safe_load(read('.github/workflows/release.yml')) is not None)
 ck('CI 注入自托管官方资产', 'sh_stage' in wf and 'rathole-org/rathole/releases/download' in wf
    and 'zrok_2.0.12_linux_arm64.tar.gz' in wf and '7f454c46' in wf)
-ck('CI 体积上限', '400' in wf and 'du -sm inject/lib' in wf)
+ck('CI 体积上限', '480' in wf and 'du -sm inject/lib' in wf)
 ck('CI 清理新内核条目', "'lib/*/libburrow.so'" in wf and 'zip -q -d' in wf)
+ck('体积策略如实标注', '体积策略只注入 arm64' in km and '体积策略只注入 arm64' in sh)
 ck('未收拢清单按许可边界', '许可边界' in km and km.count('new External(') == 6)
 
 ok = sum(1 for _, v, _ in checks if v)
