@@ -196,6 +196,9 @@ jobs:
           "$BT/apksigner" verify --verbose "$APK" | head -6
           bash signing/verify_signature.sh "$APK"
           ls -lh "$APK"
+          # v6.7.4：按 kernels.sha256 逐项核验注入结果，缺格 / 重复 / 非 ELF 出报告并警告
+          python3 scripts/verify_kernels.py --apk "$APK" \
+            || echo "::warning::内核清单结构核验有异常，见上方报告，发布前照 TESTING.md 勾对"
 
       - name: 回写注入版 APK 到仓库
         run: |

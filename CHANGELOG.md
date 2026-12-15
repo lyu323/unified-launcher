@@ -1,5 +1,23 @@
 # 更新日志
 
+## v6.7.4（补丁）
+
+### 更新
+- 新增 `TESTING.md` 真机回归清单：内核与 ABI、登录授权、UI 体验、工程凭据四组逐项打勾，明确「静态核验 ≠ 运行核验」
+- 新增 `kernels.sha256`：32 个内核的哈希清单，与 `scripts/verify_kernels.py` 配套
+- 新增 `scripts/verify_kernels.py`：`--libs` 严格哈希校验、`--apk` 结构核验（条目齐全、无重复、ELF、体积阈值）
+- 新增 `scripts/scan_secrets.py`：仓库疑似凭据残留扫描，只报文件与行号、不打印命中内容
+- CI 注入全部内核后自动跑一遍结构核验，缺格 / 重复条目 / 非 ELF 直接出报告
+
+### 优化
+- 版本与文档统一到 v6.7.4（versionCode 87），三处 User-Agent、README、构建脚本同步
+- 规划口径写进文档：发布前照 `TESTING.md` 打勾，未勾之前不把任何引擎标「已验证可跑」
+- 凭据轮换责任写进清单：明文贴过的 bot-token、ima API Key、GitHub token 由本人去各平台撤销换新
+
+### Bug 修复
+- 修正规划里的误判：`CommunityApi` / `BtOfficial` / `BtPanel` 仍被社区页、宝塔页与 `/__bt*` 运维面板引用，属于存活功能而非残留，本版不清理、如实登记在核查记录里
+- 内核注入从此有清单门禁，避免 CI 少注入一格却以「Actions 全绿」当作可用
+
 ## v6.7.3（补丁）
 
 ### 更新

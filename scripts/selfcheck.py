@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v6.7.3 静态自检：版本、注册表、内核矩阵、日志覆盖、凭据、签名门禁。"""
+"""v6.7.4 静态自检：版本、注册表、内核矩阵、日志覆盖、凭据、签名门禁、工程治理。"""
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -9,9 +9,9 @@ checks = []
 def ck(name, ok, detail=''):
     checks.append((name, bool(ok), detail))
 
-V = '6.7.3'
+V = '6.7.4'
 m = read('AndroidManifest.xml')
-ck('版本号 · Manifest', 'versionName="%s"' % V in m and 'versionCode="86"' in m)
+ck('版本号 · Manifest', 'versionName="%s"' % V in m and 'versionCode="87"' in m)
 ck('版本号 · build.sh', 'VER="${VER:-%s}"' % V in read('build.sh'))
 ck('版本号 · README', V in read('README.md'))
 uas = ['src/net/lyu323/unified/mef/MefNet.java',
@@ -189,7 +189,24 @@ ck('失败不报完成', 'boolean bad = r.startsWith("执行失败")' in ap
 ck('选节点引擎白名单', 'String[] known = {"SELF", "CHM", "MEF", "SAK", "OFR", "CFD"}' in ae)
 ck('本机模型两条失败原因', '/api/chat：' in ae and '/v1/chat/completions：' in ae)
 ck('发布说明三段式', all(x in read('RELEASE_NOTES.md') for x in
-   ['## 更新', '## 优化', '## Bug 修复', 'versionCode 86']))
+   ['## 更新', '## 优化', '## Bug 修复', 'versionCode 87']))
+
+# ---- v6.7.4 工程治理：真机清单 / 内核校验 / 凭据扫描 ----
+ck('三段式日志 · 本版', all(x in read('CHANGELOG.md').split('## v6.7.4')[1].split('## v6.7.3')[0]
+   for x in ['### 更新', '### Bug 修复', '### 优化']))
+tm = read('TESTING.md')
+ck('真机清单入库', all(x in tm for x in
+   ['静态核验 ≠ 运行核验', 'cloudflared 非 arm64', '覆盖安装后不掉登录',
+    '看全部', '凭据轮换']))
+ck('核查记录如实登记', '仍被活跃功能引用' in tm and '本版不动' in tm)
+kmf = read('kernels.sha256')
+ck('内核 sha256 清单 32 项', len([l for l in kmf.splitlines() if l and not l.startswith('#')]) == 32
+   and 'lib/arm64-v8a/' in kmf and 'lib/x86_64/' in kmf)
+vk = read('scripts/verify_kernels.py')
+ck('内核双口径校验', all(x in vk for x in ['--libs', '--apk', 'MIN_KERNEL_BYTES', 'b\'\\x7fELF\'', 'DUP']))
+ck('CI 注入后逐项核验', 'scripts/verify_kernels.py --apk' in read('.github/workflows/release.yml'))
+ck('凭据残留扫描脚本', all(x in read('scripts/scan_secrets.py') for x in
+   ['PATTERNS', 'WHITELIST', '疑似凭据残留']))
 
 ok = sum(1 for _, v, _ in checks if v)
 for n, v, d in checks:
