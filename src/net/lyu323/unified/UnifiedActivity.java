@@ -4445,9 +4445,9 @@ public class UnifiedActivity extends Activity {
         GradientDrawable sg = new GradientDrawable();
         sg.setColor(CARD); sg.setCornerRadius(dp(23)); sg.setStroke(1, LINE);
         seg.setBackground(sg); seg.setElevation(dp(4));
-        // v6.7.2：两个「未知」占位换成 AI 助手 / AI 设置
-        final String[] labels = {"内置网站", "AI 助手", "AI 设置"};
-        final String[] icons = {"\u25c9", "\u2726", "\u2699"};
+        // v6.7.3：连接配置收进 AI 助手折叠区，第三格留给后续新功能
+        final String[] labels = {"内置网站", "AI 助手", "未知"};
+        final String[] icons = {"\u25c9", "\u2726", "\u25cb"};
         for (int i = 0; i < 3; i++) {
             final int idx = i;
             boolean on = (toolsTab == i);
@@ -6187,6 +6187,28 @@ public class UnifiedActivity extends Activity {
         }
     }
 
+    /** 功能页预留子页：未知 · 正在开发中，敬请期待。 */
+    private void renderComingSoon(LinearLayout page) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER);
+        c.setPadding(dp(18), dp(32), dp(18), dp(32));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(CARD); g.setCornerRadius(dp(CORNER_DP)); g.setStroke(1, LINE);
+        c.setBackground(g);
+        TextView ic = new TextView(this);
+        ic.setText("\u25cb"); ic.setTextSize(38); ic.setTextColor(ACCENT);
+        ic.setGravity(Gravity.CENTER);
+        c.addView(ic, lp(0, 0));
+        TextView t = title("未知", 18, true);
+        t.setGravity(Gravity.CENTER); t.setTextColor(ACCENT);
+        c.addView(t, lp(0, 14));
+        TextView d = sub("正在开发中，敬请期待", 12);
+        d.setGravity(Gravity.CENTER);
+        c.addView(d, lp(0, 8));
+        page.addView(c, new LinearLayout.LayoutParams(MATCH, WRAP));
+    }
+
     private void renderTools() {
         if (toolsRootV == null) return;
         toolsRootV.removeAllViews();
@@ -6194,19 +6216,14 @@ public class UnifiedActivity extends Activity {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         toolsRootV.addView(page, lp(0, 10));
-        // v6.7.2：功能页空位填入 AI 助手与 AI 设置
+        // v6.7.3：AI 助手占第二格，连接配置收在它内部折叠；第三格留给后续新功能
         if (toolsTab == 1) {
             net.lyu323.unified.ai.AiPanel ai = new net.lyu323.unified.ai.AiPanel(this);
             page.addView(ai.assistant());
             try { applyGlobalGlass(page); } catch (Throwable ignored) {}
             return;
         }
-        if (toolsTab == 2) {
-            net.lyu323.unified.ai.AiPanel ai = new net.lyu323.unified.ai.AiPanel(this);
-            page.addView(ai.settings());
-            try { applyGlobalGlass(page); } catch (Throwable ignored) {}
-            return;
-        }
+        if (toolsTab == 2) { renderComingSoon(page); return; }
         toolsBoxV = page;
         try {
             webPort = sp.getInt("webPort", 8080);

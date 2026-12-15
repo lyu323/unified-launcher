@@ -156,10 +156,19 @@ public final class AiEngine {
         String key = cfg(c, "cloud_key", "").trim();
         String model = cfg(c, "cloud_model", "").trim();
         if (base.length() == 0 || key.length() == 0)
-            return "还没配置云端连接。到「功能 → AI 设置」填 Base URL、API Key 与模型名。\n密钥只存本机私有存储，不会写进日志或 APK。";
+            return "还没配置云端连接。到「功能 → AI 助手 → 连接配置」填 Base URL、API Key 与模型名。\n密钥只存本机私有存储，不会写进日志或 APK。";
         if (model.length() == 0) model = "gpt-4o-mini";
         if (q.length() == 0) q = "用一句话说明你能帮我做什么。";
         String url = base.replaceAll("/+$", "");
+        // v6.7.3：系统只允许回环地址走明文 HTTP，其余一律 TLS。
+        // 用户填了 http:// 外部地址时在这里升成 https://，避免「Cleartext HTTP traffic not permitted」。
+        boolean upgraded = false;
+        if (url.toLowerCase().startsWith("http://")
+                && !url.toLowerCase().startsWith("http://127.0.0.1")
+                && !url.toLowerCase().startsWith("http://localhost")) {
+            url = "https://" + url.substring("http://".length());
+            upgraded = true;
+        }
         if (!url.endsWith("/chat/completions")) url += "/chat/completions";
         String body = "{\"model\":" + js(model) + ",\"stream\":false,\"messages\":["
                 + "{\"role\":\"system\",\"content\":" + js(SYSTEM_PROMPT) + "},"
@@ -171,7 +180,7 @@ public final class AiEngine {
             cn.setConnectTimeout(15000); cn.setReadTimeout(60000);
             cn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             cn.setRequestProperty("Authorization", "Bearer " + key);
-            cn.setRequestProperty("User-Agent", "UnifiedLauncher/6.7.2");
+            cn.setRequestProperty("User-Agent", "UnifiedLauncher/6.7.3");
             cn.setDoOutput(true);
             OutputStream os = cn.getOutputStream();
             os.write(body.getBytes("UTF-8")); os.close();
@@ -186,8 +195,19 @@ public final class AiEngine {
                     && choices.optJSONObject(0).optJSONObject("message") != null
                     ? choices.optJSONObject(0).optJSONObject("message").optString("content", "")
                     : "";
-            return text.length() > 0 ? text.trim() : "云端返回了空内容 · " + clip(s, 200);
+            String out = text.length() > 0 ? text.trim() : "云端返回了空内容 · " + clip(s, 200);
+            return upgraded ? out + "\n（已自动把明文 http 地址改用 HTTPS；系统只允许 127.0.0.1 走明文）" : out;
+        } catch (java.net.UnknownHostException e) {
+            return "连不上云端地址（域名解析失败）" + (upgraded ? " · 已尝试 HTTPS：" + hostOf(url) : "")
+                    + "\n到「AI 助手 → 连接配置」换成可用的 https Base URL。";
+        } catch (javax.net.ssl.SSLException e) {
+            return "HTTPS 握手失败" + (upgraded ? " · " + hostOf(url) + " 可能只提供明文 HTTP" : "")
+                    + "\n本项目不允许外部明文 HTTP，请填支持 TLS 的 https 地址。";
         } finally { if (cn != null) cn.disconnect(); }
+    }
+
+    private static String hostOf(String url) {
+        try { return new URL(url).getHost(); } catch (Throwable t) { return "该地址"; }
     }
 
     // ------------------------------------------------------------------ ③ 本机 ollama
@@ -206,7 +226,8 @@ public final class AiEngine {
             // 兼容 OpenAI 兼容端点：ollama 新版也提供 /v1/chat/completions
             String r2 = post(host + "/v1/chat/completions", body, null);
             if (r2.startsWith("__HTTP__"))
-                return "本机模型没连上 · " + host + "\n" + r.replace("__HTTP__", "")
+                return "本机模型没连上 · " + host + "\n/api/chat：" + r.replace("__HTTP__", "")
+                        + "\n/v1/chat/completions：" + r2.replace("__HTTP__", "")
                         + "\n确认 ollama / llama-server 已在该端口运行，模型 " + model + " 已拉取。";
             r = r2;
         }
@@ -266,7 +287,10 @@ public final class AiEngine {
             }
             out.append('\n');
         }
-        String eng = q.length() > 0 ? q.trim().toUpperCase() : "SELF";
+        // v6.7.3：只认已收拢的引擎名，用户随手写一句话不再变成奇怪的草稿标题
+        String eng = "SELF";
+        String[] known = {"SELF", "CHM", "MEF", "SAK", "OFR", "CFD"};
+        for (String k : known) if (k.equalsIgnoreCase(q.trim())) { eng = k; break; }
         out.append("配置草稿（").append(eng).append("，仅参考、不落盘、不执行）：\n");
         out.append(draft(eng));
         return out.toString().trim();

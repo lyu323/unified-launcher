@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v6.7.2 静态自检：版本、注册表、内核矩阵、日志覆盖、凭据、签名门禁。"""
+"""v6.7.3 静态自检：版本、注册表、内核矩阵、日志覆盖、凭据、签名门禁。"""
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -9,9 +9,9 @@ checks = []
 def ck(name, ok, detail=''):
     checks.append((name, bool(ok), detail))
 
-V = '6.7.2'
+V = '6.7.3'
 m = read('AndroidManifest.xml')
-ck('版本号 · Manifest', 'versionName="%s"' % V in m and 'versionCode="85"' in m)
+ck('版本号 · Manifest', 'versionName="%s"' % V in m and 'versionCode="86"' in m)
 ck('版本号 · build.sh', 'VER="${VER:-%s}"' % V in read('build.sh'))
 ck('版本号 · README', V in read('README.md'))
 uas = ['src/net/lyu323/unified/mef/MefNet.java',
@@ -58,7 +58,7 @@ ck('注入前清重复条目', "zip -q -d" in wf)
 ck('发布脚本识别 100MB 上限', '95000000' in read('scripts/publish_release.sh') and 'releases/split' in read('scripts/publish_release.sh'))
 ck('固定证书重签与门禁', 'signing/verify_signature.sh' in wf and 'unified.jks.base64' in wf)
 
-cl = read('CHANGELOG.md').split('## v6.7.2')[1].split('## v6.7.1')[0]
+cl = read('CHANGELOG.md').split('## v6.7.3')[1].split('## v6.7.2')[0]
 ck('三段式日志', all(x in cl for x in ['### 更新', '### Bug 修复', '### 优化']))
 
 
@@ -139,8 +139,6 @@ ck('主玻璃参数收口', all(x in act for x in
 ck('登录胶囊弹簧回弹', 'LiquidGlass.Spring' in act and 'loginPress' in act)
 ck('许可登记参考项目', 'Kyant0/AndroidLiquidGlass' in read('THIRD_PARTY.md')
    and '不引入其源码' in read('THIRD_PARTY.md'))
-ck('发布说明三段式', all(x in read('RELEASE_NOTES.md') for x in
-   ['## 更新', '## 优化', '## Bug 修复', 'versionCode 85']))
 
 # ---- v6.7.2 AI 功能 ----
 ae = read('src/net/lyu323/unified/ai/AiEngine.java')
@@ -161,10 +159,11 @@ log_body = ap.split('private void log(String msg)', 1)[1].split('private String 
 ck('密钥不落日志', '不写日志' in ae and 'cloud_key' not in log_body
    and '日志只记形态名与长度' in ap)
 ck('功能页接 AI 面板', all(x in act for x in
-   ['new net.lyu323.unified.ai.AiPanel(this)', 'ai.assistant()', 'ai.settings()']))
-ck('占位卡已移除', 'renderComingSoon' not in act and '正在开发中' not in act
-   and '敬请期待' not in act)
-ck('分段标签已换', '"AI 助手", "AI 设置"' in act and '"内置网站", "AI 助手"' in act)
+   ['new net.lyu323.unified.ai.AiPanel(this)', 'ai.assistant()']))
+ck('第三格恢复未知占位', 'renderComingSoon' in act and '正在开发中' in act
+   and '敬请期待' in act and 'if (toolsTab == 2) { renderComingSoon(page); return; }' in act)
+ck('分段标签回未知', '"AI 助手", "未知"' in act and '"内置网站", "AI 助手"' in act
+   and 'AI 设置' not in act)
 ck('AI 面板四形态 UI', all(x in ap for x in
    ['AiEngine.MODE_NAMES', 'hintOf(', 'setHint(', '"运行"', '复制结果']))
 ck('AI 面板配置表单', all(x in ap for x in
@@ -173,8 +172,24 @@ ck('AI 面板配置表单', all(x in ap for x in
 ck('AI 日志脱敏', '不记密钥' in ap and 'LogPulse.feed' in ap
    and '问题长度' in ap)
 ck('AI 后台线程', 'new Thread' in ap and 'ai-ask' in ap and 'Handler' in ap)
+
+# ---- v6.7.3 明文修复与 AI 设置内收 ----
+ck('云端明文自动升级 HTTPS', 'url.toLowerCase().startsWith("http://")' in ae
+   and '"https://" + url.substring("http://".length())' in ae and 'boolean upgraded' in ae)
+ck('回环明文不被误伤', '"http://127.0.0.1"' in ae and '"http://localhost"' in ae)
+ck('TLS/域名失败可读', 'SSLException' in ae and 'UnknownHostException' in ae
+   and 'HTTPS 握手失败' in ae and '域名解析失败' in ae)
+ck('保存时纠正明文地址', '明文地址已升级 HTTPS' in ap and '已自动改为 https' in ap)
+ck('连接配置收进 AI 助手', 'configSection()' in ap and 'root.addView(configSection(), lp(12))' in ap
+   and 'public View settings()' not in ap)
+ck('折叠默认收起', 'body.setVisibility(View.GONE)' in ap and '连接配置  ⌄' in ap
+   and 'setVisibility(open ? View.VISIBLE : View.GONE)' in ap)
+ck('失败不报完成', 'boolean bad = r.startsWith("执行失败")' in ap
+   and '(bad ? "未完成 · " : "完成 · ")' in ap)
+ck('选节点引擎白名单', 'String[] known = {"SELF", "CHM", "MEF", "SAK", "OFR", "CFD"}' in ae)
+ck('本机模型两条失败原因', '/api/chat：' in ae and '/v1/chat/completions：' in ae)
 ck('发布说明三段式', all(x in read('RELEASE_NOTES.md') for x in
-   ['## 更新', '## 优化', '## Bug 修复', 'versionCode 85']))
+   ['## 更新', '## 优化', '## Bug 修复', 'versionCode 86']))
 
 ok = sum(1 for _, v, _ in checks if v)
 for n, v, d in checks:

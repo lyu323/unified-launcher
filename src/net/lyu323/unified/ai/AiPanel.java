@@ -200,10 +200,18 @@ public final class AiPanel {
                                 h.post(new Runnable() {
                                     @Override public void run() {
                                         resultHolder[0].setText(r);
-                                        status.setText("完成 · " + AiEngine.MODE_NAMES[m]
-                                                + " · 结果 " + r.length() + " 字");
-                                        log("AI 完成 · " + AiEngine.MODE_NAMES[m]
-                                                + " · 结果长度 " + r.length());
+                                        // v6.7.3：失败结果不能报「完成」
+                                        boolean bad = r.startsWith("执行失败")
+                                                || r.startsWith("云端返回 HTTP")
+                                                || r.startsWith("云端返回了空内容")
+                                                || r.startsWith("本机模型没连上")
+                                                || r.startsWith("本机模型返回了空内容")
+                                                || r.startsWith("连不上云端地址")
+                                                || r.startsWith("HTTPS 握手失败");
+                                        status.setText((bad ? "未完成 · " : "完成 · ")
+                                                + AiEngine.MODE_NAMES[m] + " · 结果 " + r.length() + " 字");
+                                        log((bad ? "AI 未完成 · " : "AI 完成 · ")
+                                                + AiEngine.MODE_NAMES[m] + " · 结果长度 " + r.length());
                                     }
                                 });
                             }
@@ -245,6 +253,8 @@ public final class AiPanel {
         sp.topMargin = dp(8);
         out.addView(sv, sp);
         root.addView(out, lp(12));
+        // v6.7.3：连接配置收进 AI 助手，顶部「AI 设置」分段让位给新功能
+        root.addView(configSection(), lp(12));
         return root;
     }
 
@@ -257,14 +267,30 @@ public final class AiPanel {
         }
     }
 
-    // ------------------------------------------------------------------ AI 设置
-    public View settings() {
+    // ------------------------------------------------------------------ 连接配置（折叠，收在 AI 助手里）
+    public View configSection() {
         LinearLayout root = new LinearLayout(c);
         root.setOrientation(LinearLayout.VERTICAL);
+        final LinearLayout body = new LinearLayout(c);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setVisibility(View.GONE);
+        final TextView head = text("连接配置  ⌄", 13, p.text, true);
+        head.setPadding(dp(14), dp(12), dp(14), dp(12));
+        head.setBackground(cardBg(16));
+        head.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean open = body.getVisibility() != View.VISIBLE;
+                body.setVisibility(open ? View.VISIBLE : View.GONE);
+                head.setText(open ? "连接配置  ⌃" : "连接配置  ⌄");
+                log(open ? "展开 AI 连接配置" : "收起 AI 连接配置");
+            }
+        });
+        root.addView(head, lp(0));
+
         final TextView status = text("配置只存本机私有存储，不进 APK、不写日志、不随源码分发。",
                 11.5f, p.muted, false);
         status.setLineSpacing(dp(3), 1f);
-        root.addView(status, lp(0));
+        body.addView(status, lp(8));
 
         // 云端
         LinearLayout cloud = card();
@@ -276,14 +302,24 @@ public final class AiPanel {
         cloud.addView(base, lp(10)); cloud.addView(key, lp(8)); cloud.addView(model, lp(8));
         cloud.addView(button("保存云端配置", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                AiEngine.setCfg(c, "cloud_base", base.getText().toString());
+                String u = base.getText().toString().trim();
+                boolean fixed = false;
+                if (u.toLowerCase().startsWith("http://")
+                        && !u.toLowerCase().startsWith("http://127.0.0.1")
+                        && !u.toLowerCase().startsWith("http://localhost")) {
+                    u = "https://" + u.substring("http://".length());
+                    base.setText(u);
+                    fixed = true;
+                }
+                AiEngine.setCfg(c, "cloud_base", u);
                 AiEngine.setCfg(c, "cloud_key", key.getText().toString());
                 AiEngine.setCfg(c, "cloud_model", model.getText().toString());
-                status.setText("云端配置已保存到本机");
-                log("保存云端 AI 配置（不含密钥）");
+                status.setText(fixed ? "已保存 · 明文 http 已自动改为 https（系统只允许回环明文）"
+                        : "云端配置已保存到本机");
+                log("保存云端 AI 配置（不含密钥）" + (fixed ? " · 明文地址已升级 HTTPS" : ""));
             }
         }), lp(12));
-        root.addView(cloud, lp(12));
+        body.addView(cloud, lp(12));
 
         // 本机模型
         LinearLayout local = card();
@@ -299,17 +335,18 @@ public final class AiPanel {
                 log("保存本机 AI 配置");
             }
         }), lp(12));
-        root.addView(local, lp(12));
+        body.addView(local, lp(12));
 
         LinearLayout note = card();
         note.addView(text("使用边界", 13, p.text, true), lp(0));
         note.addView(text("· 本地排障与智能选节点完全不联网，不产生任何外部请求\n"
                 + "· 云端只在你点「运行」时向填写的 Base URL 发一次 /chat/completions\n"
-                + "· 明文 HTTP 仅允许 127.0.0.1，其余一律 TLS\n"
+                + "· 明文 HTTP 仅允许 127.0.0.1，其余一律 TLS；填了外部 http 会自动改用 https\n"
                 + "· 结果可复制，日志只记形态名与长度，不记密钥、URL 与问题全文\n"
                 + "· 智能选节点只给推荐与草稿，不会自动改配置或启动内核",
                 11.5f, p.muted, false), lp(8));
-        root.addView(note, lp(12));
+        body.addView(note, lp(12));
+        root.addView(body, lp(8));
         return root;
     }
 }
