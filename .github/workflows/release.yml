@@ -37,8 +37,10 @@ jobs:
       - name: 打包完整项目源码
         run: |
           V="${{ steps.ver.outputs.v }}"
+          # v6.7.4：分片不是源码，排除后源码包维持 MB 级（此前误打进 210MB）
           zip -r "UnifiedLauncher-v${V}-full-source.zip" . \
-            -x '.git/*' 'classes*/*' 'dexout*/*' 'gen*/*' '*.apk' '*.idsig' '*.jks' '*.log'
+            -x '.git/*' 'classes*/*' 'dexout*/*' 'gen*/*' '*.apk' '*.idsig' '*.jks' '*.log' \
+            'releases/split/*'
 
       - name: 核对 APK 资产
         id: apk

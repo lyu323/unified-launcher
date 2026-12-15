@@ -205,6 +205,8 @@ ck('内核 sha256 清单 32 项', len([l for l in kmf.splitlines() if l and not 
 vk = read('scripts/verify_kernels.py')
 ck('内核双口径校验', all(x in vk for x in ['--libs', '--apk', 'MIN_KERNEL_BYTES', 'b\'\\x7fELF\'', 'DUP']))
 ck('CI 注入后逐项核验', 'scripts/verify_kernels.py --apk' in read('.github/workflows/release.yml'))
+ck('源码包排除分片', all("'releases/split/*'" in read(p) for p in
+   ['.github/workflows/release.yml', 'scripts/publish_release.sh']))
 ck('凭据残留扫描脚本', all(x in read('scripts/scan_secrets.py') for x in
    ['PATTERNS', 'WHITELIST', '疑似凭据残留']))
 

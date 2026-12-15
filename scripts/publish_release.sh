@@ -56,7 +56,8 @@ git push origin -f "v${V}"
 echo "[4/4] 可选：用 gh 立即上传 Release 资产"
 if command -v gh >/dev/null 2>&1; then
   zip -qr "UnifiedLauncher-v${V}-full-source.zip" . \
-    -x '.git/*' 'classes*/*' 'dexout*/*' 'gen*/*' '*.idsig' '*.jks' '*.log'
+    -x '.git/*' 'classes*/*' 'dexout*/*' 'gen*/*' '*.idsig' '*.jks' '*.log' \
+    '*.apk' 'releases/split/*'
   gh release create "v${V}" \
     "UnifiedLauncher-v${V}-full-source.zip" \
     ${APK_DST:+"$APK_DST"} \
